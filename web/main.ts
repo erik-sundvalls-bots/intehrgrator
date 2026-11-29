@@ -96,6 +96,7 @@ import {
   enforceConversionStartUniqueness,
   CONVERSION_START_TYPE,
   hydrateDefaultsMapArgument,
+  hydrateDefaultsMapInCanvasJson,
   separateContextMapFromProductTree,
   serializeDefaultsMapArgument,
   applyDefaultContextMap,
@@ -2498,6 +2499,12 @@ function persistBlocklyCanvas(options?: { notify?: boolean; summary?: string }):
     updateCanonicalStateAndSync(grafted, options);
     return;
   }
+  if (editorMode === "treemap" && canonicalBlocklyState) {
+    // The workspace is not mounted in Treemap Overview; saving it would
+    // overwrite the whole mapping with an empty canvas (#390).
+    updateCanonicalStateAndSync(canonicalBlocklyState, options);
+    return;
+  }
   const signatureBefore = blocklySlotSignature;
   const saved = Blockly.serialization.workspaces.save(workspace) as BlocklyWorkspaceJson;
   canonicalBlocklyState = saved;
@@ -3142,6 +3149,18 @@ function fillListeningSourceQuery(blockId: string, path: string, format: string)
 function applyPendingDefaultsMap(): boolean {
   const pending = controller.consumePendingDefaultsMap();
   if (!pending) return false;
+  if (editorMode === "treemap" && canonicalBlocklyState) {
+    // Treemap Overview has no mounted workspace: hydrate the canonical JSON,
+    // never the (empty) Blockly workspace, or the mapping is replaced (#390).
+    const next = hydrateDefaultsMapInCanvasJson(
+      canonicalBlocklyState,
+      pending,
+      blocklyLocale,
+      targetFormatOf(controller.getState()),
+    );
+    updateCanonicalStateAndSync(next, { notify: false });
+    return true;
+  }
   runWithoutBlocklyEvents(() => {
     hydrateDefaultsMapArgument(workspace, pending, blocklyLocale, targetFormatOf(controller.getState()));
     separateContextMapFromProductTree(workspace);
@@ -3305,6 +3324,7 @@ function syncBlocklyWorkspace(s: ReturnType<WorkbenchController["getState"]>): v
             },
           );
         }
+        applyPendingDefaultsMap();
         return;
       }
       activeSliceHandle = null;
@@ -5814,6 +5834,8 @@ function render(): void {
       format,
     );
     applyTreeHighlights(schemaTreeEl, exampleTreeEl, activeTreeHighlight(s));
+  } else if (s.exampleSetExamplesLoading && !s.examples.length) {
+    exampleTreeEl.replaceChildren(examplesLoadingIndicator(s.exampleSetExamplesLoading.total));
   } else {
     exampleTreeEl.textContent = s.examples.length
       ? uiChrome().selectExampleTab
@@ -5824,6 +5846,22 @@ function render(): void {
   // Constraint warning-text events must not persist/re-render during this
   // pass — that used to stack a second canvas-swap on Click-to-Map.
   finishCanvas(s);
+}
+
+/** Examples-pane spinner while an example set's Example Instances load in the background. */
+function examplesLoadingIndicator(total: number): HTMLElement {
+  const box = document.createElement("div");
+  box.className = "examples-loading";
+  box.dataset.examplesLoading = String(total);
+  box.setAttribute("role", "status");
+  box.setAttribute("aria-live", "polite");
+  const spinner = document.createElement("span");
+  spinner.className = "examples-loading-spinner";
+  spinner.setAttribute("aria-hidden", "true");
+  const label = document.createElement("span");
+  label.textContent = formatMessage(uiChrome().examplesLoadingPane, { n: total });
+  box.append(spinner, label);
+  return box;
 }
 
 let renderingCanvas = false;
@@ -6017,6 +6055,7 @@ function renderTestOutputValidation(s: ReturnType<WorkbenchController["getState"
     });
   }
   for (const warning of result?.warnings ?? []) entries.push({ text: warning });
+  for (const line of result?.logs ?? []) entries.push({ text: line });
   if (!entries.length) {
     testOutputValidationEl.hidden = true;
     testOutputValidationEl.replaceChildren();
@@ -6025,7 +6064,12 @@ function renderTestOutputValidation(s: ReturnType<WorkbenchController["getState"
   testOutputValidationEl.hidden = false;
   testOutputValidationEl.replaceChildren();
   const title = document.createElement("strong");
-  title.textContent = result?.error ? uiChrome().conversionFailed : uiChrome().templateValidation;
+  const chrome = uiChrome();
+  title.textContent = result?.error
+    ? chrome.conversionFailed
+    : (validation?.applicable && !validation.valid)
+    ? chrome.templateValidation
+    : chrome.conversionNotes;
   const list = document.createElement("ul");
   for (const entry of entries) {
     const item = document.createElement("li");
@@ -6196,6 +6240,7 @@ function installWorkbenchTestApi(): void {
         generatedCode: s.generatedCode,
         statusMessage: s.statusMessage,
         taskProgress: s.taskProgress,
+        examplesLoading: s.exampleSetExamplesLoading?.total ?? null,
         schemaError: s.schemaError,
         exampleIssueCount: s.activeExampleValidation.length,
         autoplay: s.settings.autoplay,

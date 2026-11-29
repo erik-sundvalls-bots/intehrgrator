@@ -15,8 +15,15 @@
  * the raw GitHub URL.
  */
 
+import { blocklyOp } from "./blockly_ops.ts";
+import { formatNumber, numberFormForRmAttribute, stringifyJson } from "../numeric_format.ts";
+
 export interface KintegrateHandlebarsOptions {
   data?: {
+    index?: number;
+    first?: boolean;
+    last?: boolean;
+    len?: number;
     root?: {
       _slots?: Record<string, unknown>;
       _defaults?: Record<string, unknown>;
@@ -24,6 +31,8 @@ export interface KintegrateHandlebarsOptions {
     };
   };
   hash?: Record<string, unknown>;
+  fn?: (context: unknown, opts?: { data?: KintegrateHandlebarsOptions["data"] }) => string;
+  inverse?: (context?: unknown) => string;
 }
 
 /** `(v) => v + 1` — JavaScript `+`, so a string concatenates. */
@@ -71,6 +80,8 @@ function hbsWriteRmXmlNode(
   isRoot: boolean,
   depth: number,
   out: string[],
+  parentRmType?: string,
+  parentPrecision?: number,
 ): void {
   if (val === null || val === undefined) return;
   if (Array.isArray(val)) {
@@ -101,7 +112,8 @@ function hbsWriteRmXmlNode(
       if (k === "terminology_id" && typeof child !== "object") {
         child = { _type: "TERMINOLOGY_ID", value: String(child) };
       }
-      hbsWriteRmXmlNode(k, child, false, depth + 1, childLines);
+      const precision = typeof rec.precision === "number" ? rec.precision : parentPrecision;
+      hbsWriteRmXmlNode(k, child, false, depth + 1, childLines, typeof rec._type === "string" ? rec._type : parentRmType, precision);
     }
     if (childLines.length) {
       out.push(`${open}>\n`, ...childLines, `${indent}</${tag}>\n`);
@@ -110,8 +122,94 @@ function hbsWriteRmXmlNode(
     }
     return;
   }
+  if (typeof val === "number") {
+    const form = numberFormForRmAttribute(parentRmType, tag, "xml");
+    const precision = tag === "magnitude" || tag === "numerator" || tag === "denominator"
+      ? parentPrecision
+      : undefined;
+    const text = formatNumber(val, form, { precision }).text;
+    out.push(`${indent}<${tag}>${hbsEscapeXml(text)}</${tag}>\n`);
+    return;
+  }
   out.push(`${indent}<${tag}>${hbsEscapeXml(String(val))}</${tag}>\n`);
 }
+
+function hbsSameItem(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a === "number" && typeof b === "number") return a === b;
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    try {
+      return JSON.stringify(a) === JSON.stringify(b);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+function hbsAsList(v: unknown): unknown[] {
+  if (Array.isArray(v)) return v;
+  if (v === null || v === undefined) return [];
+  return [v];
+}
+
+/**
+ * Value helpers for generated Handlebars scripts (issue #394). Same names and
+ * meaning as the Go Template FuncMap (`go/texttemplate/main.go`), so both
+ * generated scripts read alike and match Mapping preview.
+ */
+export const intehrgratorValueHelpers = {
+  /** Mapping preview equality: strict, numbers by value, lists and maps by JSON. */
+  same: (a: unknown, b: unknown) => hbsSameItem(a, b),
+  /** `Number(a) <op> Number(b)` with op lt / le / gt / ge. */
+  cmpNum: (op: unknown, a: unknown, b: unknown) => {
+    const x = Number(a);
+    const y = Number(b);
+    switch (String(op)) {
+      case "lt":
+        return x < y;
+      case "le":
+        return x <= y;
+      case "gt":
+        return x > y;
+      case "ge":
+        return x >= y;
+    }
+    return false;
+  },
+  /** Value if-then-else with JavaScript truthiness; an empty THEN stays empty. */
+  ifElse: (cond: unknown, t: unknown, f: unknown) => (cond ? t : f),
+  /** switchVal value key1 val1 … default */
+  switchVal: (...args: unknown[]) => {
+    const params = args.slice(0, -1);
+    if (params.length < 2) return null;
+    const [value, ...rest] = params;
+    const fallback = rest.pop();
+    for (let i = 0; i + 1 < rest.length; i += 2) {
+      if (hbsSameItem(value, rest[i])) return rest[i + 1];
+    }
+    return fallback;
+  },
+  title: (v: unknown) =>
+    v == null ? "" : String(v).replace(/\S+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()),
+  round: (v: unknown) => Math.round(Number(v ?? 0)),
+  mod: (a: unknown, b: unknown) => {
+    const d = Number(b ?? 1);
+    return d === 0 ? null : Number(a ?? 0) % d;
+  },
+  clamp: (v: unknown, lo: unknown, hi: unknown) => Math.min(Number(hi ?? 0), Math.max(Number(lo ?? 0), Number(v ?? 0))),
+  /** 1-based list item (FIRST / LAST / FROM_START / FROM_END), null outside the list. */
+  listAt: (items: unknown, where: unknown, at: unknown) => {
+    const list = hbsAsList(items);
+    const n = Number(at ?? 1);
+    const w = String(where);
+    const i = w === "FIRST" ? 0 : w === "LAST" ? list.length - 1 : w === "FROM_END" ? list.length - n : n - 1;
+    return i >= 0 && i < list.length ? list[i] : null;
+  },
+  count: (v: unknown) => hbsAsList(v).length,
+  /** Blockly text / math / list block (`blocklyOp`, issue #393). */
+  blk: (name: unknown, ...rest: unknown[]) => blocklyOp(String(name), ...rest.slice(0, -1)),
+};
 
 export const kintegrateHandlebarsHelpers = {
   eq: (left: unknown, right: unknown) => left === right,
@@ -128,6 +226,9 @@ export const kintegrateHandlebarsHelpers = {
   toLowerCase: (value: unknown) => value == null ? value : String(value).toLowerCase(),
   toUpperCase: (value: unknown) => value == null ? value : String(value).toUpperCase(),
   trim: (value: unknown) => value == null ? "" : String(value).trim(),
+  /** Every regex match replaced with literal text (`regex_replace` Mapping Expression). */
+  regexReplace: (src: unknown, pattern: unknown, replacement: unknown) =>
+    String(src ?? "").replace(new RegExp(String(pattern ?? ""), "gu"), () => String(replacement ?? "")),
   replace: (src: unknown, oldVal: unknown, newVal: unknown) =>
     String(src ?? "").replaceAll(String(oldVal ?? ""), String(newVal ?? "")),
   concat: (...args: unknown[]) =>
@@ -312,7 +413,7 @@ export const kintegrateHandlebarsHelpers = {
     }
     return res;
   },
-  toJson: (val: unknown) => JSON.stringify(val ?? null),
+  toJson: (val: unknown) => stringifyJson(val ?? null),
   rmToXml: (tag: unknown, val: unknown) => {
     let target = val;
     if (typeof target === "string" && target.trim().startsWith("{")) {
@@ -334,6 +435,25 @@ export const kintegrateHandlebarsHelpers = {
   slot(this: unknown, slotId: unknown, options: KintegrateHandlebarsOptions) {
     return options.data?.root?._slots?.[String(slotId)];
   },
+  /**
+   * `#each` plus a precomputed `@len` (the collection length at entry).
+   * Used so Loop length works inside a generated Handlebars loop (#394).
+   */
+  eachLen(this: unknown, list: unknown, options: KintegrateHandlebarsOptions) {
+    const items = hbsAsList(list);
+    if (typeof options.fn !== "function") return items;
+    const data = Object.create(options.data ?? null) as NonNullable<KintegrateHandlebarsOptions["data"]>;
+    data.len = items.length;
+    const chunks: string[] = [];
+    for (let i = 0; i < items.length; i++) {
+      data.index = i;
+      data.first = i === 0;
+      data.last = i === items.length - 1;
+      chunks.push(options.fn(items[i], { data }));
+    }
+    return chunks.join("");
+  },
+  ...intehrgratorValueHelpers,
 };
 
 export function registerKintegrateHandlebarsHelpers(

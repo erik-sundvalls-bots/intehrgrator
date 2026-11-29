@@ -19,7 +19,9 @@ import type { ExprAst } from "../expression/mod.ts";
 import type { MappingFunction, MappingModel, MappingSlot, SkeletonNode } from "../../types/mod.ts";
 import { primaryMappingAttribute } from "../rm_meta.ts";
 import { GO_TEMPLATE_HELPERS_BLOB } from "./helpers/locations.ts";
-import { parseExpression, isQuantifyCall } from "../expression/mod.ts";
+import { parseExpression, isBlocklyOpName, isQuantifyCall } from "../expression/mod.ts";
+import { jsonBlockReader, stockMathOrOpExpression } from "../expression/blockly_op_blocks.ts";
+import { goUnsupported, inlineGoFunctionCall, unrollGoQuantifier } from "./go_expr_common.ts";
 import { octetBytes } from "../rm_shell_fragment.ts";
 import { emitShellFields, type ShellCodegen } from "./shell_emit.ts";
 import { valueFunctions } from "./user_functions.ts";
@@ -47,6 +49,10 @@ export interface GoEmitContext {
   loopBindings?: Readonly<Record<string, string>>;
   mappingFunctions?: MappingFunction[];
   fnParams?: Set<string>;
+  /** Go pipelines for the parameters of an inlined value Function call. */
+  fnArgs?: Map<string, string>;
+  /** Value Functions being inlined (guards recursion). */
+  inlining?: Set<string>;
   /** Slot id → archetype id for archetype-root blocks whose field is still the at-code. */
   archetypeRootIds?: Map<string, string>;
 }
@@ -134,12 +140,54 @@ function generateFromSlots(model: MappingModel, ctx: GoEmitContext): string {
 function generateFromBlockly(blocklyState: unknown, _model: MappingModel): string {
   const snapshot = JSON.parse(JSON.stringify(blocklyState)) as {
     blocks?: { blocks?: unknown[] };
+    variables?: Array<{ id?: string; name?: string }>;
   };
   const blocks = snapshot?.blocks?.blocks;
   if (!Array.isArray(blocks) || blocks.length === 0) {
     return generateFromSlots(_model);
   }
-  return emitBlockTree(blocks).join("\n");
+  resolveVariableNames(blocks, snapshot.variables ?? []);
+  const ctx = createGoEmitContext(undefined, _model.functions);
+  // Value Functions on the canvas are inlined where they are called (#386).
+  const fromCanvas = canvasValueFunctions(blocks);
+  if (fromCanvas.length) ctx.mappingFunctions = [...(ctx.mappingFunctions ?? []), ...fromCanvas];
+  const tree = blocks.filter((block) => !String((block as BlockNode).type ?? "").startsWith("procedures_def"));
+  return emitBlockTree(tree, ctx).join("\n");
+}
+
+/** `variables_get` stores `{ id }` in workspace JSON; the walker needs the variable name. */
+function resolveVariableNames(blocks: unknown[], variables: Array<{ id?: string; name?: string }>): void {
+  const names = new Map(variables.map((v) => [String(v.id ?? ""), String(v.name ?? "")]));
+  const visit = (node: unknown): void => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    const block = node as BlockNode;
+    const ref = block.fields?.VAR as { id?: string; name?: string } | undefined;
+    if (block.type === "variables_get" && ref && typeof ref === "object") {
+      block.fields!.VAR = ref.name ?? names.get(String(ref.id ?? "")) ?? "v";
+    }
+    for (const value of Object.values(node as Record<string, unknown>)) visit(value);
+  };
+  visit(blocks);
+}
+
+/** Value Functions (`procedures_defreturn` with a RETURN expression and no statements). */
+function canvasValueFunctions(blocks: unknown[]): MappingFunction[] {
+  const out: MappingFunction[] = [];
+  for (const raw of blocks) {
+    const block = raw as BlockNode & { extraState?: { params?: Array<{ name?: string }> } };
+    if (block.type !== "procedures_defreturn" || inputChild(block.inputs?.STACK)) continue;
+    const name = String(block.fields?.NAME ?? "").trim();
+    const ret = inputChild(block.inputs?.RETURN);
+    const body = ret ? blockNodeToExpression(ret) : null;
+    if (!name || !body) continue;
+    const params = (block.extraState?.params ?? []).map((p) => String(p.name ?? ""));
+    out.push({ name, kind: "return", params, body });
+  }
+  return out;
 }
 
 interface BlockInput {
@@ -498,6 +546,10 @@ export function emitValueExpression(
         ctx,
       )];
     }
+    case "text_regex_replace": {
+      const expr = blockNodeToExpression(block);
+      return expr ? [emitGoExpressionTemplate(parseExpression(expr), ctx)] : [];
+    }
     case "text_changeCase": {
       const inner = inputChild(block.inputs?.TEXT);
       const caseType = String(block.fields?.CASE ?? "LOWERCASE");
@@ -534,6 +586,11 @@ function emitValueFromSerialized(block: BlockNode, ctx: GoEmitContext): string[]
 
 /** Best-effort Mapping Expression serialization for Blockly JSON nodes (JSON walker). */
 function blockNodeToExpression(block: BlockNode): string | null {
+  const stock = stockMathOrOpExpression(
+    String(block.type ?? ""),
+    jsonBlockReader(block, (child: BlockNode) => blockNodeToExpression(child)),
+  );
+  if (stock !== undefined) return stock;
   switch (block.type) {
     case "text":
     case "text_code":
@@ -564,6 +621,13 @@ function blockNodeToExpression(block: BlockNode): string | null {
       const inner = inputChild(block.inputs?.TEXT);
       const expr = inner ? blockNodeToExpression(inner) : '""';
       return expr ? `trim(${expr})` : null;
+    }
+    case "text_regex_replace": {
+      const inner = inputChild(block.inputs?.TEXT);
+      const expr = inner ? blockNodeToExpression(inner) ?? '""' : '""';
+      return `regex_replace(${expr}, ${JSON.stringify(String(block.fields?.PATTERN ?? ""))}, ${
+        JSON.stringify(String(block.fields?.REPLACEMENT ?? ""))
+      })`;
     }
     case "text_changeCase": {
       const inner = inputChild(block.inputs?.TEXT);
@@ -615,6 +679,19 @@ function blockNodeToExpression(block: BlockNode): string | null {
     }
     case "variables_get":
       return `var(${JSON.stringify(String(block.fields?.VAR ?? "v"))})`;
+    case "procedures_callreturn": {
+      // Saved workspaces keep the callee in extraState.name (fields.NAME is optional).
+      const name = String(
+        block.fields?.NAME ?? (block.extraState as { name?: string } | undefined)?.name ?? "",
+      ).trim();
+      if (!name) return null;
+      const args: string[] = [];
+      for (let i = 0; block.inputs && `ARG${i}` in block.inputs; i++) {
+        const arg = inputChild(block.inputs[`ARG${i}`]);
+        args.push(arg ? blockNodeToExpression(arg) ?? "null" : "null");
+      }
+      return `call(${JSON.stringify(name)}${args.length ? `, ${args.join(", ")}` : ""})`;
+    }
     default:
       return null;
   }
@@ -828,7 +905,7 @@ function emitXmlOrSchemaElement(block: BlockNode, ctx: GoEmitContext): string[] 
       inner.push(...emitStatementChain(child, ctx));
       continue;
     }
-    inner.push(`<${xmlName(fieldName)}>`, ...emitValueExpression(child, ctx), `</${xmlName(fieldName)}>`);
+    inner.push(`<${xmlName(fieldName)}>`, ...emitSchemaLeafValue(child, ctx), `</${xmlName(fieldName)}>`);
   }
   const attrs = attrParts.join("");
   if (inner.length) return [`<${tag}${attrs}>`, ...inner, `</${tag}>`];
@@ -929,6 +1006,25 @@ function emitXmlElement(block: BlockNode, ctx: GoEmitContext): string[] {
   return [`<${tag}${attrs} />`];
 }
 
+/** Blocks whose whole value tree is one Mapping Expression (joins, branches, Function calls). */
+const COMPOSITE_TEXT_BLOCKS = new Set([
+  "text_join",
+  "logic_ternary",
+  "procedures_callreturn",
+  "text_regex_replace",
+  "text_trim",
+  "text_changeCase",
+]);
+
+/** XML element text: composite text blocks go through the XML-text expression emitter (#386). */
+function emitSchemaLeafValue(child: BlockNode, ctx: GoEmitContext): string[] {
+  if (COMPOSITE_TEXT_BLOCKS.has(child.type)) {
+    const expr = blockNodeToExpression(child);
+    if (expr) return [emitGoXmlTextTemplate(parseExpression(expr), ctx)];
+  }
+  return emitValueExpression(child, ctx);
+}
+
 function emitXmlTextishOrValue(block: BlockNode, ctx: GoEmitContext): string[] {
   if (block.type === "xml_text" || block.type === "xml_cdata") return emitXmlTextish(block, ctx);
   return emitValueExpression(block, ctx);
@@ -985,12 +1081,63 @@ export function stripDelimiters(expr: string): string {
   return expr.replace(/^\{\{\s*/, "").replace(/\s*\}\}$/, "").replace(/^\{\{-?\s*/, "").replace(/\s*-?\}\}$/, "");
 }
 
+/**
+ * Double-quoted literal valid both as a Go string inside an action and as a
+ * JSON string: newlines and other control characters are escaped (a raw
+ * newline is an "unterminated quoted string" in Go and invalid JSON).
+ */
 export function goQuote(s: string): string {
-  return `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+  const body = s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(
+    // deno-lint-ignore no-control-regex
+    /[\u0000-\u001f]/g,
+    (ch) => GO_CONTROL_ESCAPES[ch] ?? `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+  return `"${body}"`;
 }
+
+const GO_CONTROL_ESCAPES: Record<string, string> = {
+  "\n": "\\n",
+  "\r": "\\r",
+  "\t": "\\t",
+};
 
 export function sanitizeGoField(name: string): string {
   return name.replace(/[^a-zA-Z0-9_]/g, "_");
+}
+
+/**
+ * Mapping Expression as Go template text for an XML text node or attribute:
+ * computed values go through `xmlEscape`, as Mapping preview and Handlebars
+ * Output escape them (a Note holding `<!-- … -->` stays text, not a comment).
+ */
+export function emitGoXmlTextTemplate(
+  ast: ExprAst,
+  ctx: GoEmitContext = createGoEmitContext(),
+): string {
+  switch (ast.kind) {
+    case "literal":
+      return escapeXmlStatic(ast.value == null ? "" : String(ast.value));
+    case "binary":
+      return `{{ xmlEscape (${emitGoExpr(ast, ctx)}) }}`;
+    case "call":
+      if (ast.name === "concat") {
+        return ast.args.map((arg) => emitGoXmlTextTemplate(arg, ctx)).join("");
+      }
+      if (ast.name === "if") {
+        const cond = emitGoExpr(ast.args[0]!, ctx);
+        const thenPart = emitGoXmlTextTemplate(ast.args[1]!, ctx);
+        const elsePart = ast.args[2] ? emitGoXmlTextTemplate(ast.args[2]!, ctx) : "";
+        // No `{{-`/`-}}` here: spaces at the edges of joined text are content (#386).
+        return elsePart
+          ? `{{ if ${cond} }}${thenPart}{{ else }}${elsePart}{{ end }}`
+          : `{{ if ${cond} }}${thenPart}{{ end }}`;
+      }
+      return `{{ xmlEscape (${emitGoExpr(ast, ctx)}) }}`;
+  }
+}
+
+function escapeXmlStatic(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 export function emitGoExpressionTemplate(
@@ -1015,140 +1162,191 @@ export function emitGoExpressionTemplate(
           : "";
         return `{{- if ${cond} -}}${thenPart}{{- else -}}${elsePart}{{- end -}}`;
       }
+      if (ast.name === "call") return emitGoTemplateCall(ast, ctx);
       return `{{ ${emitGoExpr(ast, ctx)} }}`;
   }
+}
+
+/**
+ * A Function call that is a whole template value: the acyclic
+ * `{{template "name" (dict …)}}` action (not the forbidden `call` builtin).
+ * Nested inside an expression the call is inlined instead (`emitGoExpr`).
+ */
+function emitGoTemplateCall(ast: Extract<ExprAst, { kind: "call" }>, ctx: GoEmitContext): string {
+  const fname = ast.args[0]?.kind === "literal" ? String(ast.args[0].value) : "";
+  const fn = ctx.mappingFunctions?.find((item) => item.name === fname);
+  if (!fn) return `{{ ${emitGoExpr(ast, ctx)} }}`;
+  const pairs: string[] = [];
+  for (let i = 0; i < fn.params.length; i++) {
+    const argAst = ast.args[i + 1];
+    pairs.push(goQuote(fn.params[i]!), argAst ? emitGoExpr(argAst, ctx) : `""`);
+  }
+  return `{{ template ${goQuote(fname)} (dict ${pairs.join(" ")}) }}`;
+}
+
+/**
+ * Plain text (a Text document): literal text is written as is, computed values
+ * print like TypeScript (`nil` empty, lists and Maps as JSON).
+ */
+export function emitGoPlainTextTemplate(
+  ast: ExprAst,
+  ctx: GoEmitContext = createGoEmitContext(),
+): string {
+  switch (ast.kind) {
+    case "literal":
+      // TypeScript prints a null value as `null` in a Text document.
+      return escapeGoTemplateText(ast.value == null ? "null" : String(ast.value));
+    case "binary":
+      return `{{ text ${emitGoExpr(ast, ctx)} }}`;
+    case "call":
+      if (ast.name === "concat") {
+        return ast.args.map((arg) => emitGoPlainTextTemplate(arg, ctx)).join("");
+      }
+      if (ast.name === "if") {
+        const cond = emitGoExpr(ast.args[0]!, ctx);
+        const thenPart = emitGoPlainTextTemplate(ast.args[1]!, ctx);
+        const elsePart = ast.args[2] ? emitGoPlainTextTemplate(ast.args[2]!, ctx) : "";
+        // No trim markers: they would eat the spaces of adjacent literal text.
+        return `{{if ${cond}}}${thenPart}{{else}}${elsePart}{{end}}`;
+      }
+      return `{{ text ${emitGoExpr(ast, ctx)} }}`;
+  }
+}
+
+/** Static text that may contain `{{`: emit the delimiters as string actions. */
+function escapeGoTemplateText(value: string): string {
+  return value.replace(/\{\{|\}\}/g, (m) => `{{ ${goQuote(m)} }}`);
 }
 
 export function emitGoExpr(ast: ExprAst, ctx: GoEmitContext = createGoEmitContext()): string {
   switch (ast.kind) {
     case "literal":
+      if (ast.value === null || ast.value === undefined) return "nil";
       if (typeof ast.value === "string") return goQuote(ast.value);
       if (typeof ast.value === "boolean") return ast.value ? "true" : "false";
       return String(ast.value);
     case "binary": {
-      const left = emitGoExpr(ast.left, ctx);
-      const right = emitGoExpr(ast.right, ctx);
-      const op = ast.op === "&&" ? "and" : ast.op === "||" ? "or" : ast.op;
-      return `(${left} ${op} ${right})`;
+      const fn = { "+": "add", "-": "sub", "*": "mul", "/": "div" }[ast.op];
+      return `(${fn} ${emitGoExpr(ast.left, ctx)} ${emitGoExpr(ast.right, ctx)})`;
     }
     case "call": {
-      if (isQuantifyCall(ast.name)) return emitQuantifierGo(ast, ctx);
+      if (isQuantifyCall(ast.name)) return unrollGoQuantifier(ast, (item) => emitGoExpr(item, ctx));
+      // Inside an expression a Function call is inlined: `template` is an action, not a value.
+      if (ast.name === "call") return emitGoExpr(inlineGoFunctionCall(ast, ctx.mappingFunctions), ctx);
       const args = ast.args.map((arg) => emitGoExpr(arg, ctx));
-      switch (ast.name) {
-        case "xpathString":
-        case "xpathNumber":
+      const name: string = ast.name;
+      if (isBlocklyOpName(name)) return `(blk ${[goQuote(name), ...args].join(" ")})`;
+      switch (name) {
         case "xpathBoolean":
+          // A boolean source is a real bool (as in TypeScript), so a decision
+          // table "true" row matches a filled path, not its text.
+          return `(not (not ${emitXPathGo(ast.args[0], ctx)}))`;
+        case "xpathNumber":
+          return `(toNum ${emitXPathGo(ast.args[0], ctx)})`;
+        case "xpathString":
         case "xpathNode":
         case "xpath":
           return emitXPathGo(ast.args[0], ctx);
         case "maps_entries":
           throw new Error("Go templates do not support Map-value entries; use TypeScript, Java or XQuery");
         case "maps_get": {
-          if (ast.args[0]?.kind !== "literal" || ast.args[1]?.kind !== "literal") {
-            throw new Error("Go templates do not support Map-value getters or computed Map keys; use TypeScript, Java or XQuery");
+          const mapArg = ast.args[0];
+          if (mapArg?.kind !== "literal") return `(jget ${args[0]} ${args[1] ?? '""'})`;
+          const mapName = String(mapArg.value);
+          if (mapName !== "defaults" && mapName !== "Parameters") return "nil";
+          if (ast.args[1]?.kind === "literal") {
+            return `.Parameters.${sanitizeGoField(String(ast.args[1].value))}`;
           }
-          const mapName = ast.args[0]?.kind === "literal" ? String(ast.args[0].value) : "defaults";
-          const key = ast.args[1]?.kind === "literal" ? String(ast.args[1].value) : "";
-          if (mapName === "defaults" || mapName === "Parameters") {
-            return `.Parameters.${sanitizeGoField(key)}`;
-          }
-          return `index .${sanitizeGoField(mapName)} ${goQuote(key)}`;
+          return `(jget .Parameters ${args[1] ?? '""'})`;
         }
         case "trim":
           return `(${args[0]} | trim)`;
+        case "regex_replace":
+          return `(regexReplaceAll ${args[1] ?? '""'} (concat ${args[0] ?? '""'}) ${args[2] ?? '""'})`;
         case "change_case": {
           const mode = ast.args[1]?.kind === "literal" ? String(ast.args[1].value) : "LOWERCASE";
-          if (mode === "UPPERCASE") return `(${args[0]} | upper)`;
-          if (mode === "TITLECASE") return `(${args[0]} | title)`;
-          return `(${args[0]} | lower)`;
+          if (mode === "UPPERCASE") return `(upper ${args[0] ?? '""'})`;
+          if (mode === "TITLECASE") return `(title ${args[0] ?? '""'})`;
+          return `(lower ${args[0] ?? '""'})`;
         }
         case "concat":
-          return args.join("");
+          return args.length === 0 ? '""' : args.length === 1 ? args[0]! : `(concat ${args.join(" ")})`;
         case "round":
-          return `int ${args[0]}`;
+          return `(round ${args[0] ?? "0"})`;
         case "modulo":
-          return `(${args[0]} % ${args[1]})`;
+          return `(mod ${args[0] ?? "0"} ${args[1] ?? "1"})`;
         case "constrain":
-          return `(if ge ${args[0]} ${args[2]} then ${args[2]} else (if le ${args[0]} ${args[1]} then ${args[1]} else ${args[0]}))`;
+          return `(clamp ${args[0] ?? "0"} ${args[1] ?? "0"} ${args[2] ?? "0"})`;
         case "if":
-          return `if ${args[0]} ${args[1]} ${args[2] ?? '""'}`;
+          return `(ifElse ${args[0] ?? "false"} ${args[1] ?? "nil"} ${args[2] ?? "nil"})`;
         case "switch":
-          return args[0] ?? '""';
+          return args.length < 2 ? "nil" : `(switchVal ${args.join(" ")})`;
         case "var": {
-          const name = ast.args[0]?.kind === "literal" ? String(ast.args[0].value) : "";
-          if (name && ctx.fnParams?.has(name)) return `.${sanitizeGoField(name)}`;
-          return `.`;
-        }
-        case "call": {
-          const fname = ast.args[0]?.kind === "literal" ? String(ast.args[0].value) : "";
-          const fn = ctx.mappingFunctions?.find((item) => item.name === fname);
-          const pairs: string[] = [];
-          if (fn) {
-            for (let i = 0; i < fn.params.length; i++) {
-              pairs.push(goQuote(fn.params[i]!), args[i + 1] ?? `""`);
-            }
-          }
-          // Action form (`{{template "name" pipeline}}`), not the forbidden `call` builtin.
-          return `template ${goQuote(fname)} (dict ${pairs.join(" ")})`;
+          const varName = ast.args[0]?.kind === "literal" ? String(ast.args[0].value) : "";
+          if (varName && ctx.fnArgs?.has(varName)) return ctx.fnArgs.get(varName)!;
+          if (varName && ctx.fnParams?.has(varName)) return `.${sanitizeGoField(varName)}`;
+          const bound = ctx.loopBindings?.[varName];
+          if (bound) return bound;
+          if (ctx.loopVar && (!varName || varName === ctx.loopVar)) return ".";
+          throw goUnsupported(`the variable ${varName || "(unnamed)"} outside a loop or Function`);
         }
         case "eq":
-          return `(eq (${args[0]}) (${args[1]}))`;
+          return `(same ${args[0] ?? "nil"} ${args[1] ?? "nil"})`;
         case "ne":
-          return `(ne (${args[0]}) (${args[1]}))`;
+          return `(not (same ${args[0] ?? "nil"} ${args[1] ?? "nil"}))`;
         case "lt":
-          return `(lt (${args[0]}) (${args[1]}))`;
         case "le":
-          return `(le (${args[0]}) (${args[1]}))`;
         case "gt":
-          return `(gt (${args[0]}) (${args[1]}))`;
         case "ge":
-          return `(ge (${args[0]}) (${args[1]}))`;
+          return `(cmpNum "${name}" ${args[0] ?? "nil"} ${args[1] ?? "nil"})`;
         case "and":
-          return `(and (${args[0]}) (${args[1]}))`;
         case "or":
-          return `(or (${args[0]}) (${args[1]}))`;
+          if (!args.length) return name === "and" ? "true" : "false";
+          return args.length === 1 ? args[0]! : `(${name} ${args.join(" ")})`;
         case "not":
-          return `(not (${args[0]}))`;
+          return `(not ${args[0] ?? "false"})`;
         case "add":
-          return `(${args[0]} + ${args[1]})`;
-        case "subtract":
-          return `(${args[0]} - ${args[1]})`;
-        case "multiply":
-          return `(${args[0]} * ${args[1]})`;
-        case "divide":
-          return `(${args[0]} / ${args[1]})`;
+        case "sub":
+        case "mul":
+        case "div":
+          return `(${name} ${args[0] ?? "0"} ${args[1] ?? "0"})`;
         case "list":
-          return `[${args.join(", ")}]`;
+          return args.length ? `(list ${args.join(" ")})` : "(list)";
+        case "lists_length":
+          return `(count ${args[0] ?? "nil"})`;
+        case "lists_getIndex": {
+          const where = ast.args[1]?.kind === "literal" ? String(ast.args[1].value) : "FROM_START";
+          return `(listAt ${args[0] ?? "nil"} ${goQuote(where)} ${args[2] ?? "1"})`;
+        }
         case "intersection":
         case "union":
         case "difference":
-          return `/* ${ast.name} not available in Go template */`;
         case "sheet_get_cell":
         case "sheet_get_xy":
         case "sheet_get_row":
         case "sheet_get_column":
         case "sheet_get_header":
         case "sheet_get_data":
-          return `/* ${ast.name} not available in Go template */`;
+          throw goUnsupported(name);
         case "sheet_lookup": {
-          const name = args[0] ?? `""`;
+          const sheet = args[0] ?? `""`;
           const col = args[1] ?? `""`;
           const val = args[2] ?? `""`;
           const ret = args[3] ?? `""`;
-          return `sheetLookup ${name} ${col} ${val} ${ret}`;
+          return `(sheetLookup ${sheet} ${col} ${val} ${ret})`;
         }
         case "decision_table": {
-          const name = args[0] ?? `""`;
+          const table = args[0] ?? `""`;
           const inputs = args[1] ?? "(dict)";
           const output = args[2] ?? `""`;
-          return `decisionTable ${name} ${inputs} ${output}`;
+          return `(decisionTable ${table} ${inputs} ${output})`;
         }
         case "handlebars":
-          return `handlebars ${args[0] ?? '""'} ${args[1] ?? "(dict)"}`;
+          return `(handlebars ${args[0] ?? '""'} ${args[1] ?? "(dict)"})`;
         case "map":
           return args.length ? `(dict ${args.join(" ")})` : "(dict)";
         default:
-          return `/* unsupported: ${ast.name} */`;
+          throw goUnsupported(name);
       }
     }
   }
@@ -1165,6 +1363,7 @@ function emitXPathGo(pathArg: ExprAst | undefined, ctx: GoEmitContext): string {
     if (path === ".") return ".";
     return `(index . ${goQuote(path)})`;
   }
+  if (path.trim() === "$") return ".Data";
   if (path.startsWith("$")) {
     return `(${jsonPathToGoIndex(path)})`;
   }
@@ -1175,14 +1374,11 @@ function emitXPathGo(pathArg: ExprAst | undefined, ctx: GoEmitContext): string {
 export function jsonPathToGoIndex(path: string): string {
   const segments = jsonPathSegments(path);
   if (!segments.length) return `index .Data ""`;
-  let expr = ".Data";
-  for (let i = 0; i < segments.length; i++) {
-    const seg = segments[i]!;
-    const target = i === 0 ? expr : `(${expr})`;
-    const key = /^\d+$/.test(seg) ? String(Math.max(0, Number(seg) - 1)) : goQuote(seg);
-    expr = `index ${target} ${key}`;
-  }
-  return expr;
+  const keys = segments.map((seg) => /^\d+$/.test(seg) ? String(Math.max(0, Number(seg) - 1)) : goQuote(seg));
+  if (keys.length === 1) return `index .Data ${keys[0]}`;
+  // Nested `index` fails on a missing array item or a nil step; `jget` yields
+  // nil there, as a missing source path is empty in every other language.
+  return `jget .Data ${keys.join(" ")}`;
 }
 
 function jsonPathSegments(path: string): string[] {
@@ -1219,9 +1415,4 @@ function jsonPathSegments(path: string): string[] {
     i = j;
   }
   return segments.filter((seg) => seg.length > 0);
-}
-
-function emitQuantifierGo(ast: Extract<ExprAst, { kind: "call" }>, ctx: GoEmitContext): string {
-  const args = ast.args.map((arg) => emitGoExpr(arg, ctx));
-  return `/* ${ast.name}(${args.join(", ")}) */ false`;
 }

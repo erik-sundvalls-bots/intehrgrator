@@ -7,9 +7,11 @@ import type { MappingStatement } from "../../types/mod.ts";
 import type { MappingFunction } from "../../types/mod.ts";
 import type { ExprAst } from "../expression/mod.ts";
 import {
+  isBlocklyOpName,
   isQuantifyCall,
   parseExpression,
 } from "../expression/mod.ts";
+import { blocklyOp } from "../codegen/helpers/blockly_ops.ts";
 import { renderHandlebars } from "../output/handlebars_dialect.ts";
 import { DEFAULTS_MAP_NAME } from "../defaults/factory.ts";
 import { evalSheetCall, isSheetAccessor } from "../sheets/evaluate.ts";
@@ -115,9 +117,12 @@ function evalAst(ast: ExprAst, ctx: SourceContext): unknown {
       }
       if (ast.name === "if") return evalAst(ast.args[0]!, ctx) ? evalAst(ast.args[1]!, ctx) : evalAst(ast.args[2]!, ctx);
       const args = ast.args.map((a) => evalAst(a, ctx));
+      if (isBlocklyOpName(ast.name)) return blocklyOp(ast.name, ...args);
       switch (ast.name) {
         case "trim":
           return String(args[0] ?? "").trim();
+        case "regex_replace":
+          return String(args[0] ?? "").replace(new RegExp(String(args[1] ?? ""), "gu"), () => String(args[2] ?? ""));
         case "change_case":
           return changeCase(args[0], String(args[1] ?? "LOWERCASE"));
         case "concat":
@@ -317,6 +322,14 @@ function xpathEvalRaw(expr: string, ctx: SourceContext, type: string): unknown {
       return jsonAt(named.rest, named.root);
     }
     const relative = isRelativeJsonPath(trimmed);
+    // openEHR FLAT source (`{ Parameters, Data }` unwrapped): the path is the key.
+    const flat = relative ? (ctx.relativeRoot ?? ctx.json) : ctx.json;
+    if (
+      trimmed.includes("/") && flat && typeof flat === "object" && !Array.isArray(flat) &&
+      Object.hasOwn(flat, trimmed)
+    ) {
+      return (flat as Record<string, unknown>)[trimmed];
+    }
     if (looksLikeOpenEhrLocator(trimmed)) {
       const query = compileAuthoringPath(trimmed, "json");
       const walkRoot = relative ? (ctx.relativeRoot ?? ctx.json) : ctx.json;

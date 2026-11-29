@@ -10,7 +10,7 @@ import { emitImperativeStack } from "./function_statements.ts";
  */
 
 import type { MappingFunction, MappingLoop, MappingModel, MappingSlot, SkeletonNode } from "../../types/mod.ts";
-import { parseExpression, type ExprAst, isQuantifyCall } from "../expression/mod.ts";
+import { parseExpression, type ExprAst, isBlocklyOpName, isQuantifyCall } from "../expression/mod.ts";
 import { isAutoFixedValueSlot, LOCATABLE_TYPES } from "../rm_mandatory.ts";
 import { attributesFor, baseRmTypeName, isAbstractType, isSubtypeOf, resolveGenericSlotType } from "../rm_meta.ts";
 import {
@@ -24,6 +24,7 @@ import { codedChoicesForNode, isListAttribute } from "./typescript.ts";
 import { usesOpenEhrProduct } from "./product.ts";
 import { codedTextParts } from "../openehr/coded_text.ts";
 import { canvasHandlebarsExpression } from "../output/canvas_handlebars.ts";
+import { resolveHandlebarsWhitespace } from "../output/handlebars_whitespace.ts";
 import {
   functionIdentMap,
   jsFunctionIdent,
@@ -143,7 +144,8 @@ export type JavaHelper =
   | "rm"
   | "flatten"
   | "handlebars"
-  | "coded";
+  | "coded"
+  | "xml";
 
 export interface JavaEmitContext {
   sourceVar: string;
@@ -347,7 +349,7 @@ function javaChoicesLiteral(choices: Array<[string, string, string]>): string {
   return `new String[][]{${rows.join(", ")}}`;
 }
 
-function javaIdent(raw: string, fallback = "item"): string {
+export function javaIdent(raw: string, fallback = "item"): string {
   const cleaned = raw.replace(/[^A-Za-z0-9_]/g, "_");
   const base = /^[A-Za-z_]/.test(cleaned) ? cleaned : `_${cleaned}`;
   if (!base || JAVA_RESERVED.has(base)) return fallback;
@@ -386,9 +388,14 @@ export function emitJavaExpression(ast: ExprAst, ctx: JavaEmitContext): string {
     case "call": {
       if (isQuantifyCall(ast.name)) return emitQuantifierJava(ast, ctx);
       const args = ast.args.map((a) => emitJavaExpression(a, ctx));
+      if (isBlocklyOpName(ast.name)) {
+        return `blocklyOp(${[JSON.stringify(ast.name), ...args.map((a) => `(Object) ${a}`)].join(", ")})`;
+      }
       switch (ast.name) {
         case "trim":
           return `asString(${args[0]}).trim()`;
+        case "regex_replace":
+          return `asString(${args[0]}).replaceAll(asString(${args[1] ?? '""'}), java.util.regex.Matcher.quoteReplacement(asString(${args[2] ?? '""'})))`;
         case "change_case":
           return emitChangeCaseJava(args[0] ?? '""', ast.args[1]);
         case "concat":
@@ -474,9 +481,14 @@ export function emitJavaExpression(ast: ExprAst, ctx: JavaEmitContext): string {
         case "xpathNode":
           ctx.helpers.add("node");
           return emitXpathCall("xpathNode", ast.args[0], args[0] ?? '""', ctx);
-        case "handlebars":
+        case "handlebars": {
           ctx.helpers.add("handlebars");
-          return `handlebars(${args[0] ?? '""'}, ${args[1] ?? "mapOf()"})`;
+          // Handlebars.java has other standalone-line rules: bake in Handlebars.js whitespace.
+          const tpl = ast.args[0]?.kind === "literal" && typeof ast.args[0].value === "string"
+            ? JSON.stringify(resolveHandlebarsWhitespace(ast.args[0].value))
+            : args[0] ?? '""';
+          return `handlebars(${tpl}, ${args[1] ?? "mapOf()"})`;
+        }
         case "map":
           ctx.helpers.add("logic");
           return `mapOf(${args.join(", ")})`;
@@ -555,7 +567,7 @@ function javaMethodName(name: string): string {
   return name.replace(/_([a-z])/g, (_, ch: string) => ch.toUpperCase());
 }
 
-function emitXpathCall(
+export function emitXpathCall(
   fn: string,
   pathAst: ExprAst | undefined,
   pathCode: string,
@@ -594,7 +606,8 @@ function emitQuantifierJava(
     loopBindings: { ...ctx.loopBindings, [varName]: ident },
   };
   const predCode = predAst ? emitJavaExpression(predAst, innerCtx) : "true";
-  const bind = `(vars.put(${JSON.stringify(varName)}, ${ident}), ${predCode})`;
+  // Java has no comma operator: bind the item for var(...), then test it.
+  const bind = `{ vars.put(${JSON.stringify(varName)}, ${ident}); return asBoolean(${predCode}); }`;
   const arr = `asList(${listCode}).stream()`;
   switch (ast.name) {
     case "all_of":
@@ -917,6 +930,33 @@ function generateJavaGeneric(model: MappingModel): string {
     types: ctx.types,
     helpers: ctx.helpers,
     source: "slots",
+    archie: false,
+  }, ctx);
+}
+
+/**
+ * Java module for an XML / XML Schema canvas: `body` writes to the StAX
+ * `XMLStreamWriter w`; `convert` returns the Target XML string.
+ */
+export function wrapJavaXmlCanvasModule(model: MappingModel, body: string, ctx: JavaEmitContext): string {
+  ctx.helpers.add("xml");
+  return wrapJavaFromCtx({
+    templateId: model.templateId,
+    body: [
+      "java.io.StringWriter xmlOut = new java.io.StringWriter();",
+      "try {",
+      "  javax.xml.stream.XMLStreamWriter w = javax.xml.stream.XMLOutputFactory.newInstance().createXMLStreamWriter(xmlOut);",
+      indentBlock(body, 1),
+      "  w.flush();",
+      "  w.close();",
+      "} catch (javax.xml.stream.XMLStreamException e) {",
+      '  throw new IllegalStateException("Target XML write failed: " + e.getMessage(), e);',
+      "}",
+      "return xmlOut.toString();",
+    ].join("\n"),
+    types: ctx.types,
+    helpers: ctx.helpers,
+    source: "xml-canvas",
     archie: false,
   }, ctx);
 }
@@ -1314,7 +1354,7 @@ interface JavaModuleParts {
   body: string;
   types: Set<string>;
   helpers: Set<JavaHelper>;
-  source: "skeleton" | "slots" | "blockly";
+  source: "skeleton" | "slots" | "blockly" | "xml-canvas";
   /** When false, omit Archie RM / OPT validator imports (non-openEHR product). */
   archie: boolean;
   extraMethods?: string;
@@ -1353,6 +1393,8 @@ function wrapJavaModule(parts: JavaModuleParts): string {
       ? "// Source: Template Skeleton + Mapping Model expressions"
       : parts.source === "blockly"
       ? "// Source: Blockly canvas product (text_handlebars / Mapping Expressions)"
+      : parts.source === "xml-canvas"
+      ? "// Source: XML / XML Schema canvas, written with StAX (javax.xml.stream)"
       : "// Source: Mapping Model slots (no canvas / skeleton available)",
     "// Mapping preview Test Run evaluates Mapping Model slots through the Target",
     "// instance format handler (ADR 0001). Java Output mode does not execute this",
@@ -1481,6 +1523,7 @@ function javaStaticHelperNames(body: string): string[] {
     "mapValueGet",
     "appendList",
     "listGetIndex",
+    "blocklyOp",
     "mapOf",
     "sameItem",
     "setIntersection",
@@ -1488,6 +1531,7 @@ function javaStaticHelperNames(body: string): string[] {
     "setDifference",
     "flatten",
     "rm",
+    "xmlText",
   ];
   return names.filter((name) => body.includes(`${name}(`));
 }

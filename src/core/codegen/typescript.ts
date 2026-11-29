@@ -23,7 +23,7 @@ import type {
 } from "../../types/mod.ts";
 import { loopIndexBinderName, loopLengthBinderName } from "../loop_binders.ts";
 import { namedLoopBinding } from "../named_loop_path.ts";
-import { parseExpression, type ExprAst, isQuantifyCall } from "../expression/mod.ts";
+import { parseExpression, type ExprAst, isBlocklyOpName, isQuantifyCall } from "../expression/mod.ts";
 import { DEFAULT_ACTION_ARCHETYPE_ID, isAutoFixedValueSlot, LOCATABLE_TYPES } from "../rm_mandatory.ts";
 import {
   propsLackClinicalContent,
@@ -111,9 +111,12 @@ export function emitTsExpression(ast: ExprAst, ctx: TsEmitContext): string {
     case "call": {
       if (isQuantifyCall(ast.name)) return emitQuantifierTs(ast, ctx);
       const args = ast.args.map((a) => emitTsExpression(a, ctx));
+      if (isBlocklyOpName(ast.name)) return `blocklyOp(${[JSON.stringify(ast.name), ...args].join(", ")})`;
       switch (ast.name) {
         case "trim":
           return `String(${args[0]} ?? "").trim()`;
+        case "regex_replace":
+          return `String(${args[0]} ?? "").replace(new RegExp(String(${args[1] ?? '""'}), "gu"), () => String(${args[2] ?? '""'}))`;
         case "change_case":
           return emitChangeCaseTs(args[0] ?? '""', ast.args[1]);
         case "concat":
@@ -441,12 +444,14 @@ export function wrapTypeScriptModule(parts: TypeScriptModuleParts): string {
     for (const fn of fonto) lines.push(`  ${fn},`);
     lines.push(`} from "fontoxpath";`);
   }
-  if (parts.helpers.has("handlebars")) {
+  // Decision-table snippets render VMS-Mustache with Handlebars too.
+  const needsHandlebars = parts.helpers.has("handlebars") || parts.body.includes("decisionTable(");
+  if (needsHandlebars) {
     if (types.length || fonto.length) lines.push("");
     lines.push('import Handlebars from "handlebars";');
   }
   if (parts.extraImports?.length) {
-    if (types.length || fonto.length || parts.helpers.has("handlebars")) lines.push("");
+    if (types.length || fonto.length || needsHandlebars) lines.push("");
     for (const line of parts.extraImports) lines.push(line);
   }
   const helperNames = typescriptHelperImportNames(parts.helpers, parts.body);
@@ -495,6 +500,7 @@ function typescriptHelperImportNames(helpers: Set<string>, body: string): string
   if (helpers.has("node") || uses("xpathNode(")) names.push("igXpathNode");
   if (uses("asList(")) names.push("asList");
   if (uses("listGetIndex(")) names.push("listGetIndex");
+  if (uses("blocklyOp(")) names.push("blocklyOp");
   if (uses("mapEntries(")) names.push("mapEntries");
   if (uses("mapValueGet(")) names.push("mapValueGet");
   if (uses("sameItem(")) names.push("sameItem");
@@ -605,7 +611,13 @@ function typescriptHelperWrappers(helpers: Set<string>, body: string): string[] 
   if (uses("decisionTable(")) {
     add(
       "function decisionTable(name: string, inputs: Record<string, unknown> = {}, outputCol?: string) {",
-      "  return igDecisionTable(sheets, name, inputs, outputCol);",
+      "  return igDecisionTable(sheets, name, inputs, outputCol, renderDecisionSnippet);",
+      "}",
+      "",
+      "function renderDecisionSnippet(template: string, locals: Record<string, unknown>): string {",
+      "  // A missing source path is \"\" here but null in Mapping preview; Handlebars would open a section for \"\".",
+      "  const bag = Object.fromEntries(Object.entries(locals).filter(([, value]) => value !== \"\"));",
+      "  return Handlebars.create().compile(template, { noEscape: true, knownHelpersOnly: true, knownHelpers: {} })(bag);",
       "}",
     );
   }

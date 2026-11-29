@@ -17,7 +17,7 @@ import type {
   TargetSignatureNode,
 } from "../../types/mod.ts";
 import { expressionUsesRelativeSourcePath } from "../mapping_model/loops.ts";
-import { parseExpression, type ExprAst, isQuantifyCall } from "../expression/mod.ts";
+import { parseExpression, type ExprAst, isBlocklyOpName, isQuantifyCall } from "../expression/mod.ts";
 import {
   functionIdentMap,
   valueFunctions,
@@ -212,6 +212,23 @@ export function generateXQuery(
   });
 }
 
+/**
+ * Wrap an XQuery body built from an XML / XML Schema canvas (Blockly walker in
+ * `src/blockly/xquery_codegen.ts`): the result is the Target XML itself, not
+ * the Model B slot manifest.
+ */
+export function wrapXQueryCanvasXmlModule(model: MappingModel, body: string): string {
+  return wrapXQueryModule({
+    model,
+    shape: "xml",
+    needsRm: false,
+    needsHandlebars: body.includes("intehrgrator:handlebars("),
+    productComment: "Output: Target XML built from the canvas (XML / XML Schema blocks).",
+    convertType: "item()*",
+    body,
+  });
+}
+
 function wrapXQueryModule(args: {
   model: MappingModel;
   shape: OpenEhrInstanceShape;
@@ -223,7 +240,7 @@ function wrapXQueryModule(args: {
 }): string {
   const method = args.shape === "json" ? "json" : "xml";
   const userFns = emitXQueryUserFunctions(args.model, userFunctionXqEnv(args.model));
-  const helperImports = xqueryHelperImports(`${userFns.join("\n")}\n${args.body}`);
+  const resultExpr = method === "json" ? "igbk:json-canon(local:convert($source))" : "local:convert($source)";
   const rmToXmlFn = args.needsRm && args.shape === "xml"
     ? [
       "declare function local:rm-to-xml($tag as xs:string, $val as item()*) as element()* {",
@@ -244,12 +261,20 @@ function wrapXQueryModule(args: {
       "        else local:rm-to-xml($k, $v)",
       "      }",
       "    else if (exists($item)) then",
-      '      element { QName("http://schemas.openehr.org/v1", $tag) } { string($item) }',
+      '      element { QName("http://schemas.openehr.org/v1", $tag) } {',
+      "        if ($item instance of xs:numeric) then",
+      '          if ($tag = "magnitude" or $tag = "numerator" or $tag = "denominator") then igbk:xml-double-text($item)',
+      "          else igbk:plain-decimal($item)",
+      "        else string($item)",
+      "      }",
       "    else ()",
       "};",
       "",
     ]
     : [];
+  const helperImports = xqueryHelperImports(
+    `${rmToXmlFn.join("\n")}\n${userFns.join("\n")}\n${args.body}\n${resultExpr}`,
+  );
   const lines: string[] = [
     'xquery version "3.1";',
     "",
@@ -291,7 +316,7 @@ function wrapXQueryModule(args: {
     args.body,
     "};",
     "",
-    "local:convert($source)",
+    resultExpr,
     "",
   ];
   return lines.join("\n");
@@ -531,13 +556,26 @@ export function emitXQueryExpr(ast: ExprAst, env: XQueryEmitEnv = {}): string {
       if (typeof ast.value === "boolean") return ast.value ? "true()" : "false()";
       return String(ast.value);
     case "binary":
+      // XQuery divides with `div` (`/` is the path operator); ÷ 0 is empty, as Mapping preview.
+      if (ast.op === "/") {
+        return `(let $igDivisor := ${emitXQueryExpr(ast.right, env)} return if ($igDivisor = 0) then () else ${
+          emitXQueryExpr(ast.left, env)
+        } div $igDivisor)`;
+      }
       return `(${emitXQueryExpr(ast.left, env)} ${ast.op} ${emitXQueryExpr(ast.right, env)})`;
     case "call": {
       if (isQuantifyCall(ast.name)) return emitQuantifierXq(ast, env);
       const args = ast.args.map((a) => emitXQueryExpr(a, env));
+      if (isBlocklyOpName(ast.name)) {
+        const call = `igbk:op(${xqString(ast.name)}, [ ${args.join(", ")} ])`;
+        // A list result is an array, so it stays one value (a JSON array in a map entry).
+        return blocklyOpReturnsList(ast) ? `array { ${call} }` : call;
+      }
       switch (ast.name) {
         case "trim":
           return `normalize-space(${args[0]})`;
+        case "regex_replace":
+          return `replace(string(${args[0]}), string(${args[1] ?? '""'}), replace(string(${args[2] ?? '""'}), "([\\\\$])", "\\\\$1"))`;
         case "change_case":
           return emitChangeCaseXq(args[0] ?? '""', args[1] ?? '"LOWERCASE"');
         case "concat":
@@ -776,6 +814,10 @@ function compileRelativeLookup(path: string, sourceVar: string): string | null {
   const trimmed = path.trim();
   if (!trimmed || trimmed.startsWith("$") || trimmed.startsWith("/")) return null;
   if (trimmed === "." || trimmed === "./") return sourceVar;
+  // openEHR FLAT key ("a/b|value", may hold "." as in "t.ex."): one map key, not a dotted walk.
+  if (/[/|]/.test(trimmed) && !trimmed.startsWith("./") && !trimmed.includes("[")) {
+    return `${sourceVar}?(${xqString(trimmed)})`;
+  }
 
   const body = trimmed.replace(/^\.\//, "");
   const segments: string[] = [];
@@ -849,7 +891,11 @@ export function jsonDollarPathToLookup(path: string, root = "$source"): string |
   let expr = root;
   for (const seg of segments) {
     if (seg === "*") expr += "?*";
-    else if (/^\d+$/.test(seg)) expr += `?${seg === "0" ? "1" : seg}`;
+    else if (/^\d+$/.test(seg)) {
+      // `?N` raises FOAY0001 on a missing item; a missing source path is empty.
+      const n = seg === "0" ? "1" : seg;
+      expr = `(${expr})!(if (. instance of array(*) and array:size(.) ge ${n}) then ?${n} else ())`;
+    }
     else if (/^[\p{L}_][\p{L}\p{N}_]*$/u.test(seg)) expr += `?${seg}`;
     else expr += `?(${xqString(seg)})`;
   }
@@ -1385,4 +1431,21 @@ function xqString(value: string): string {
 
 function xqComment(value: string): string {
   return value.replace(/:\)/g, ": )");
+}
+
+/** #393 ops whose result is a list (`igbk:op` returns a sequence; the caller wraps it). */
+function blocklyOpReturnsList(ast: Extract<ExprAst, { kind: "call" }>): boolean {
+  const first = ast.args[0];
+  const literal = first?.kind === "literal" ? String(first.value) : "";
+  switch (ast.name) {
+    case "lists_getSublist":
+    case "lists_reverse":
+    case "lists_sort":
+      return true;
+    case "lists_split":
+      return literal !== "JOIN";
+    case "math_on_list":
+      return literal === "MODE";
+  }
+  return false;
 }

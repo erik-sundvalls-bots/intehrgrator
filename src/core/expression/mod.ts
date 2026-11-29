@@ -1,4 +1,7 @@
 import { SHEET_ACCESSOR_NAMES, type SheetAccessorName } from "../sheets/evaluate.ts";
+import { BLOCKLY_OP_NAMES, type BlocklyOpName } from "../codegen/helpers/blockly_ops.ts";
+
+export { BLOCKLY_OP_NAMES, type BlocklyOpName, isBlocklyOpName } from "../codegen/helpers/blockly_ops.ts";
 
 /** Boolean compare / connectives used by stock Logic blocks and DL predicates. */
 export const LOGIC_COMPARE_NAMES = ["eq", "ne", "lt", "le", "gt", "ge"] as const;
@@ -26,6 +29,7 @@ export type ExprAst =
       | "xpathBoolean"
       | "trim"
       | "change_case"
+      | "regex_replace"
       | "concat"
       | "round"
       | "modulo"
@@ -47,10 +51,19 @@ export type ExprAst =
       | LogicQuantifyName
       | LogicCardinalityName
       | LogicSetName
-      | SheetAccessorName;
+      | SheetAccessorName
+      | BlocklyOpName;
     args: ExprAst[];
   }
   | { kind: "binary"; op: "+" | "-" | "*" | "/"; left: ExprAst; right: ExprAst };
+
+const STRING_ESCAPES: Record<string, string> = {
+  n: "\n",
+  t: "\t",
+  r: "\r",
+  b: "\b",
+  f: "\f",
+};
 
 const BUILTIN_NAMES = new Set([
   "xpath",
@@ -60,6 +73,7 @@ const BUILTIN_NAMES = new Set([
   "xpathNode",
   "trim",
   "change_case",
+  "regex_replace",
   "concat",
   "round",
   "modulo",
@@ -81,6 +95,7 @@ const BUILTIN_NAMES = new Set([
   ...LOGIC_CARDINALITY_NAMES,
   ...LOGIC_SET_NAMES,
   ...SHEET_ACCESSOR_NAMES,
+  ...BLOCKLY_OP_NAMES,
 ]);
 
 export function isQuantifyCall(
@@ -253,7 +268,12 @@ function tokenize(input: string): Token[] {
       while (i < input.length && input[i] !== quote) {
         if (input[i] === "\\") {
           i++;
-          value += input[i++];
+          const esc = input[i++] ?? "";
+          // JSON escapes: literals come from JSON.stringify (newlines in Code text).
+          if (esc === "u" && /^[0-9a-fA-F]{4}$/.test(input.slice(i, i + 4))) {
+            value += String.fromCharCode(parseInt(input.slice(i, i + 4), 16));
+            i += 4;
+          } else value += STRING_ESCAPES[esc] ?? esc;
         } else value += input[i++];
       }
       i++;

@@ -1,4 +1,5 @@
 export { mapEntries, mapValueGet } from "../../map_values.ts";
+export { blocklyOp } from "./blockly_ops.ts";
 // The helpers mirror the loose values a generated script passes through.
 // deno-lint-ignore-file no-explicit-any
 /**
@@ -105,6 +106,10 @@ export function igXpathBoolean(evaluateXPathToBoolean: XPathEval, path: unknown,
 function jsonWalk(path: string, node: unknown): unknown {
   const trimmed = path.trim();
   if (!trimmed || trimmed === "$" || trimmed === "." || trimmed === "$source") return node;
+  // openEHR FLAT key (may hold "." as in "t.ex."): read it whole before splitting.
+  if (node && typeof node === "object" && !Array.isArray(node) && Object.hasOwn(node, trimmed)) {
+    return (node as Record<string, unknown>)[trimmed];
+  }
   let body = trimmed;
   if (body.startsWith("$source")) body = body.slice(7);
   else if (body.startsWith("$")) body = body.slice(1);
@@ -296,6 +301,7 @@ export function igDecisionTable(
   name: string,
   inputs: Record<string, unknown> = {},
   outputCol?: string,
+  renderSnippet?: (template: string, locals: Record<string, unknown>) => string,
 ): unknown {
   const s = sheetOf(sheets, name);
   if (!s) return null;
@@ -368,6 +374,9 @@ export function igDecisionTable(
     const kind = meta[oi]?.outputKind ?? "value";
     if (kind === "snippet") {
       const tpl = String(cell ?? "");
+      // Full VMS-Mustache (sections, `[|value]` segments) as in the host
+      // evaluator; the regex below only covers plain `{{name}}` lookups.
+      if (renderSnippet) return tpl.includes("{{") ? renderSnippet(tpl, inputs) : tpl;
       return tpl.replace(/\{\{\s*([\w.$]+)\s*\}\}/g, (_: string, key: string) => {
         const parts = key.split(".");
         let cur: unknown = inputs;

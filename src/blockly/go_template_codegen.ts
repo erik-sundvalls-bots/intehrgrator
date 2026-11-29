@@ -6,6 +6,7 @@
  * conversion script(s).
  */
 
+import { functionsFromWorkspace } from "./mapping_ir.ts";
 import type { Block, Workspace } from "blockly/core";
 import { Blockly } from "./blockly_core.ts";
 import { blockToExpression } from "./expression_serialize.ts";
@@ -32,13 +33,16 @@ import type { MappingModel } from "../types/mod.ts";
 import {
   createGoEmitContext,
   emitGoExpressionTemplate,
+  emitGoPlainTextTemplate,
   emitGoExpr,
+  emitGoXmlTextTemplate,
   emitGoFunctionDefines,
   goQuote,
   jsonPathToGoIndex,
   type GoEmitContext,
 } from "../core/codegen/go_template.ts";
 import { parseExpression } from "../core/expression/mod.ts";
+import { isHandlebarsCodeLang } from "../core/output/code_text.ts";
 import { registerExportTargetAdapter } from "../core/codegen/mod.ts";
 import { archetypeRootIdBySlot } from "../core/openehr/rm_archetype_node_id.ts";
 import { generateGoTemplate } from "../core/codegen/go_template.ts";
@@ -97,20 +101,24 @@ export function generateGoTemplateFromBlocklyState(
   if (!state || typeof state !== "object") return null;
   const workspace = new Blockly.Workspace();
   try {
-    const snapshot = migrateForEachSourceState(
-      JSON.parse(JSON.stringify(state)) as Record<string, unknown>,
-    );
     let generated: string | null = null;
     runWithoutBlocklyEvents(() => {
-      ensureStockBlocklyMessages();
-      if (skeleton?.length) registerSchemaBlocksFromSkeleton(skeleton);
-      Blockly.serialization.workspaces.load(snapshot, workspace);
+      try {
+        const snapshot = migrateForEachSourceState(
+          JSON.parse(JSON.stringify(state)) as Record<string, unknown>,
+        );
+        ensureStockBlocklyMessages();
+        if (skeleton?.length) registerSchemaBlocksFromSkeleton(skeleton);
+        Blockly.serialization.workspaces.load(snapshot, workspace);
+      } catch (err) {
+        console.warn("Go template codegen could not load the Blockly canvas; falling back to JSON walker", err);
+        return;
+      }
+      // A construct Go cannot express fails loudly; it must not fall back to
+      // the JSON walker, which would silently emit a different (empty) value.
       generated = generateGoTemplateFromWorkspace(workspace, model, skeleton);
     });
     return generated;
-  } catch (err) {
-    console.warn("Go template codegen from Blockly failed; falling back to JSON walker", err);
-    return null;
   } finally {
     workspace.dispose();
   }
@@ -118,9 +126,11 @@ export function generateGoTemplateFromBlocklyState(
 
 export function generateGoTemplateFromWorkspace(
   workspace: Workspace,
-  model: MappingModel,
+  modelIn: MappingModel,
   skeleton?: import("../types/mod.ts").SkeletonNode[],
 ): string | null {
+  // Functions on the canvas count even when the caller's model predates them (#386).
+  const model = modelIn.functions?.length ? modelIn : { ...modelIn, functions: functionsFromWorkspace(workspace) };
   const ctx = createGoEmitContext(undefined, model.functions);
   if (skeleton?.length) ctx.archetypeRootIds = archetypeRootIdBySlot(skeleton);
   const instanceRoot = findInstanceRootUnderStart(workspace);
@@ -151,7 +161,7 @@ export function generateGoTemplateFromWorkspace(
   let body: string[] | null = null;
   if (instanceRoot?.type === TEXT_DOCUMENT_BLOCK_TYPE) {
     const value = instanceRoot.getInputTargetBlock("VALUE");
-    body = value ? emitBlock(value, ctx, 0) : ['""'];
+    body = value ? emitTextDocumentValue(value, ctx) : ['""'];
   } else if (instanceRoot) {
     body = emitBlock(instanceRoot, ctx, 0);
   } else {
@@ -178,9 +188,18 @@ export function generateGoTemplateFromWorkspace(
 
 const RAW_TEXT_BLOCK_TYPES = new Set(["text", "text_code"]);
 
+/**
+ * Literal hatch text pasted into the template as is. A Code text whose LANG is
+ * Handlebars is a nested template: it renders via the host `handlebars` func.
+ */
+function isRawTextBlock(block: Block): boolean {
+  if (!RAW_TEXT_BLOCK_TYPES.has(block.type)) return false;
+  return !(block.type === "text_code" && isHandlebarsCodeLang(block.getFieldValue("LANG")));
+}
+
 function emitBlock(block: Block, ctx: GoEmitContext, indent: number): string[] {
   if (block.type === "term_pick") return [emitTermPickJson(block)];
-  if (!RAW_TEXT_BLOCK_TYPES.has(block.type)) {
+  if (!isRawTextBlock(block)) {
     const fromExpr = emitExpressionBlock(block, ctx);
     if (fromExpr !== null) return fromExpr;
   }
@@ -235,9 +254,17 @@ function emitBlock(block: Block, ctx: GoEmitContext, indent: number): string[] {
   return [`{{- /* unsupported block: ${block.type} */ -}}`];
 }
 
+/** A Text document's value: computed text prints as plain text, not as a quoted JSON literal. */
+function emitTextDocumentValue(block: Block, ctx: GoEmitContext): string[] {
+  if (isRawTextBlock(block) || block.type === "term_pick") return emitBlock(block, ctx, 0);
+  const serialized = blockToExpression(block);
+  if (!serialized) return emitBlock(block, ctx, 0);
+  return [emitGoPlainTextTemplate(parseExpression(serialized), ctx)];
+}
+
 /** Literal hatch text (Go snippets) must not go through JSON.stringify + goQuote. */
 function emitLiveValue(block: Block, ctx: GoEmitContext, indent: number): string {
-  if (RAW_TEXT_BLOCK_TYPES.has(block.type)) {
+  if (isRawTextBlock(block)) {
     return String(block.getFieldValue("TEXT") ?? "");
   }
   if (block.type === "math_number") {
@@ -247,6 +274,16 @@ function emitLiveValue(block: Block, ctx: GoEmitContext, indent: number): string
     return block.getFieldValue("BOOL") === "TRUE" ? "true" : "false";
   }
   return (emitExpressionBlock(block, ctx) ?? emitBlock(block, ctx, indent)).join("");
+}
+
+/** An XML text/attribute value: computed values are XML-escaped; hatch text stays raw. */
+function emitXmlLiveValue(block: Block, ctx: GoEmitContext): string {
+  if (isRawTextBlock(block) || block.type === "math_number" || block.type === "logic_boolean") {
+    return emitLiveValue(block, ctx, 0);
+  }
+  const serialized = blockToExpression(block);
+  if (!serialized) return emitLiveValue(block, ctx, 0);
+  return emitGoXmlTextTemplate(parseExpression(serialized), ctx);
 }
 
 function emitExpressionBlock(block: Block, ctx: GoEmitContext): string[] | null {
@@ -554,7 +591,7 @@ function emitDvChildJson(
 function emitXmlTextishLive(block: Block, ctx: GoEmitContext, indent: number): string[] {
   const value = block.getInputTargetBlock(XML_TEXT_INPUT) ?? block.getInputTargetBlock("VALUE");
   const rendered = value
-    ? emitLiveValue(value, ctx, indent)
+    ? block.type === "xml_cdata" ? emitLiveValue(value, ctx, indent) : emitXmlLiveValue(value, ctx)
     : String(block.getFieldValue("TEXT") ?? "");
   if (block.type === "xml_cdata") return [wrapXmlCdata(rendered)];
   return rendered ? [rendered] : [];
@@ -585,7 +622,7 @@ function emitXmlDocumentLive(block: Block, ctx: GoEmitContext): string[] {
   return lines;
 }
 
-function extraStateOf(block: Block): {
+export function extraStateOf(block: Block): {
   xmlAttributes?: string[];
   fields?: Array<{ name: string; xmlKind?: string }>;
   declaration?: boolean;
@@ -664,7 +701,7 @@ function emitXmlAttributeLive(block: Block, ctx: GoEmitContext): string {
   const name = String(block.getFieldValue("NAME") ?? "").trim();
   if (!name) return "";
   const val = block.getInputTargetBlock(XML_TEXT_INPUT) ?? block.getInputTargetBlock("VALUE");
-  const rendered = val ? emitLiveValue(val, ctx, 0) : "";
+  const rendered = val ? emitXmlLiveValue(val, ctx) : "";
   return ` ${name}="${rendered}"`;
 }
 
@@ -688,7 +725,7 @@ function emitXmlOrSchema(block: Block, ctx: GoEmitContext): string[] {
       attr = attr.getNextBlock();
     }
     const text = block.getInputTargetBlock(XML_TEXT_INPUT);
-    if (text) inner.push(emitLiveValue(text, ctx, 0));
+    if (text) inner.push(emitXmlLiveValue(text, ctx));
     let current: Block | null = block.getInputTargetBlock(XML_CHILDREN_INPUT);
     while (current) {
       inner.push(...emitBlock(current, ctx, 0));
@@ -701,14 +738,14 @@ function emitXmlOrSchema(block: Block, ctx: GoEmitContext): string[] {
       const child = block.getInputTargetBlock(input.name);
       if (!child) continue;
       if (xmlAttributes.has(fieldName) || child.type === "xml_attribute") {
-        attrParts.push(` ${fieldName}="${emitLiveValue(child, ctx, 0)}"`);
+        attrParts.push(` ${fieldName}="${emitXmlLiveValue(child, ctx)}"`);
         continue;
       }
       if (input.type === STATEMENT_INPUT_TYPE || isStructureBlock(child.type)) {
         inner.push(...emitStatementChain(child, ctx, 0));
         continue;
       }
-      inner.push(`<${xmlName(fieldName)}>${emitLiveValue(child, ctx, 0)}</${xmlName(fieldName)}>`);
+      inner.push(`<${xmlName(fieldName)}>${emitXmlLiveValue(child, ctx)}</${xmlName(fieldName)}>`);
     }
   }
 
@@ -722,7 +759,7 @@ function isStructureBlock(type: string): boolean {
     type === "include_when" || type === "for_each_list";
 }
 
-function xmlTagName(block: Block): string {
+export function xmlTagName(block: Block): string {
   const slot = String(block.getFieldValue("SLOT_ID") ?? "");
   const path = slot.includes(":") ? slot.slice(slot.indexOf(":") + 1) : slot;
   const fromPath = path.split("/").filter((part) => part && !part.startsWith("@")).pop();
@@ -730,7 +767,7 @@ function xmlTagName(block: Block): string {
   return String(block.getFieldValue("NAME") ?? "element").trim() || "element";
 }
 
-function xmlName(value: string): string {
+export function xmlName(value: string): string {
   const safe = value.replace(/[^A-Za-z0-9_.-]/g, "_");
   return /^[A-Za-z_]/.test(safe) ? safe : `_${safe}`;
 }

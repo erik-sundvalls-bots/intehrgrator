@@ -19,6 +19,7 @@ import {
   registerDecisionTableBlocks,
 } from "./blocks/decision_table_blocks.ts";
 import { registerTextBlocks } from "./blocks/text_blocks.ts";
+import { stripRandomDropdowns, unregisterRandomBlocks } from "./strip_random_dropdowns.ts";
 import {
   currentItemName,
   currentLoopItemName,
@@ -36,6 +37,8 @@ import {
 import { registerExtractToFunctionMenu } from "./extract_function.ts";
 import { registerTypeScriptExportAdapter } from "./typescript_codegen.ts";
 import { registerGoTemplateExportAdapter } from "./go_template_codegen.ts";
+import { registerXQueryExportAdapter } from "./xquery_codegen.ts";
+import { registerJavaExportAdapter } from "./java_xml_codegen.ts";
 import { attributesFor, dataValueLeafTypes, blockTypeForRm } from "../core/rm_meta.ts";
 import { octetBytesCall } from "../core/rm_shell_fragment.ts";
 import { TERM_PICK_NONE, termSetById } from "../core/openehr_term_catalog.ts";
@@ -141,6 +144,7 @@ export {
   ensureDefaultsBlock,
   findDefaultsBlock,
   hydrateDefaultsMapArgument,
+  hydrateDefaultsMapInCanvasJson,
   placeDefaultsBesideSkeleton,
   separateContextMapFromProductTree,
   restoreDefaultsBlockState,
@@ -217,6 +221,16 @@ export {
   generateGoTemplateFromWorkspace,
   registerGoTemplateExportAdapter,
 } from "./go_template_codegen.ts";
+export {
+  generateXQueryFromBlocklyState,
+  generateXQueryFromWorkspace,
+  registerXQueryExportAdapter,
+} from "./xquery_codegen.ts";
+export {
+  generateJavaFromBlocklyState,
+  generateJavaFromWorkspace,
+  registerJavaExportAdapter,
+} from "./java_xml_codegen.ts";
 
 import { registerConversionStartBlock } from "./instance_root.ts";
 import { installCollapsedPreview } from "./field_collapsed_preview.ts";
@@ -241,10 +255,14 @@ export function initBlocklyGenerators(): void {
     registerTextBlocks();
     registerConversionStartBlock();
     registerLogicBlocks();
+    stripRandomDropdowns();
+    unregisterRandomBlocks();
     registerExtractToFunctionMenu();
     registerGenerators();
     registerTypeScriptExportAdapter();
     registerGoTemplateExportAdapter();
+    registerXQueryExportAdapter();
+    registerJavaExportAdapter();
     installCollapsedPreview();
     generatorsReady = true;
   }

@@ -41,9 +41,15 @@ function keywordPairs(xml: string): Array<{ termId: string; note: string }> {
   const re =
     /<TextKeyWord>(?:[\s\S]*?)<TermId>\s*([^<]*?)\s*<\/TermId>(?:[\s\S]*?)<Note>([\s\S]*?)<\/Note>[\s\S]*?<\/TextKeyWord>/gi;
   for (const match of xml.matchAll(re)) {
-    pairs.push({ termId: match[1]!.trim(), note: normalizeWs(match[2] ?? "") });
+    pairs.push({ termId: match[1]!.trim(), note: normalizeWs(xmlText(match[2] ?? "")) });
   }
   return pairs.sort((a, b) => a.termId.localeCompare(b.termId) || a.note.localeCompare(b.note));
+}
+
+/** Note text as XML means it: `&quot;` and `"` are the same character. */
+function xmlText(raw: string): string {
+  return raw.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
 }
 
 function outputText(output: unknown): string {
@@ -127,9 +133,14 @@ Deno.test("#70 sibling mappings keep gold directories and one free-text helper",
   assertEquals(siblingLung.includes("(or granskning"), false);
   assert(siblingLung.includes("decision_table"));
   assert(siblingChemo.includes('"NAME": "fatigue_note"'));
-  const defines = siblingChemo.split('define \\"cleanAndQuoteFreeTextInput\\"').length - 1;
-  assertEquals(defines, 1, `expected one cleanAndQuoteFreeTextInput define, got ${defines}`);
-  assertEquals(goldChemo.includes("define \\\"cleanAndQuoteFreeTextInput\\\""), true);
+  // #386: one clean_free_text Function per set, no Go define text.
+  for (const mapping of [goldChemo, siblingChemo]) {
+    const defs = JSON.parse(mapping).blocks.blocks.filter((block: { type?: string; fields?: { NAME?: string } }) =>
+      block.type === "procedures_defreturn" && block.fields?.NAME === "clean_free_text"
+    );
+    assertEquals(defs.length, 1, "one clean_free_text Function");
+    assertEquals(mapping.includes("cleanAndQuoteFreeTextInput"), false);
+  }
 });
 
 Deno.test("#70 lung-MDT sibling TermIds and Notes match the PROD script", async () => {
