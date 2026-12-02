@@ -36,6 +36,9 @@ export interface TreemapDatum {
   hasAiDraft: boolean;
   aiConfidence?: number;
   aiNote?: string;
+  aiAuthor?: string;
+  hasLoop?: boolean;
+  hasCondition?: boolean;
   subtreeBlockCount: number;
   isLeaf: boolean;
   isGhost: boolean;
@@ -94,9 +97,17 @@ function nodeToDatum(
     childData.push(...nodeToDatum(index, cid));
   }
 
-  // Flatten transparent RM wrappers (HISTORY, POINT_EVENT, ITEM_TREE, include_when)
-  // so clinical hierarchy stays SECTION -> ENTRY -> CLUSTER -> ELEMENT.
+  // Flatten transparent RM wrappers (HISTORY, POINT_EVENT, ITEM_TREE, include_when, for_each_list)
+  // so clinical hierarchy stays SECTION -> ENTRY -> CLUSTER -> ELEMENT, while propagating
+  // loop (↻) and conditional (?) badges onto lifted children.
   if (TRANSPARENT_WRAPPERS.has(node.rmType) && childData.length > 0) {
+    if (node.rmType === "FOR_EACH_LIST" || node.rmType === "INCLUDE_WHEN") {
+      return childData.map((c) => ({
+        ...c,
+        ...(node.rmType === "FOR_EACH_LIST" ? { hasLoop: true } : {}),
+        ...(node.rmType === "INCLUDE_WHEN" ? { hasCondition: true } : {}),
+      }));
+    }
     return childData;
   }
 
@@ -116,6 +127,7 @@ function nodeToDatum(
       hasAiDraft: node.hasAiDraft,
       aiConfidence: node.aiConfidence,
       aiNote: node.aiNote,
+      aiAuthor: node.aiAuthor,
       subtreeBlockCount: node.subtreeBlockCount,
       isLeaf,
       isGhost: false,
@@ -410,6 +422,7 @@ const OPENEHR_RM_TYPES = new Set([
   "EVENT_CONTEXT",
   "CLUSTER",
   "ELEMENT",
+  "RM_ATTRIBUTE",
 ]);
 
 /** True when `rmType` belongs to openEHR (where inner sibling order is secondary to clinical hierarchy). */

@@ -216,6 +216,31 @@ function resolveWritableSlot(
   if (synth) {
     const { doc, block } = cloneAndFind(docJson, synth.parentId);
     if (!block.inputs) block.inputs = {};
+    const connected = block.inputs[synth.inputName]?.block;
+    if (connected) {
+      if (connected.type === "party_identified") {
+        if (!connected.inputs) connected.inputs = {};
+        return {
+          doc,
+          ownerBlock: block,
+          shell: connected,
+          inputName: connected.inputs.FLD_name ? "FLD_name" : "ATTR_name",
+          returnType: "string",
+        };
+      }
+      if (connected.type.startsWith("dv_")) {
+        if (!connected.inputs) connected.inputs = {};
+        const rm = rmDatatypeOverride || String(connected.fields?.RM_TYPE ?? connected.type.toUpperCase());
+        const spec = primaryFieldInputForDv(rm);
+        return {
+          doc,
+          ownerBlock: block,
+          shell: connected,
+          inputName: spec.inputName,
+          returnType: spec.returnType,
+        };
+      }
+    }
     return {
       doc,
       ownerBlock: block,
@@ -345,7 +370,51 @@ export function readLeafMappingFromJson(
   let units: string | undefined;
 
   if (synth) {
-    valueBlock = root.inputs?.[synth.inputName]?.block;
+    const connected = root.inputs?.[synth.inputName]?.block;
+    if (!connected) return { kind: "empty" };
+    if (connected.type === "party_identified") {
+      valueBlock = connected.inputs?.ATTR_name?.block ?? connected.inputs?.FLD_name?.block;
+    } else if (connected.type === "dv_quantity") {
+      const u = readTextField(connected.inputs?.FLD_units?.block).trim();
+      if (u) units = u;
+      valueBlock = connected.inputs?.FLD_magnitude?.block;
+    } else if (connected.type === "dv_coded_text") {
+      const valBlock = connected.inputs?.FLD_value?.block;
+      const defCode = connected.inputs?.FLD_defining_code?.block;
+      if (valBlock && SOURCE_QUERY_BLOCK_TYPES.has(valBlock.type)) {
+        valueBlock = valBlock;
+      } else if (defCode?.type === "code_phrase") {
+        const codeSystem = readTextField(defCode.inputs?.FLD_terminology_id?.block).trim();
+        const code = readTextField(defCode.inputs?.FLD_code_string?.block).trim();
+        const display = readTextField(valBlock).trim();
+        if (code || codeSystem || display) {
+          return {
+            kind: "terminology",
+            ...(codeSystem ? { codeSystem } : {}),
+            ...(code ? { code } : {}),
+            ...(display ? { display } : {}),
+          };
+        }
+        valueBlock = valBlock;
+      } else if (defCode?.type === "term_pick") {
+        const code = String(defCode.fields?.CODE ?? defCode.fields?.VALUE ?? "").trim();
+        if (code && code !== "__none__") {
+          return {
+            kind: "terminology",
+            codeSystem: String(defCode.fields?.SET ?? "openehr"),
+            code,
+            display: readTextField(valBlock).trim() || code,
+          };
+        }
+        valueBlock = valBlock;
+      } else {
+        valueBlock = valBlock;
+      }
+    } else if (connected.type.startsWith("dv_")) {
+      valueBlock = connected.inputs?.FLD_value?.block ?? connected.inputs?.FLD_id?.block;
+    } else {
+      valueBlock = connected;
+    }
   } else if (root.type === "element") {
     const shell = root.inputs?.VALUE?.block;
     if (!shell) return { kind: "empty" };
@@ -826,26 +895,40 @@ export function acceptAiSuggestion(
   targetBlockId: string,
   options?: { recursive?: boolean },
 ): BlocklyWorkspaceJson {
-  const { doc, block } = cloneAndFind(docJson, targetBlockId);
+  const synth = parseSyntheticFieldId(targetBlockId);
   const nowIso = new Date().toISOString();
-  const recursive = options?.recursive ?? (block.type !== "element");
 
-  function walk(b: BlocklyBlockJson | undefined, followNext: boolean): void {
+  function walk(b: BlocklyBlockJson | undefined, followNext: boolean, recursive: boolean): void {
     if (!b) return;
     markAiReviewedOnBlock(b, nowIso);
     if (b.inputs) {
       for (const inp of Object.values(b.inputs)) {
-        if (recursive || b.type === "element" || b.type.startsWith("dv_")) {
-          walk(inp.block, true);
+        if (
+          recursive ||
+          b.type === "element" ||
+          b.type.startsWith("dv_") ||
+          b.type === "party_identified" ||
+          b.type === "code_phrase"
+        ) {
+          walk(inp.block, true, recursive);
         }
       }
     }
     if (followNext && b.next?.block) {
-      walk(b.next.block, true);
+      walk(b.next.block, true, recursive);
     }
   }
 
-  walk(block, false);
+  if (synth) {
+    const { doc, block } = cloneAndFind(docJson, synth.parentId);
+    const connected = block.inputs?.[synth.inputName]?.block;
+    if (connected) walk(connected, false, true);
+    return doc;
+  }
+
+  const { doc, block } = cloneAndFind(docJson, targetBlockId);
+  const recursive = options?.recursive ?? (block.type !== "element");
+  walk(block, false, recursive);
   return doc;
 }
 
@@ -858,26 +941,46 @@ export function rejectAiSuggestion(
   targetBlockId: string,
   options?: { recursive?: boolean },
 ): BlocklyWorkspaceJson {
-  const { doc, block } = cloneAndFind(docJson, targetBlockId);
-  const recursive = options?.recursive ?? (block.type !== "element");
+  function clearAiInputsInsideShell(shell: BlocklyBlockJson | undefined): void {
+    if (!shell) return;
+    clearAiReviewData(shell);
+    if (!shell.inputs) return;
+    for (const [k, inp] of Object.entries(shell.inputs)) {
+      if (blockHasActiveAiReview(inp.block)) {
+        delete shell.inputs[k];
+      }
+    }
+  }
 
   function clearElementIfAi(el: BlocklyBlockJson): void {
     if (!blockHasActiveAiReview(el)) return;
     clearAiReviewData(el);
-    const shell = el.inputs?.VALUE?.block;
-    if (shell?.inputs) {
-      for (const [k, inp] of Object.entries(shell.inputs)) {
-        if (blockHasActiveAiReview(inp.block)) {
-          delete shell.inputs[k];
-        }
+    clearAiInputsInsideShell(el.inputs?.VALUE?.block);
+  }
+
+  const synth = parseSyntheticFieldId(targetBlockId);
+  if (synth) {
+    const { doc, block } = cloneAndFind(docJson, synth.parentId);
+    const connected = block.inputs?.[synth.inputName]?.block;
+    if (connected) {
+      if (connected.type.startsWith("dv_") || connected.type === "party_identified") {
+        clearAiInputsInsideShell(connected);
+      } else if (blockHasActiveAiReview(connected) && block.inputs) {
+        delete block.inputs[synth.inputName];
       }
     }
+    return doc;
   }
+
+  const { doc, block } = cloneAndFind(docJson, targetBlockId);
+  const recursive = options?.recursive ?? (block.type !== "element");
 
   function walk(b: BlocklyBlockJson | undefined, followNext: boolean): void {
     if (!b) return;
     if (b.type === "element") {
       clearElementIfAi(b);
+    } else if (b.type.startsWith("dv_") || b.type === "party_identified") {
+      clearAiInputsInsideShell(b);
     } else if (recursive && b.inputs) {
       for (const inp of Object.values(b.inputs)) {
         walk(inp.block, true);

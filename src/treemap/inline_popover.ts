@@ -1,14 +1,19 @@
 /**
- * Anchored Lean Inline Mapping Card for Treemap Overview (Decision 2C, Phase A).
+ * Anchored Lean Inline Mapping Card for Treemap Overview (Decision 2C, Phase A + B).
  *
  * Focuses on the 90% fast-path directly inside Treemap Overview:
  * - 2 modes: `Source` (with 2-click Click-to-Map from Source Pane, drag/drop,
  *   pre-filled existing binding, and inline `DV_QUANTITY` units) and
  *   `Constant` (datatype-aware: terminology inputs for `DV_CODED_TEXT`,
  *   boolean select for `DV_BOOLEAN`, number + units for `DV_QUANTITY`, text).
+ * - Shows any already AI-suggested mapping (path/summary, confidence, rationale,
+ *   `✓ Accept` / `✕ Reject`) and a unified scrollable **Candidate suggestions**
+ *   list with likelihood percentages (fed by AI suggestions, on-demand lexical
+ *   search over loaded source fields, or future candidate providers).
+ * - `🔍 Lexical search` button and `✦ Ask AI` button (opens AI chat pane with a
+ *   Context Chip + starter mapping-help prompt for this leaf).
  * - 1-click template Value-set hint chips (allowed codes, ordinals, strings, units).
- * - AI draft Accept/Reject triage and complex-logic overwrite guardrails.
- * - One-click escalation to Scoped Blockly for expressions, lookups, or loops.
+ * - Complex-logic overwrite guardrails & one-click escalation to Scoped Blockly.
  */
 import type { BlocklyWorkspaceJson } from "../core/slice_engine.ts";
 import type { ValueSetHint } from "../core/hints/value_set_hint.ts";
@@ -24,6 +29,7 @@ import {
   setTerminologyBinding,
 } from "../core/json_patch_helpers.ts";
 import type { TreemapDatum } from "./hierarchy.ts";
+import { type CandidateSuggestion, scoreLexicalCandidates } from "./lexical_match.ts";
 
 export interface SourceFieldOption {
   path: string;
@@ -35,6 +41,15 @@ export interface InlinePopoverCallbacks {
   getCanonicalState: () => BlocklyWorkspaceJson;
   getSourceFields: () => SourceFieldOption[];
   getValueSetHint?: (slotId: string) => ValueSetHint | undefined;
+  /** Optional parent clinical labels for better lexical matching & AI help prompts. */
+  getParentLabels?: (datum: TreemapDatum) => string[];
+  /** Optional already-known AI/candidate mapping suggestions for this slot. */
+  getAiSuggestions?: (datum: TreemapDatum) => CandidateSuggestion[];
+  /** Send a mapping-help starter prompt + target Context Chip to the AI chat pane. */
+  onAskAiChat?: (
+    datum: TreemapDatum,
+    context: { existingPath?: string; candidates: CandidateSuggestion[] },
+  ) => void;
   onApplyPatch: (nextDoc: BlocklyWorkspaceJson, summary: string) => void;
   onEscalateToBlockly: (nodeId: string) => void;
 }
@@ -50,6 +65,12 @@ export interface InlinePopoverController {
 
 type PopoverTab = "source" | "constant";
 
+function confidenceBandClass(pct: number): string {
+  if (pct >= 75) return "tm-pop-cand-pct--high";
+  if (pct >= 45) return "tm-pop-cand-pct--mid";
+  return "tm-pop-cand-pct--low";
+}
+
 export function createTreemapInlinePopover(
   host: HTMLElement,
   callbacks: InlinePopoverCallbacks,
@@ -62,9 +83,12 @@ export function createTreemapInlinePopover(
   host.append(el);
 
   let activeDatum: TreemapDatum | null = null;
+  let activeAnchor: HTMLElement | null = null;
   let activeTab: PopoverTab = "source";
   let confirmOverwrite = false;
   let currentUnitsInput: HTMLInputElement | null = null;
+  let lexicalResults: CandidateSuggestion[] | null = null;
+  let lexicalRan = false;
 
   const onDocKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && !el.hidden) {
@@ -76,8 +100,29 @@ export function createTreemapInlinePopover(
   function close(): void {
     el.hidden = true;
     activeDatum = null;
+    activeAnchor = null;
     confirmOverwrite = false;
     currentUnitsInput = null;
+    lexicalResults = null;
+    lexicalRan = false;
+  }
+
+  function clampPosition(): void {
+    if (el.hidden || !activeAnchor) return;
+    const hostRect = host.getBoundingClientRect();
+    const anchorRect = activeAnchor.getBoundingClientRect();
+    const popW = el.offsetWidth || 360;
+    const popH = el.offsetHeight || 280;
+    const left = Math.max(
+      8,
+      Math.min(hostRect.width - popW - 8, anchorRect.left - hostRect.left + 8),
+    );
+    const top = Math.max(
+      8,
+      Math.min(hostRect.height - popH - 8, anchorRect.bottom - hostRect.top + 6),
+    );
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
   }
 
   function applyWithGuard(
@@ -94,6 +139,46 @@ export function createTreemapInlinePopover(
     return true;
   }
 
+  function collectCandidates(
+    datum: TreemapDatum,
+    existingSourcePath: string | undefined,
+  ): CandidateSuggestion[] {
+    const merged: CandidateSuggestion[] = [];
+    const seen = new Set<string>();
+
+    const push = (cand: CandidateSuggestion) => {
+      const key = `${cand.origin}:${cand.sourcePath}`;
+      if (!cand.sourcePath.trim() || seen.has(key)) return;
+      seen.add(key);
+      merged.push(cand);
+    };
+
+    // 1. Any already AI-suggested mapping directly on this datum (if not already provided externally).
+    const externalAi = callbacks.getAiSuggestions?.(datum) ?? [];
+    for (const c of externalAi) push(c);
+    if (datum.hasAiDraft) {
+      const aiPath = existingSourcePath || datum.mappingSummary;
+      if (aiPath && !externalAi.some((c) => c.sourcePath === aiPath)) {
+        push({
+          sourcePath: aiPath,
+          likelihoodPct: typeof datum.aiConfidence === "number" ? datum.aiConfidence : 75,
+          origin: "ai",
+          reason: datum.aiNote || "AI draft on this slot",
+        });
+      }
+    }
+
+    // 2. Lexical search results (when user clicked Lexical search).
+    if (lexicalResults) {
+      for (const c of lexicalResults) {
+        if (merged.some((m) => m.sourcePath === c.sourcePath)) continue;
+        push(c);
+      }
+    }
+
+    return merged;
+  }
+
   function renderContent(): void {
     if (!activeDatum) return;
     const datum = activeDatum;
@@ -105,6 +190,7 @@ export function createTreemapInlinePopover(
     const rmType = datum.valueRmType || "DV_TEXT";
     const upper = rmType.toUpperCase();
     const blocked = guard.complex && !confirmOverwrite;
+    const candidates = collectCandidates(datum, existing.sourcePath);
     currentUnitsInput = null;
 
     el.replaceChildren();
@@ -138,13 +224,24 @@ export function createTreemapInlinePopover(
       el.append(pathEl);
     }
 
-    // AI draft triage bar
+    // AI draft triage bar (shows suggested expression/path + confidence + note + Accept/Reject)
     if (datum.hasAiDraft) {
       const aiBar = document.createElement("div");
       aiBar.className = "tm-pop-ai-bar";
-      const info = document.createElement("span");
+      const infoWrap = document.createElement("div");
+      infoWrap.className = "tm-pop-ai-info";
+      const headline = document.createElement("div");
       const pct = datum.aiConfidence !== undefined ? `${datum.aiConfidence}% ` : "";
-      info.textContent = `✦ AI draft ${pct}${datum.aiNote ? `— ${datum.aiNote}` : ""}`;
+      headline.textContent = `✦ AI draft ${pct}${datum.aiNote ? `— ${datum.aiNote}` : ""}`;
+      infoWrap.append(headline);
+      const proposed = existing.sourcePath || datum.mappingSummary;
+      if (proposed) {
+        const exprLine = document.createElement("div");
+        exprLine.className = "tm-pop-ai-expr";
+        exprLine.textContent = `Suggested: ${proposed}${existing.units ? ` (${existing.units})` : ""}`;
+        infoWrap.append(exprLine);
+      }
+
       const btns = document.createElement("span");
       btns.className = "tm-pop-ai-btns";
 
@@ -171,7 +268,7 @@ export function createTreemapInlinePopover(
       });
 
       btns.append(acceptBtn, rejectBtn);
-      aiBar.append(info, btns);
+      aiBar.append(infoWrap, btns);
       el.append(aiBar);
     }
 
@@ -194,6 +291,121 @@ export function createTreemapInlinePopover(
       checkLabel.append(cb, document.createTextNode(" Allow replacing complex logic from inline editor"));
       banner.append(msg, checkLabel);
       el.append(banner);
+    }
+
+    // Assist actions row: Lexical search in Source tree + Send mapping help starter to AI chat
+    const assistBar = document.createElement("div");
+    assistBar.className = "tm-pop-assist-bar";
+
+    const lexBtn = document.createElement("button");
+    lexBtn.type = "button";
+    lexBtn.className = `tm-pop-btn tm-pop-assist-btn${lexicalRan ? " active" : ""}`;
+    lexBtn.dataset.tmPopAction = "lexical-search";
+    lexBtn.title = "Search loaded Source Schema / Example fields lexically for candidate matches";
+    lexBtn.textContent = "🔍 Lexical search";
+    lexBtn.addEventListener("click", () => {
+      const fields = callbacks.getSourceFields();
+      const contextLabels = callbacks.getParentLabels?.(datum) ?? [];
+      lexicalResults = scoreLexicalCandidates(
+        { label: datum.label, contextLabels, rmType, slotId: datum.slotId },
+        fields,
+        20,
+      );
+      lexicalRan = true;
+      renderContent();
+      clampPosition();
+    });
+    assistBar.append(lexBtn);
+
+    if (callbacks.onAskAiChat) {
+      const askAiBtn = document.createElement("button");
+      askAiBtn.type = "button";
+      askAiBtn.className = "tm-pop-btn tm-pop-assist-btn tm-pop-assist-btn--ai";
+      askAiBtn.dataset.tmPopAction = "ask-ai";
+      askAiBtn.title = "Send a mapping help request starter prompt for this slot to the AI chat pane";
+      askAiBtn.textContent = "✦ Ask AI";
+      askAiBtn.addEventListener("click", () => {
+        const cands = collectCandidates(datum, existing.sourcePath);
+        callbacks.onAskAiChat?.(datum, { existingPath: existing.sourcePath, candidates: cands });
+        close();
+      });
+      assistBar.append(askAiBtn);
+    }
+    el.append(assistBar);
+
+    // Unified scrollable Candidate Suggestions list (AI suggestions + Lexical search + future providers)
+    if (candidates.length > 0 || lexicalRan) {
+      const candWrap = document.createElement("div");
+      candWrap.className = "tm-pop-candidates";
+      candWrap.dataset.tmCandidates = "1";
+
+      const candHdr = document.createElement("div");
+      candHdr.className = "tm-pop-candidates-hdr";
+      candHdr.textContent = candidates.length > 0
+        ? `Candidate suggestions (${candidates.length})`
+        : sourceFields.length === 0
+        ? "No source fields loaded — load a Source Schema or Example first."
+        : `No lexical matches found for "${datum.label}".`;
+      candWrap.append(candHdr);
+
+      if (candidates.length > 0) {
+        const list = document.createElement("div");
+        list.className = "tm-pop-candidates-list";
+        list.setAttribute("role", "listbox");
+        list.setAttribute("aria-label", "Candidate mapping suggestions");
+
+        for (const cand of candidates) {
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "tm-pop-cand-row";
+          row.dataset.tmCandPath = cand.sourcePath;
+          row.dataset.tmCandOrigin = cand.origin;
+          row.dataset.tmCandPct = String(cand.likelihoodPct);
+          row.disabled = blocked;
+          row.title = cand.reason
+            ? `${cand.sourcePath} — ${cand.reason} (${cand.likelihoodPct}%)`
+            : `${cand.sourcePath} (${cand.likelihoodPct}%)`;
+
+          const pctBadge = document.createElement("span");
+          pctBadge.className = `tm-pop-cand-pct ${confidenceBandClass(cand.likelihoodPct)}`;
+          pctBadge.textContent = `${cand.likelihoodPct}%`;
+
+          const originTag = document.createElement("span");
+          originTag.className = `tm-pop-cand-origin tm-pop-cand-origin--${cand.origin}`;
+          originTag.textContent = cand.origin === "ai"
+            ? "✦ AI"
+            : cand.origin === "hint"
+            ? "Hint"
+            : "Lex";
+
+          const main = document.createElement("span");
+          main.className = "tm-pop-cand-main";
+          const pathSpan = document.createElement("span");
+          pathSpan.className = "tm-pop-cand-path";
+          pathSpan.textContent = cand.sourcePath;
+          main.append(pathSpan);
+          if (cand.label || cand.reason) {
+            const sub = document.createElement("span");
+            sub.className = "tm-pop-cand-sub";
+            sub.textContent = [cand.label, cand.reason].filter(Boolean).join(" · ");
+            main.append(sub);
+          }
+
+          row.append(pctBadge, originTag, main);
+          row.addEventListener("click", () => {
+            const unitsVal = upper === "DV_QUANTITY"
+              ? (currentUnitsInput?.value ?? existing.units)
+              : undefined;
+            applyWithGuard(
+              (d) => setSourceBinding(d, datum.id, cand.sourcePath, rmType, unitsVal),
+              `Bind ${datum.label} to ${cand.sourcePath}`,
+            );
+          });
+          list.append(row);
+        }
+        candWrap.append(list);
+      }
+      el.append(candWrap);
     }
 
     // Template Value-set hint chips (1-click allowed codes, ordinals, strings, or units)
@@ -274,6 +486,7 @@ export function createTreemapInlinePopover(
       btn.addEventListener("click", () => {
         activeTab = t.id;
         renderContent();
+        clampPosition();
       });
       tabBar.append(btn);
     }
@@ -502,7 +715,10 @@ export function createTreemapInlinePopover(
   return {
     open(datum: TreemapDatum, anchorEl: HTMLElement) {
       activeDatum = datum;
+      activeAnchor = anchorEl;
       confirmOverwrite = false;
+      lexicalResults = null;
+      lexicalRan = false;
       const existing = readLeafMappingFromJson(callbacks.getCanonicalState(), datum.id);
       const hint = datum.slotId ? callbacks.getValueSetHint?.(datum.slotId) : undefined;
       if (existing.kind === "literal" || existing.kind === "terminology") {
@@ -518,22 +734,7 @@ export function createTreemapInlinePopover(
       }
       renderContent();
       el.hidden = false;
-
-      // Position anchored within host bounds using actual rendered dimensions.
-      const hostRect = host.getBoundingClientRect();
-      const anchorRect = anchorEl.getBoundingClientRect();
-      const popW = el.offsetWidth || 340;
-      const popH = el.offsetHeight || 260;
-      const left = Math.max(
-        8,
-        Math.min(hostRect.width - popW - 8, anchorRect.left - hostRect.left + 8),
-      );
-      const top = Math.max(
-        8,
-        Math.min(hostRect.height - popH - 8, anchorRect.bottom - hostRect.top + 6),
-      );
-      el.style.left = `${left}px`;
-      el.style.top = `${top}px`;
+      clampPosition();
     },
     applySourceFromClick(xpath: string): boolean {
       if (el.hidden || !activeDatum) return false;

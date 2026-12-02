@@ -11,6 +11,8 @@
  */
 import type { DocumentIndex, TileStatus } from "../core/slice_engine.ts";
 import type { SkeletonNode } from "../types/mod.ts";
+import { leaseCovers, type SlotLease } from "../agent/leases.ts";
+import { leaseColor } from "../blockly/lease_markers.ts";
 import {
   buildTreemapHierarchy,
   computeCascadedTreemapLayout,
@@ -58,6 +60,10 @@ export interface TreemapRenderState {
   outerLayout?: TreemapOuterLayout;
   /** Optional depth cap (defaults to `Infinity` so all levels expand). */
   maxDepth?: number;
+  /** Optional slotId -> author displayName map for ADR 0014 AI-author badges. */
+  aiAuthorBySlot?: ReadonlyMap<string, string>;
+  /** Active MCP agent slot leases to highlight on Treemap tiles (S-15). */
+  leases?: readonly SlotLease[];
 }
 
 const STATUS_GLYPH: Record<TileStatus, string> = {
@@ -326,6 +332,36 @@ export function createTreemapRenderer(
     return min;
   }
 
+  function resolveAiAuthor(
+    d: TreemapDatum,
+    aiAuthorBySlot?: ReadonlyMap<string, string>,
+  ): string | undefined {
+    if (d.aiAuthor) return d.aiAuthor;
+    if (!aiAuthorBySlot || !d.slotId) return undefined;
+    const direct = aiAuthorBySlot.get(d.slotId);
+    if (direct) return direct;
+    const norm = d.slotId.replace(/\/{2,}/g, "/");
+    for (const [k, v] of aiAuthorBySlot.entries()) {
+      const nk = k.replace(/\/{2,}/g, "/");
+      if (nk === norm || nk.startsWith(`${norm}/value`)) return v;
+    }
+    return undefined;
+  }
+
+  function resolveTileLease(
+    d: TreemapDatum,
+    leases?: readonly SlotLease[],
+  ): SlotLease | undefined {
+    if (!leases?.length || !d.slotId) return undefined;
+    for (const lease of leases) {
+      if (leaseCovers(lease, d.slotId)) return lease;
+      const normSlot = d.slotId.replace(/\/{2,}/g, "/");
+      const normLease = lease.slotId.replace(/\/{2,}/g, "/");
+      if (normSlot === normLease || normLease.startsWith(`${normSlot}/value`)) return lease;
+    }
+    return undefined;
+  }
+
   function renderTileElement(
     tile: ComputedTreemapTile,
     state: TreemapRenderState,
@@ -335,6 +371,8 @@ export function createTreemapRenderer(
     const d = tile.datum;
     const rmAccent = RM_COLOR[d.rmType] ?? "#5c675f";
     const showOrder = !d.isGhost && tile.siblingCount > 1 && (!openEhrTree || tile.depth === 1);
+    const aiAuthor = !d.isGhost ? resolveAiAuthor(d, state.aiAuthorBySlot) : undefined;
+    const activeLease = !d.isGhost ? resolveTileLease(d, state.leases) : undefined;
 
     const el = document.createElement("div");
     el.className = [
@@ -347,10 +385,14 @@ export function createTreemapRenderer(
       `tm-status--${d.status}`,
       `tm-depth--${Math.min(tile.depth, 4)}`,
       state.selectedBlockId === d.id ? "tm-tile--selected" : "",
+      activeLease ? "tm-tile--leased" : "",
     ].filter(Boolean).join(" ");
     el.dataset.blockId = d.id;
     el.dataset.rmType = d.rmType;
     el.dataset.status = d.status;
+    if (d.slotId) el.dataset.slotId = d.slotId;
+    if (aiAuthor) el.dataset.aiAuthor = aiAuthor;
+    if (activeLease) el.dataset.leasedBy = activeLease.displayName;
     if (showOrder) {
       el.dataset.siblingIndex = String(tile.siblingIndex);
       el.dataset.siblingCount = String(tile.siblingCount);
@@ -364,6 +406,9 @@ export function createTreemapRenderer(
     el.style.height = `${tile.cardH}px`;
     el.style.zIndex = String(Math.min(tile.depth, 18));
     el.style.setProperty("--tm-rm-color", rmAccent);
+    if (activeLease) {
+      el.style.setProperty("--tm-lease-color", leaseColor(activeLease));
+    }
     const orderAria = showOrder ? `, #${tile.siblingIndex} of ${tile.siblingCount}` : "";
     el.setAttribute(
       "aria-label",
@@ -399,9 +444,41 @@ export function createTreemapRenderer(
     title.className = "tm-title";
     title.textContent = d.label;
 
+    const appendBadges = (target: HTMLElement) => {
+      if (d.hasLoop) {
+        const b = document.createElement("span");
+        b.className = "tm-logic-badge tm-logic-badge--loop";
+        b.textContent = "↻";
+        b.title = "Wrapped in a For each list loop";
+        target.append(b);
+      }
+      if (d.hasCondition) {
+        const b = document.createElement("span");
+        b.className = "tm-logic-badge tm-logic-badge--cond";
+        b.textContent = "?";
+        b.title = "Guarded by an Include when condition";
+        target.append(b);
+      }
+      if (aiAuthor) {
+        const b = document.createElement("span");
+        b.className = "tm-ai-author-badge";
+        b.textContent = "AI";
+        b.title = `Written by ${aiAuthor}`;
+        target.append(b);
+      }
+      if (activeLease) {
+        const b = document.createElement("span");
+        b.className = "tm-lease-badge";
+        b.textContent = `🔒 ${activeLease.displayName}`;
+        b.title = `Leased by ${activeLease.displayName}${activeLease.subtree ? " (subtree)" : ""}`;
+        target.append(b);
+      }
+    };
+
     if (isHeaderRow) {
       if (orderBadge) header.append(orderBadge);
       header.append(glyph, title);
+      appendBadges(header);
       if (!d.isGhost && d.counts.totalLeaves > 0) {
         const stat = document.createElement("span");
         stat.className = "tm-stat";
@@ -469,6 +546,7 @@ export function createTreemapRenderer(
       topRow.className = "tm-leaf-row";
       if (orderBadge) topRow.append(orderBadge);
       topRow.append(glyph, title);
+      appendBadges(topRow);
       header.append(topRow);
       if (d.mappingSummary) {
         const sub = document.createElement("div");

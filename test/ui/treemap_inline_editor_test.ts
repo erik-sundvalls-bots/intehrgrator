@@ -1,7 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 // deno-lint-ignore no-import-prefix
 import { chromium } from "npm:playwright@1.51.0";
-import { baseUrl, fixtureText, loadBpFixtures, waitForTestApi } from "./helpers.ts";
+import { baseUrl, fixtureText, loadBpFixtures, systolicSuffix, waitForTestApi } from "./helpers.ts";
 import type { IntehrgratorTestApi } from "../../src/ui_test/test_api.ts";
 
 Deno.test("UI: Lean 2-mode Treemap Inline Card supports auto-expanded AI drafts, pre-filled Weight/units, Click-to-Map, Constant mode, and Scoped Blockly escalation", async () => {
@@ -16,7 +16,10 @@ Deno.test("UI: Lean 2-mode Treemap Inline Card supports auto-expanded AI drafts,
     },
   });
 
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--disable-dev-shm-usage"],
+  });
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     page.setDefaultTimeout(15_000);
@@ -30,14 +33,14 @@ Deno.test("UI: Lean 2-mode Treemap Inline Card supports auto-expanded AI drafts,
       api.loadBlocklyState(JSON.parse(rawJson));
     }, { schema: simpleSchema, rawJson: mhv1Text });
 
-    // 1. Filtering by AI Draft auto-expands all 6 AI draft leaves without needing to zoom.
+    // 1. Filtering by AI Draft auto-expands all 13 AI draft leaves (6 elements + 7 RM attributes) without needing to zoom.
     await page.click('.tm-filter-chip[data-tm-filter="ai-draft"]');
     const aiLeafTiles = page.locator("#treemap-host .tm-tile--leaf.tm-status--ai-draft");
     await aiLeafTiles.first().waitFor({ state: "visible" });
-    assertEquals(await aiLeafTiles.count(), 6, "AI Draft filter must auto-expand all 6 MHV1 draft leaves");
+    assertEquals(await aiLeafTiles.count(), 13, "AI Draft filter must auto-expand all 13 MHV1 draft leaves");
 
     // Clicking the DV_QUANTITY AI-draft leaf opens the lean 2-mode card with real source path & "kg" units pre-filled.
-    await aiLeafTiles.first().click();
+    await page.locator('#treemap-host .tm-tile--leaf.tm-status--ai-draft[data-rm-type="ELEMENT"]').first().click();
     const popover = page.locator(".tm-inline-popover");
     await popover.waitFor({ state: "visible" });
     assertEquals(
@@ -141,7 +144,10 @@ Deno.test("UI: Lean 2-mode Treemap Inline Card supports auto-expanded AI drafts,
 });
 
 Deno.test("UI: Treemap Inline Card renders 1-click template Value-set hint chips on Blood Pressure Position", async () => {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--disable-dev-shm-usage"],
+  });
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     page.setDefaultTimeout(15_000);
@@ -177,3 +183,146 @@ Deno.test("UI: Treemap Inline Card renders 1-click template Value-set hint chips
     await browser.close();
   }
 });
+
+Deno.test("UI: Phase B (#36) RM-attribute AI triage, attributed Undo/Redo, lexical candidate search, Ask AI, and headless model sync", async () => {
+  const mhv1Text = await fixtureText(
+    "test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/mapping/mapping.blockly.json",
+  );
+  const schema = JSON.stringify({
+    type: "object",
+    properties: {
+      bodyWeightKg: { type: "number" },
+      patientName: { type: "string" },
+      gestationalAgeWeeks: { type: "number" },
+    },
+  });
+
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--disable-dev-shm-usage"],
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    page.setDefaultTimeout(15_000);
+    await page.goto(`${baseUrl}/?testMode=1`, { waitUntil: "domcontentloaded" });
+    await waitForTestApi(page);
+
+    await page.evaluate(({ schemaText, rawJson }) => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      api.loadSchema("obs.schema.json", schemaText);
+      api.loadBlocklyState(JSON.parse(rawJson));
+    }, { schemaText: schema, rawJson: mhv1Text });
+
+    // 1. RM-attribute AI draft ("Composer") is visible under AI Draft filter, shows proposed expression, and can be accepted.
+    await page.click('.tm-filter-chip[data-tm-filter="ai-draft"]');
+    const composerTile = page.locator('#treemap-host .tm-tile--leaf[aria-label*="Composer"]').first();
+    await composerTile.waitFor({ state: "visible" });
+    await composerTile.click();
+    const popover = page.locator(".tm-inline-popover");
+    await popover.waitFor({ state: "visible" });
+
+    const aiExprText = await popover.locator(".tm-pop-ai-expr").innerText();
+    assert(aiExprText.includes("composer|name"), `expected Composer proposed expression, got ${aiExprText}`);
+
+    // Accept Composer AI draft -> AI draft count drops from 13 to 12 and Undo becomes enabled.
+    await popover.locator('[data-tm-pop-action="accept-ai"]').click();
+    await popover.waitFor({ state: "hidden" });
+    const aiLeafTiles = page.locator("#treemap-host .tm-tile--leaf.tm-status--ai-draft");
+    assertEquals(await aiLeafTiles.count(), 12, "accepting Composer must reduce AI drafts from 13 to 12");
+
+    // 2. Attributed Undo & Redo in Treemap mode (stays in Treemap mode with 0 mounted blocks).
+    const undoBtn = page.locator("#btn-undo");
+    assertEquals(await undoBtn.isDisabled(), false, "#btn-undo must be enabled after Treemap edit");
+    await undoBtn.click();
+    await page.waitForTimeout(150);
+    assertEquals(await aiLeafTiles.count(), 13, "Undo must restore Composer AI draft (back to 13)");
+    const modeAfterUndo = await page.evaluate(() => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      return { mode: api.getEditorMode(), mounted: api.getMountedBlockCount() };
+    });
+    assertEquals(modeAfterUndo.mode, "treemap");
+    assertEquals(modeAfterUndo.mounted, 0);
+
+    const redoBtn = page.locator("#btn-redo");
+    assertEquals(await redoBtn.isDisabled(), false, "#btn-redo must be enabled after Undo");
+    await redoBtn.click();
+    await page.waitForTimeout(150);
+    assertEquals(await aiLeafTiles.count(), 12, "Redo must re-apply Composer acceptance (12 drafts)");
+
+    // 3. Lexical search button renders scrollable candidate suggestions with likelihood % on real BP Systolic slot.
+    await loadBpFixtures(page);
+    await page.click("#btn-mode-treemap");
+    await page.click('.tm-filter-chip[data-tm-filter="all"]');
+    await page.locator("#treemap-search").fill("Systolic");
+    const systolicLeaf = page.locator('#treemap-host .tm-tile--leaf[aria-label*="Systolic"]').first();
+    await systolicLeaf.waitFor({ state: "visible" });
+    await systolicLeaf.click();
+    await popover.waitFor({ state: "visible" });
+
+    await popover.locator('[data-tm-pop-action="lexical-search"]').click();
+    const candList = popover.locator(".tm-pop-candidates-list");
+    await candList.waitFor({ state: "visible" });
+    const firstCand = candList.locator('.tm-pop-cand-row[data-tm-cand-origin="lexical"]').first();
+    await firstCand.waitFor({ state: "visible" });
+    const pctText = await firstCand.locator(".tm-pop-cand-pct").innerText();
+    assert(/^\d+%$/.test(pctText.trim()), `expected likelihood percentage badge, got "${pctText}"`);
+    const topCandPath = await firstCand.locator(".tm-pop-cand-path").innerText();
+    assert(topCandPath.toLowerCase().includes("systolic"), `expected systolic candidate, got "${topCandPath}"`);
+
+    // 4. Ask AI button opens AI chat panel, attaches Context Chip, and pre-fills a mapping-help prompt.
+    await popover.locator('[data-tm-pop-action="ask-ai"]').click();
+    await popover.waitFor({ state: "hidden" });
+    const chatInput = page.locator("#ai-chat-input");
+    await chatInput.waitFor({ state: "visible" });
+    const chatText = await chatInput.innerText();
+    assert(
+      chatText.includes("Help me map") && chatText.includes("Systolic"),
+      `expected Ask AI starter prompt referencing Systolic, got: ${chatText}`,
+    );
+
+    // Re-open Systolic, run lexical search, and click the top lexical candidate to bind it directly.
+    await systolicLeaf.click();
+    await popover.waitFor({ state: "visible" });
+    await popover.locator('[data-tm-pop-action="lexical-search"]').click();
+    await candList.locator('.tm-pop-cand-row[data-tm-cand-origin="lexical"]').first().click();
+    await popover.waitFor({ state: "hidden" });
+    const afterCandClick = await page.evaluate(() => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      return api.getBlocklyStateJson();
+    });
+    assert(
+      afterCandClick.toLowerCase().includes("systolic"),
+      "clicking lexical candidate must bind systolic source path into canonical JSON",
+    );
+
+    // 5. Headless AI / model sync in Treemap mode: controller.mapNodeToSlot updates canonical JSON & Spec without leaving Treemap.
+    const synced = await page.evaluate((suffix) => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      const systolicSlot = api.findSlotIdBySuffix(suffix) ?? "";
+      api.mapNodeToSlot(systolicSlot, "$.bp.systolic_headless", "json");
+      return {
+        systolicSlot,
+        mode: api.getEditorMode(),
+        canonicalJson: api.getBlocklyStateJson(),
+        specText: api.getMappingSpecDocument(),
+      };
+    }, systolicSuffix);
+    assert(synced.systolicSlot.length > 0, "expected BP systolic slot id");
+    assertEquals(synced.mode, "treemap");
+    assert(
+      synced.canonicalJson.includes("$.bp.systolic_headless"),
+      "canonical JSON must reflect headless model sync while in Treemap mode",
+    );
+    assert(
+      synced.specText.includes("$.bp.systolic_headless"),
+      "Mapping Spec must reflect headless model sync while in Treemap mode",
+    );
+  } finally {
+    await browser.close();
+  }
+});
+

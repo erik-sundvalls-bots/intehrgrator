@@ -81,6 +81,7 @@ export interface IndexedBlockNode {
   hasAiDraft: boolean;
   aiConfidence?: number;
   aiNote?: string;
+  aiAuthor?: string;
   collapsed: boolean;
   path: JsonBlockPathStep[];
 }
@@ -110,6 +111,7 @@ export function parseSyntheticFieldId(
 
 export const LEAF_NODE_TYPES = new Set([
   "element",
+  "rm_attribute",
   "schema_field",
   "target_value",
   "json_value",
@@ -252,6 +254,40 @@ function readAiReviewFromJson(
   }
 }
 
+function readAiAuthorFromJson(block: BlocklyBlockJson): string | undefined {
+  if (!block.data || typeof block.data !== "string") return undefined;
+  try {
+    const parsed = JSON.parse(block.data);
+    if (!parsed || typeof parsed !== "object") return undefined;
+    const author = (parsed as Record<string, unknown>).aiAuthor;
+    if (!author || typeof author !== "object") return undefined;
+    const by = (author as Record<string, unknown>).by;
+    return typeof by === "string" && by.trim() ? by.trim() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function hasAnyAiReviewMarker(block: BlocklyBlockJson | undefined): boolean {
+  if (!block) return false;
+  if (block.data && typeof block.data === "string" && block.data.includes("aiReview")) {
+    try {
+      const parsed = JSON.parse(block.data);
+      if (parsed && typeof parsed === "object" && (parsed as Record<string, unknown>).aiReview) {
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  if (block.inputs) {
+    for (const inp of Object.values(block.inputs)) {
+      if (hasAnyAiReviewMarker(inp.block)) return true;
+    }
+  }
+  return false;
+}
+
 /** Count all blocks in `block` including its inputs and `.next` chain. */
 export function countBlocksWithNext(block: BlocklyBlockJson | undefined): number {
   if (!block) return 0;
@@ -286,6 +322,7 @@ interface LeafAnalysis {
   hasAiDraft: boolean;
   aiConfidence?: number;
   aiNote?: string;
+  aiAuthor?: string;
 }
 
 function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis {
@@ -295,6 +332,7 @@ function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis 
   let hasAiDraft = review.active;
   let aiConfidence = review.confidence;
   let aiNote = review.note;
+  let aiAuthor = readAiAuthorFromJson(block);
 
   const fields = block.fields ?? {};
   const t = block.type;
@@ -308,6 +346,7 @@ function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis 
       hasAiDraft,
       aiConfidence,
       aiNote,
+      aiAuthor,
     };
   }
 
@@ -318,7 +357,7 @@ function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis 
       ? String(keyBlock.fields.TEXT)
       : String(fields.KEY ?? "");
     const summary = keyVal ? `${mapName}.${keyVal}` : mapName;
-    return { mapped: Boolean(keyVal), summary, hasAiDraft, aiConfidence, aiNote };
+    return { mapped: Boolean(keyVal), summary, hasAiDraft, aiConfidence, aiNote, aiAuthor };
   }
 
   if (t === "term_pick") {
@@ -330,6 +369,7 @@ function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis 
       hasAiDraft,
       aiConfidence,
       aiNote,
+      aiAuthor,
     };
   }
 
@@ -343,6 +383,7 @@ function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis 
       hasAiDraft,
       aiConfidence,
       aiNote,
+      aiAuthor,
     };
   }
 
@@ -355,12 +396,13 @@ function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis 
       hasAiDraft,
       aiConfidence,
       aiNote,
+      aiAuthor,
     };
   }
 
   if (t === "logic_boolean") {
     const boolVal = String(fields.BOOL ?? "TRUE").toLowerCase();
-    return { mapped: true, summary: boolVal, hasAiDraft, aiConfidence, aiNote };
+    return { mapped: true, summary: boolVal, hasAiDraft, aiConfidence, aiNote, aiAuthor };
   }
 
   if (
@@ -392,7 +434,7 @@ function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis 
     } else {
       summary = t;
     }
-    // Still check descendants for AI review markers.
+    // Still check descendants for AI review / author markers.
     if (block.inputs) {
       for (const inp of Object.values(block.inputs)) {
         const sub = analyzeValueSubtree(inp.block);
@@ -401,9 +443,10 @@ function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis 
           aiConfidence = sub.aiConfidence;
           aiNote = sub.aiNote;
         }
+        if (sub.aiAuthor && !aiAuthor) aiAuthor = sub.aiAuthor;
       }
     }
-    return { mapped: true, summary, hasAiDraft, aiConfidence, aiNote };
+    return { mapped: true, summary, hasAiDraft, aiConfidence, aiNote, aiAuthor };
   }
 
   // DV_* shell or wrapper: inspect inputs for any mapped child.
@@ -418,6 +461,7 @@ function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis 
         aiConfidence = sub.aiConfidence;
         aiNote = sub.aiNote;
       }
+      if (sub.aiAuthor && !aiAuthor) aiAuthor = sub.aiAuthor;
       // Fixed unit/terminology metadata alone does not make an empty DV_* slot mapped.
       if (inputName === "FLD_units" || inputName === "FLD_terminology_id") continue;
       if (sub.mapped) {
@@ -438,6 +482,7 @@ function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis 
     hasAiDraft,
     aiConfidence,
     aiNote,
+    aiAuthor,
   };
 }
 
@@ -530,21 +575,111 @@ function isStructuralNode(block: BlocklyBlockJson): boolean {
   return ENTRY_RM_TYPES.has(rm) || rm === "SECTION" || rm === "CLUSTER" || rm === "COMPOSITION";
 }
 
+function normalizeValidationPath(raw: string): string {
+  const withoutTemplate = raw.includes("//") ? raw.slice(raw.indexOf("//") + 2) : raw;
+  return withoutTemplate
+    .replace(/\[([^\]=,\s]+)\]/g, "/$1")
+    .replace(/\/{2,}/g, "/")
+    .replace(/^\/+|\/+$/g, "")
+    .replace(/\/value(?:\/.*)?$/i, "")
+    .toLowerCase();
+}
+
+function matchesValidationError(
+  node: IndexedBlockNode,
+  validationErrorIds?: ReadonlySet<string>,
+): boolean {
+  if (!validationErrorIds || validationErrorIds.size === 0) return false;
+  if (validationErrorIds.has(node.id)) return true;
+  if (node.slotId && validationErrorIds.has(node.slotId)) return true;
+  const normSlot = node.slotId ? normalizeValidationPath(node.slotId) : "";
+  if (!normSlot) return false;
+  for (const err of validationErrorIds) {
+    const normErr = normalizeValidationPath(err);
+    if (!normErr) continue;
+    if (normErr === normSlot || normErr.endsWith(`/${normSlot}`) || normSlot.endsWith(`/${normErr}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const RM_ATTRIBUTE_OWNER_TYPES = new Set([
+  "composition",
+  "event_context",
+  "point_event",
+  "interval_event",
+  "event",
+  "history",
+]);
+
+const RM_STRUCTURAL_INPUTS = new Set([
+  "ATTR_content",
+  "ATTR_context",
+  "ATTR_other_context",
+  "ATTR_data",
+  "ATTR_state",
+  "ATTR_events",
+  "ATTR_summary",
+  "ATTR_items",
+  "ATTR_activities",
+  "ATTR_description",
+  "ATTR_protocol",
+  "ATTR_ism_transition",
+  "DO",
+  "BODY",
+]);
+
+const RM_ATTR_LABELS: Record<string, string> = {
+  ATTR_category: "Category",
+  ATTR_composer: "Composer",
+  ATTR_language: "Language",
+  ATTR_territory: "Territory",
+  ATTR_setting: "Setting",
+  ATTR_start_time: "Start time",
+  ATTR_end_time: "End time",
+  ATTR_location: "Location",
+  OPT_health_care_facility: "Health care facility",
+  OPT_participations: "Participations",
+  ATTR_time: "Event time",
+  ATTR_origin: "History origin",
+  ATTR_width: "Event width",
+  ATTR_math_function: "Math function",
+  ATTR_period: "Period",
+  ATTR_duration: "Duration",
+};
+
+function labelForRmAttributeInput(inputName: string): string {
+  if (RM_ATTR_LABELS[inputName]) return RM_ATTR_LABELS[inputName];
+  const bare = inputName.replace(/^(?:ATTR_|OPT_|FLD_)/, "").replace(/_/g, " ").trim();
+  return bare ? bare.charAt(0).toUpperCase() + bare.slice(1) : inputName;
+}
+
+function deriveRmAttrSlotId(parentSlotId: string, parentType: string, inputName: string): string {
+  const attrName = inputName.replace(/^(?:ATTR_|OPT_|FLD_)/, "");
+  if (parentSlotId) {
+    const trimmed = parentSlotId.replace(/\/+$/, "");
+    return `${trimmed}/${attrName}`;
+  }
+  if (parentType === "event_context") return `/context/${attrName}`;
+  return `/${attrName}`;
+}
+
 function applyLeafAnalysisToNode(
   node: IndexedBlockNode,
   analysis: LeafAnalysis,
   ownerReview: { active: boolean; confidence?: number; note?: string },
   validationErrorIds?: ReadonlySet<string>,
+  ownerAiAuthor?: string,
 ): void {
   const hasAiDraft = analysis.hasAiDraft || ownerReview.active;
-  const hasError = Boolean(
-    validationErrorIds?.has(node.id) || (node.slotId && validationErrorIds?.has(node.slotId)),
-  );
+  const hasError = matchesValidationError(node, validationErrorIds);
 
   node.mappingSummary = analysis.summary;
   node.hasAiDraft = hasAiDraft;
   node.aiConfidence = analysis.aiConfidence ?? ownerReview.confidence;
   node.aiNote = analysis.aiNote ?? ownerReview.note;
+  node.aiAuthor = analysis.aiAuthor ?? ownerAiAuthor;
 
   if (hasError) {
     node.status = "validation-error";
@@ -722,6 +857,7 @@ export function indexDocument(
     let activeParentId = parentId;
     let handledPrimitiveInputs: Set<string> | null = null;
     let isLeafBlock = false;
+    let deferredCompositionAttrs: IndexedBlockNode[] | null = null;
 
     if (structural) {
       const rmType = deriveRmType(block);
@@ -732,6 +868,7 @@ export function indexDocument(
       const valueRmType = String(fields.VALUE_RM_TYPE ?? "");
       const label = deriveLabel(block, rmType);
       const subtreeBlockCount = countSubtreeBlocks(block);
+      const ownerAiAuthor = readAiAuthorFromJson(block);
 
       const node: IndexedBlockNode = {
         id,
@@ -750,6 +887,7 @@ export function indexDocument(
         counts: emptyCounts(),
         mappingSummary: "",
         hasAiDraft: false,
+        aiAuthor: ownerAiAuthor,
         collapsed: Boolean(block.collapsed),
         path: [...path],
       };
@@ -768,13 +906,25 @@ export function indexDocument(
       if (block.type === "element") {
         isLeafBlock = true;
         const analysis = analyzeValueSubtree(block.inputs?.VALUE?.block);
-        applyLeafAnalysisToNode(node, analysis, readAiReviewFromJson(block), validationErrorIds);
+        applyLeafAnalysisToNode(
+          node,
+          analysis,
+          readAiReviewFromJson(block),
+          validationErrorIds,
+          ownerAiAuthor,
+        );
       } else if (isGenericValueLeafBlock(block)) {
         isLeafBlock = true;
         const analysis: LeafAnalysis = block.type === "json_null"
           ? { mapped: true, summary: "null", hasAiDraft: false }
           : analyzeValueSubtree(block.inputs?.VALUE?.block);
-        applyLeafAnalysisToNode(node, analysis, readAiReviewFromJson(block), validationErrorIds);
+        applyLeafAnalysisToNode(
+          node,
+          analysis,
+          readAiReviewFromJson(block),
+          validationErrorIds,
+          ownerAiAuthor,
+        );
       }
 
       nodes.set(id, node);
@@ -784,6 +934,68 @@ export function indexDocument(
         roots.push(id);
       }
       activeParentId = id;
+
+      // Surface non-ELEMENT RM attributes (e.g. COMPOSITION.category/composer,
+      // EVENT_CONTEXT.setting/start_time/health_care_facility, POINT_EVENT.time,
+      // HISTORY.origin) whenever they carry an AI review (active or reviewed),
+      // AI author mark, or live output validation error.
+      if (RM_ATTRIBUTE_OWNER_TYPES.has(block.type) && block.inputs) {
+        for (const [inputName, inp] of Object.entries(block.inputs)) {
+          if (RM_STRUCTURAL_INPUTS.has(inputName)) continue;
+          if (!inputName.startsWith("ATTR_") && !inputName.startsWith("OPT_")) continue;
+          const connected = inp.block;
+          if (!connected || isStructuralNode(connected)) continue;
+
+          const analysis = analyzeValueSubtree(connected);
+          const attrSlotId = deriveRmAttrSlotId(slotId, block.type, inputName);
+          const attrId = `${id}${SYNTHETIC_FIELD_SEP}${inputName}`;
+          const candidateNode: IndexedBlockNode = {
+            id: attrId,
+            type: "rm_attribute",
+            rmType: "RM_ATTRIBUTE",
+            label: labelForRmAttributeInput(inputName),
+            slotId: attrSlotId,
+            archetypeNodeId: "",
+            mandatory: false,
+            valueRmType: String(connected.fields?.RM_TYPE ?? deriveRmType(connected)),
+            parentId: id,
+            parentInput: inputName,
+            children: [],
+            subtreeBlockCount: countBlocksWithNext(connected),
+            status: "unmapped",
+            counts: emptyCounts(),
+            mappingSummary: "",
+            hasAiDraft: false,
+            collapsed: false,
+            path: [...path, { kind: "input", inputName, slot: "block" }],
+          };
+          const hasValidationErr = matchesValidationError(candidateNode, validationErrorIds);
+          const shouldSurface = analysis.hasAiDraft ||
+            hasAnyAiReviewMarker(connected) ||
+            Boolean(analysis.aiAuthor) ||
+            hasValidationErr;
+          if (!shouldSurface) continue;
+
+          handledPrimitiveInputs ??= new Set<string>();
+          handledPrimitiveInputs.add(inputName);
+          applyLeafAnalysisToNode(
+            candidateNode,
+            analysis,
+            { active: false },
+            validationErrorIds,
+            analysis.aiAuthor,
+          );
+          nodes.set(attrId, candidateNode);
+          if (block.type === "composition") {
+            // Append COMPOSITION header attributes after ATTR_content so clinical
+            // sections remain children[0].. in template order.
+            deferredCompositionAttrs ??= [];
+            deferredCompositionAttrs.push(candidateNode);
+          } else {
+            node.children.push(attrId);
+          }
+        }
+      }
 
       // For schema_* / target_structure blocks, synthesize leaf nodes for
       // inlined primitive TARGET_* / SCHEMA_OPT_* inputs.
@@ -816,7 +1028,13 @@ export function indexDocument(
             path: [...path, { kind: "input", inputName: entry.inputName, slot: "block" }],
           };
           const analysis = analyzeValueSubtree(connected);
-          applyLeafAnalysisToNode(fieldNode, analysis, ownerReview, validationErrorIds);
+          applyLeafAnalysisToNode(
+            fieldNode,
+            analysis,
+            ownerReview,
+            validationErrorIds,
+            ownerAiAuthor,
+          );
           nodes.set(fieldId, fieldNode);
           node.children.push(fieldId);
         }
@@ -828,7 +1046,13 @@ export function indexDocument(
           // Leaf xml_element with inline VALUE expression.
           isLeafBlock = true;
           const analysis = analyzeValueSubtree(block.inputs.VALUE.block);
-          applyLeafAnalysisToNode(node, analysis, readAiReviewFromJson(block), validationErrorIds);
+          applyLeafAnalysisToNode(
+            node,
+            analysis,
+            readAiReviewFromJson(block),
+            validationErrorIds,
+            ownerAiAuthor,
+          );
         } else {
           handledPrimitiveInputs = new Set(["VALUE"]);
           const fieldId = `${id}${SYNTHETIC_FIELD_SEP}VALUE`;
@@ -857,6 +1081,7 @@ export function indexDocument(
             analyzeValueSubtree(block.inputs.VALUE.block),
             readAiReviewFromJson(block),
             validationErrorIds,
+            ownerAiAuthor,
           );
           nodes.set(fieldId, fieldNode);
           node.children.push(fieldId);
@@ -876,6 +1101,13 @@ export function indexDocument(
             inputName,
           );
         }
+      }
+    }
+
+    if (deferredCompositionAttrs && activeParentId && nodes.has(activeParentId)) {
+      const parentNode = nodes.get(activeParentId)!;
+      for (const attrNode of deferredCompositionAttrs) {
+        parentNode.children.push(attrNode.id);
       }
     }
 
@@ -960,8 +1192,7 @@ export function indexDocument(
     }
     node.counts = agg;
     const hasError = Boolean(
-      validationErrorIds?.has(node.id) ||
-        (node.slotId && validationErrorIds?.has(node.slotId)) ||
+      matchesValidationError(node, validationErrorIds) ||
         agg.validationErrorLeaves > 0,
     );
     if (hasError) {
