@@ -298,6 +298,8 @@ import {
 } from "../src/core/slice_engine.ts";
 import {
   buildBreadcrumbTrail,
+  buildTreemapHierarchy,
+  computeTreeDepth,
   createTreemapInlinePopover,
   createTreemapRenderer,
   type InlinePopoverController,
@@ -313,6 +315,7 @@ import {
 } from "../src/core/json_patch_helpers.ts";
 import {
   extractModelFromBlocklyJson,
+  instantiateSparseSkeletonNodeInJson,
   registerRmBlocksFromJson,
   scaffoldBlocklyFromSkeleton,
   syncModelToBlocklyState,
@@ -445,15 +448,57 @@ let hintsPanel: ReturnType<typeof mountHintsPanel> | null = null;
 let specChromeUi: ReturnType<typeof mountMappingSpecChrome> | null = null;
 let functionLibraryUi: ReturnType<typeof mountFunctionLibraryDialog> | null = null;
 let specCheckedBlockIds = new Set<string>();
+let specShowFull = false;
+const specScopeToggleBtn = document.getElementById("btn-spec-scope-toggle") as HTMLButtonElement | null;
+
+specScopeToggleBtn?.addEventListener("click", () => {
+  specShowFull = !specShowFull;
+  refreshMappingSpecView();
+});
+
+function activeMappingSpecScopeId(): string | null {
+  if (editorMode === "scoped-blockly") return activeSliceHandle?.targetBlockId ?? null;
+  if (editorMode === "treemap") return treemapZoomRootId;
+  return null;
+}
 
 function refreshMappingSpecView(blocklyState?: unknown): void {
   if (workspace && editorMode === "full-blockly") {
     specCheckedBlockIds = pruneCheckedBlockIds(workspace, specCheckedBlockIds);
   }
-  const state = blocklyState ?? getCanonicalBlocklyState();
+  const fullState = blocklyState ?? getCanonicalBlocklyState();
+  const scopeId = activeMappingSpecScopeId();
+  let projectedState: unknown = fullState;
+  let scopedLabel: string | null = null;
+  if (scopeId && fullState && typeof fullState === "object") {
+    scopedLabel = canonicalDocIndex?.nodes.get(scopeId)?.label ?? scopeId;
+    if (!specShowFull) {
+      try {
+        projectedState = extractSlice(fullState as BlocklyWorkspaceJson, scopeId).sliceJson;
+      } catch {
+        projectedState = fullState;
+        scopedLabel = null;
+      }
+    }
+  }
+  if (specScopeToggleBtn) {
+    if (scopedLabel) {
+      specScopeToggleBtn.hidden = false;
+      specScopeToggleBtn.textContent = formatMessage(
+        specShowFull ? uiChrome().treemapSpecFull : uiChrome().treemapSpecScoped,
+        { label: scopedLabel },
+      );
+      specScopeToggleBtn.title = specScopeToggleBtn.textContent;
+      specScopeToggleBtn.setAttribute("aria-pressed", String(!specShowFull));
+    } else {
+      specScopeToggleBtn.hidden = true;
+    }
+  }
   const layout = specChromeUi?.getLayout() ?? "list";
-  const rootId = layout === "tabs" ? specChromeUi?.getActiveRootId() ?? null : null;
-  setMappingSpecFromBlockly(specEditor, state, specChrome(), { rootId });
+  const rootId = (scopedLabel && !specShowFull)
+    ? null
+    : (layout === "tabs" ? specChromeUi?.getActiveRootId() ?? null : null);
+  setMappingSpecFromBlockly(specEditor, projectedState, specChrome(), { rootId });
   updateSpecBulkButtons();
 }
 
@@ -464,7 +509,7 @@ function toggleSpecBlockCheck(blockId: string, checked: boolean): void {
 }
 
 function markAllWarnedOptionalUnmapped(): void {
-  if (!workspace) return;
+  if (!workspace || editorMode === "treemap") return;
   refreshWorkspaceConstraints(workspace);
   const warnings = collectConstraintWarnings();
   const state = Blockly.serialization.workspaces.save(workspace);
@@ -480,7 +525,7 @@ function markAllWarnedOptionalUnmapped(): void {
 }
 
 function deleteMarkedSpecBlocksFromCanvas(): void {
-  if (!workspace) return;
+  if (!workspace || editorMode === "treemap") return;
   const deleted = deleteMarkedSpecBlocks(workspace, specCheckedBlockIds);
   if (!deleted.length) return;
   specCheckedBlockIds = new Set();
@@ -494,7 +539,12 @@ function deleteMarkedSpecBlocksFromCanvas(): void {
 }
 
 function updateSpecBulkButtons(): void {
-  specDeleteMarkedBtn.disabled = specCheckedBlockIds.size === 0;
+  const inTreemap = editorMode === "treemap";
+  specMarkWarnedBtn.disabled = inTreemap;
+  specDeleteMarkedBtn.disabled = inTreemap || specCheckedBlockIds.size === 0;
+  const chrome = uiChrome();
+  specMarkWarnedBtn.title = inTreemap ? chrome.treemapBulkDisabledTitle : chrome.markWarnedTitle;
+  specDeleteMarkedBtn.title = inTreemap ? chrome.treemapBulkDisabledTitle : chrome.deleteMarkedTitle;
 }
 
 function wireMappingSpecLayoutMenu(): void {
@@ -1744,6 +1794,7 @@ let treemapZoomRootId: string | null = null;
 let treemapQuery = "";
 let treemapStatusFilter: TreemapStatusFilter = "all";
 let treemapOuterLayout: TreemapOuterLayout = "columns";
+let treemapMaxDepth = Infinity;
 let treemapSelectedBlockId: string | null = null;
 let lastScopedTargetId: string | null = null;
 
@@ -2059,7 +2110,7 @@ function renderTreemapAndModeBar(): void {
         const backBtn = document.createElement("button");
         backBtn.type = "button";
         backBtn.className = "tm-back-btn";
-        backBtn.textContent = "← Treemap";
+        backBtn.textContent = uiChrome().treemapBack;
         backBtn.addEventListener("click", () => {
           const updated = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
           enterTreemapMode(updated, { keepZoom: true });
@@ -2111,6 +2162,34 @@ function renderTreemapAndModeBar(): void {
 
   if (editorMode === "treemap" && treemapRenderer && canonicalDocIndex) {
     const s = controller.getState();
+    const sparseFullSkeleton = s.scaffoldMode === "sparse" ? s.skeleton : null;
+    const isUnfiltered = treemapStatusFilter === "all" && !treemapQuery.trim();
+    const depthWrap = document.getElementById("treemap-depth-wrap");
+    const depthInput = document.getElementById("treemap-depth") as HTMLInputElement | null;
+    const depthVal = document.getElementById("treemap-depth-val");
+    if (depthWrap && depthInput && depthVal) {
+      const baseTree = isUnfiltered
+        ? buildTreemapHierarchy(canonicalDocIndex, {
+          zoomRootId: treemapZoomRootId,
+          sparseFullSkeleton,
+        })
+        : null;
+      const treeDepth = computeTreeDepth(baseTree);
+      if (isUnfiltered && treeDepth > 3) {
+        depthWrap.hidden = false;
+        const allSentinel = treeDepth + 1;
+        depthInput.min = "2";
+        depthInput.max = String(allSentinel);
+        depthInput.value = Number.isFinite(treemapMaxDepth)
+          ? String(Math.min(Math.max(2, treemapMaxDepth), treeDepth))
+          : String(allSentinel);
+        depthVal.textContent = Number.isFinite(treemapMaxDepth)
+          ? String(Math.min(Math.max(2, treemapMaxDepth), treeDepth))
+          : uiChrome().treemapDepthAll;
+      } else {
+        depthWrap.hidden = true;
+      }
+    }
     const aiAuthorBySlot = aiAuthorMarks.size > 0
       ? new Map([...aiAuthorMarks.entries()].map(([slot, mark]) => [slot, mark.by]))
       : undefined;
@@ -2120,9 +2199,10 @@ function renderTreemapAndModeBar(): void {
       query: treemapQuery,
       statusFilter: treemapStatusFilter,
       selectedBlockId: treemapSelectedBlockId,
-      sparseFullSkeleton: s.scaffoldMode === "sparse" ? s.skeleton : null,
+      sparseFullSkeleton,
       showAiBulkActions: true,
       outerLayout: treemapOuterLayout,
+      maxDepth: isUnfiltered ? treemapMaxDepth : Infinity,
       aiAuthorBySlot,
       leases: currentLeases,
     });
@@ -2140,6 +2220,7 @@ function enterTreemapMode(
   editorMode = "treemap";
   if (!options?.keepZoom) {
     treemapZoomRootId = null;
+    treemapMaxDepth = Infinity;
   }
   renderTreemapAndModeBar();
   refreshMappingSpecView(canonicalBlocklyState);
@@ -2443,6 +2524,7 @@ function initTreemapUi(): void {
       treemapZoomRootId = zoomRootId;
       pulseCrumbId = zoomRootId;
       renderTreemapAndModeBar();
+      refreshMappingSpecView(canonicalBlocklyState);
       treemapRenderer?.animateZoom("in");
       if (originRect && zoomRootId) {
         const crumbEl = document.querySelector<HTMLElement>(
@@ -2461,8 +2543,31 @@ function initTreemapUi(): void {
       treemapPopover?.open(datum, anchorEl);
     },
     onGhostClick: (datum) => {
+      const s = controller.getState();
+      if (!canonicalBlocklyState || !s.skeleton.length || !datum.slotId) {
+        controller.setStatusMessage(
+          `"${datum.label}" is not scaffolded (Sparse mode) — pull it from the Target schema tab to add it.`,
+        );
+        return;
+      }
+      const res = instantiateSparseSkeletonNodeInJson(
+        canonicalBlocklyState,
+        s.skeleton,
+        datum.slotId,
+        { targetFormat: targetFormatOf(s) },
+      );
+      if (!res.added) {
+        controller.setStatusMessage(
+          `"${datum.label}" is not scaffolded (Sparse mode) — pull it from the Target schema tab to add it.`,
+        );
+        return;
+      }
+      const addedLabel = res.addedLabel || datum.label;
+      updateCanonicalStateAndSync(res.blocklyState as BlocklyWorkspaceJson, {
+        summary: `Add optional ${addedLabel}`,
+      });
       controller.setStatusMessage(
-        `"${datum.label}" is not scaffolded (Sparse mode) — pull it from the Target schema tab to add it.`,
+        formatMessage(uiChrome().treemapSparseAdded, { label: addedLabel }),
       );
     },
     onAiTriage: (nodeId, action, bulk, meta) => {
@@ -2489,6 +2594,24 @@ function initTreemapUi(): void {
   treemapPopover = createTreemapInlinePopover(hostEl, {
     getCanonicalState: () => getCanonicalBlocklyState() as BlocklyWorkspaceJson,
     getSourceFields: collectSourceFieldOptions,
+    getLabels: () => {
+      const c = uiChrome();
+      return {
+        accept: c.treemapAccept,
+        reject: c.treemapReject,
+        lexicalSearch: c.treemapLexicalSearch,
+        askAi: c.treemapAskAi,
+        candidatesHeading: (n: number) => formatMessage(c.treemapCandidates, { n }),
+        tabSource: c.treemapTabSource,
+        tabConstant: c.treemapTabConstant,
+        tabConstantCode: c.treemapTabConstantCode,
+        applySource: c.treemapApplySource,
+        applyConstant: c.treemapApplyConstant,
+        applyTerminology: c.treemapApplyTerminology,
+        clear: c.treemapClear,
+        editScoped: c.treemapEditScoped,
+      };
+    },
     getParentLabels: (datum) => {
       if (!canonicalDocIndex) return [];
       const trail = buildBreadcrumbTrail(canonicalDocIndex, datum.id);
@@ -2575,6 +2698,14 @@ function initTreemapUi(): void {
   const searchInput = document.getElementById("treemap-search") as HTMLInputElement | null;
   searchInput?.addEventListener("input", () => {
     treemapQuery = searchInput.value;
+    renderTreemapAndModeBar();
+  });
+
+  const depthSlider = document.getElementById("treemap-depth") as HTMLInputElement | null;
+  depthSlider?.addEventListener("input", () => {
+    const val = Number(depthSlider.value);
+    const maxVal = Number(depthSlider.max);
+    treemapMaxDepth = !Number.isFinite(val) || val >= maxVal ? Infinity : Math.max(2, val);
     renderTreemapAndModeBar();
   });
 
@@ -5856,6 +5987,31 @@ function installAddToAiChatMenus(): void {
       menu.style.top = `${Math.min(ev.clientY, globalThis.innerHeight - 40)}px`;
     });
   }
+
+  const treemapHostEl = document.getElementById("treemap-host");
+  treemapHostEl?.addEventListener("contextmenu", (ev) => {
+    const tile = (ev.target as Element | null)?.closest?.(".tm-tile");
+    if (!(tile instanceof HTMLElement)) return;
+    const blockId = tile.dataset.blockId ?? "";
+    const indexed = blockId ? canonicalDocIndex?.nodes.get(blockId) : undefined;
+    const label = indexed?.label || tile.dataset.label || tile.querySelector(".tm-title")?.textContent?.trim() || "";
+    const slotId = indexed?.slotId || tile.dataset.slotId || blockId;
+    const rmType = indexed?.valueRmType || indexed?.rmType || tile.dataset.rmType || "";
+    if (!label && !slotId) return;
+    ev.preventDefault();
+    pending = {
+      kind: "target",
+      label: label || slotId,
+      filename: controller.getState().templateFilename || undefined,
+      slotId: slotId || undefined,
+      path: slotId || label,
+      rmType: rmType || undefined,
+    };
+    item.textContent = uiChrome().addToAiChat;
+    menu.hidden = false;
+    menu.style.left = `${Math.min(ev.clientX, globalThis.innerWidth - 200)}px`;
+    menu.style.top = `${Math.min(ev.clientY, globalThis.innerHeight - 40)}px`;
+  });
 }
 
 document.getElementById("ai-credentials-cancel")?.addEventListener("click", () => {

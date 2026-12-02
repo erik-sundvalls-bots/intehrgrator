@@ -326,3 +326,131 @@ Deno.test("UI: Phase B (#36) RM-attribute AI triage, attributed Undo/Redo, lexic
   }
 });
 
+Deno.test("UI: Phase C (#37) right-click Add to AI chat, scoped Mapping Spec toggle, Depth slider, stacked badges, and lazy Target Schema", async () => {
+  const mhv1Text = await fixtureText(
+    "test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/mapping/mapping.blockly.json",
+  );
+  const mhv1Opt = await fixtureText(
+    "test/fixtures/Obstetrix-MHV1/target/mhv1-prenatal-visit.encounter.v1.opt",
+  );
+
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--disable-dev-shm-usage"],
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    page.setDefaultTimeout(15_000);
+    await page.goto(`${baseUrl}/?testMode=1`, { waitUntil: "domcontentloaded" });
+    await waitForTestApi(page);
+
+    await page.evaluate((optText) => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      api.loadTemplate("mhv1.opt", optText);
+    }, mhv1Opt);
+    await page.waitForFunction(() => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      const snap = api.getSnapshot();
+      return Boolean(snap.templateId) && api.getEditorMode() === "treemap" && snap.taskProgress === null;
+    }, undefined, { timeout: 30_000 });
+    await page.evaluate((rawJson) => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      api.loadBlocklyState(JSON.parse(rawJson));
+    }, mhv1Text);
+
+    // 1. Lazy Target Schema collapses large template (>150 nodes) beyond depth 1 with expand chevrons.
+    const initialTargetRows = await page.locator("#target-schema-tree .tree-row").count();
+    const firstTargetToggle = page.locator("#target-schema-tree .target-tree-toggle").first();
+    await firstTargetToggle.waitFor({ state: "visible" });
+    assert(
+      initialTargetRows < 100,
+      `large MHV1 Target Schema should start lazy-collapsed (<100 DOM rows), got ${initialTargetRows}`,
+    );
+    await firstTargetToggle.click();
+    const expandedTargetRows = await page.locator("#target-schema-tree .tree-row").count();
+    assert(
+      expandedTargetRows > initialTargetRows,
+      `clicking Target Schema expand chevron must grow rows (${expandedTargetRows} > ${initialTargetRows})`,
+    );
+
+    // 2. Right-click a Treemap container tile -> "Add to AI chat" attaches a ContextChip into AI chat input.
+    const lifestyleTile = page.locator('#treemap-host .tm-tile--container[aria-label*="Lifestyle"]').first();
+    await lifestyleTile.waitFor({ state: "visible" });
+    await lifestyleTile.locator("> .tm-header").click({ button: "right" });
+    const addMenuItem = page.locator("#tree-add-to-ai-chat");
+    await addMenuItem.waitFor({ state: "visible" });
+    await addMenuItem.click();
+    const chatInput = page.locator("#ai-chat-input");
+    await chatInput.waitFor({ state: "visible" });
+    const chatChipText = await chatInput.innerText();
+    assert(
+      chatChipText.includes("Lifestyle"),
+      `right-click Add to AI chat must attach Lifestyle context chip, got "${chatChipText}"`,
+    );
+
+    // 3. Compact Depth slider shows on deep unfiltered MHV1, defaults to All, and folds to blobs at depth 2.
+    const depthSlider = page.locator("#treemap-depth");
+    await depthSlider.waitFor({ state: "visible" });
+    assertEquals(await page.locator("#treemap-depth-val").innerText(), "All");
+    assertEquals(await page.locator("#treemap-host .tm-tile--blob").count(), 0);
+    await depthSlider.fill("2");
+    await depthSlider.dispatchEvent("input");
+    assertEquals(await page.locator("#treemap-depth-val").innerText(), "2");
+    assert(
+      (await page.locator("#treemap-host .tm-tile--blob").count()) > 0,
+      "lowering Depth slider to 2 must fold deeper containers into blobs",
+    );
+    const maxVal = await depthSlider.getAttribute("max") ?? "8";
+    await depthSlider.fill(maxVal);
+    await depthSlider.dispatchEvent("input");
+    assertEquals(await page.locator("#treemap-depth-val").innerText(), "All");
+
+    // 4. Zooming into a section scopes bottom Mapping Spec and reveals "Show full spec" toggle.
+    const fullSpecLen = await page.evaluate(() =>
+      (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi.getMappingSpecDocument().length
+    );
+    await lifestyleTile.locator("> .tm-header").click();
+    const scopeToggle = page.locator("#btn-spec-scope-toggle");
+    await scopeToggle.waitFor({ state: "visible" });
+    const scopedSpecLen = await page.evaluate(() =>
+      (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi.getMappingSpecDocument().length
+    );
+    assert(
+      scopedSpecLen > 0 && scopedSpecLen < fullSpecLen * 0.5,
+      `zoomed Mapping Spec (${scopedSpecLen}) should be much smaller than full spec (${fullSpecLen})`,
+    );
+    await scopeToggle.click();
+    const toggledFullLen = await page.evaluate(() =>
+      (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi.getMappingSpecDocument().length
+    );
+    assertEquals(toggledFullLen, fullSpecLen, "clicking Show full spec must restore full Mapping Spec");
+
+    // 5. Stacked badges layout in inline card (Accept/Reject & likelihood/origin stacked vertically).
+    await page.click('.tm-filter-chip[data-tm-filter="ai-draft"]');
+    const aiLeaf = page.locator("#treemap-host .tm-tile--leaf.tm-status--ai-draft").first();
+    await aiLeaf.waitFor({ state: "visible" });
+    await aiLeaf.click();
+    const popover = page.locator(".tm-inline-popover");
+    await popover.waitFor({ state: "visible" });
+    const flexDirs = await popover.evaluate((pop) => {
+      const aiBtns = pop.querySelector(".tm-pop-ai-btns");
+      const candBadges = pop.querySelector(".tm-pop-cand-badges");
+      return {
+        aiBtnsDir: aiBtns ? getComputedStyle(aiBtns).flexDirection : null,
+        candBadgesDir: candBadges ? getComputedStyle(candBadges).flexDirection : null,
+      };
+    });
+    assertEquals(flexDirs.aiBtnsDir, "column", "Accept/Reject buttons must stack vertically");
+    assertEquals(flexDirs.candBadgesDir, "column", "likelihood % and origin badge must stack vertically");
+  } finally {
+    await browser.close();
+  }
+});
+
+

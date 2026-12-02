@@ -10,13 +10,18 @@ import {
   initBlocklyGenerators,
   loadSkeletonIntoWorkspace,
   migrateForEachSourceState,
+  placeSkeletonSubtreeOnWorkspace,
   registerSchemaBlocksFromSkeleton,
   workspaceToModelJson,
 } from "../blockly/mod.ts";
 import type { MappingModelExtract } from "../blockly/mapping_ir.ts";
 import type { MappingModel, SkeletonNode, TargetFormatId } from "../types/mod.ts";
 import type { WorkspaceSvg } from "blockly/core";
-import { ensureRmBlockType } from "../blockly/blocks/rm_blocks.ts";
+import {
+  ensureRmBlockType,
+  rmAttributeInputName,
+  syncRmAttributeInputs,
+} from "../blockly/blocks/rm_blocks.ts";
 import { filterSkeletonMandatoryOnly } from "../core/skeleton/generate_skeleton.ts";
 let generatorsReady = false;
 
@@ -221,6 +226,180 @@ export function extractModelFromBlocklyJson(
       workspace,
     );
     return workspaceToModelJson(workspace);
+  } finally {
+    workspace.dispose();
+    if (prevEvents) Blockly.Events.enable();
+  }
+}
+
+function findSkeletonPath(
+  nodes: SkeletonNode[],
+  slotId: string,
+  trail: SkeletonNode[] = [],
+): SkeletonNode[] | null {
+  for (const node of nodes) {
+    const nextTrail = [...trail, node];
+    if (node.slotId === slotId) return nextTrail;
+    const nested = findSkeletonPath(node.children, slotId, nextTrail);
+    if (nested) return nested;
+  }
+  return null;
+}
+
+/**
+ * Sparse Mode 1-click ghost instantiation (Phase C, #37):
+ * Inserts an unscaffolded optional skeleton branch into canonical Blockly JSON
+ * in its exact template sibling order without leaving Treemap Mode.
+ */
+export function instantiateSparseSkeletonNodeInJson(
+  blocklyState: unknown,
+  skeleton: SkeletonNode[],
+  slotId: string,
+  options?: { targetFormat?: TargetFormatId },
+): { blocklyState: unknown; added: boolean; addedLabel?: string } {
+  if (!blocklyState || typeof blocklyState !== "object" || !skeleton.length || !slotId) {
+    return { blocklyState, added: false };
+  }
+  const path = findSkeletonPath(skeleton, slotId);
+  if (!path || path.length === 0) {
+    return { blocklyState, added: false };
+  }
+
+  ensureSchemaBlocksForSkeleton(skeleton);
+  registerRmBlocksFromJson(blocklyState);
+  const workspace = new Blockly.Workspace();
+  const prevEvents = Blockly.Events.isEnabled();
+  if (prevEvents) Blockly.Events.disable();
+  try {
+    Blockly.serialization.workspaces.load(
+      migrateForEachSourceState(structuredClone(blocklyState)) as Record<string, unknown>,
+      workspace,
+    );
+
+    const bySlot = new Map<string, Blockly.Block>();
+    let rootFallback: Blockly.Block | null = null;
+    for (const b of workspace.getAllBlocks(false)) {
+      const sid = String(b.getFieldValue?.("SLOT_ID") ?? b.getFieldValue?.("ELEMENT_SLOT_ID") ?? "");
+      if (sid && !bySlot.has(sid)) bySlot.set(sid, b);
+      if (!rootFallback && (b.type === "composition" || b.type === "json_object" || b.type === "xml_element")) {
+        rootFallback = b;
+      }
+    }
+
+    // Already scaffolded on the canvas.
+    if (bySlot.has(slotId)) {
+      return { blocklyState, added: false };
+    }
+
+    // Walk down from root to find the deepest existing ancestor and the first missing child.
+    let parentBlock: Blockly.Block | null = null;
+    let parentSkel: SkeletonNode | null = null;
+    let insertNode: SkeletonNode | null = null;
+    for (let i = 0; i < path.length; i++) {
+      const candidate = bySlot.get(path[i].slotId) ?? (i === 0 ? rootFallback : null);
+      if (candidate) {
+        parentBlock = candidate;
+        parentSkel = path[i];
+      } else {
+        insertNode = path[i];
+        break;
+      }
+    }
+    if (!parentBlock || !parentSkel || !insertNode) {
+      return { blocklyState, added: false };
+    }
+
+    const newBlock = placeSkeletonSubtreeOnWorkspace(
+      workspace as unknown as WorkspaceSvg,
+      insertNode,
+      { skeleton, targetFormat: options?.targetFormat },
+    );
+    if (!newBlock) {
+      return { blocklyState, added: false };
+    }
+
+    // Ensure target parent statement/value input exists.
+    const attrName = insertNode.rmAttribute ||
+      (parentBlock.type === "composition" ? "content" : "items");
+    let inputName = rmAttributeInputName(attrName);
+    let input = parentBlock.getInput(inputName);
+    if (!input && insertNode.rmAttribute) {
+      const existingAttrs = parentBlock.inputList
+        .map((inp) => inp.name)
+        .filter((n) => n.startsWith("ATTR_"))
+        .map((n) => n.slice("ATTR_".length));
+      if (!existingAttrs.includes(insertNode.rmAttribute)) {
+        existingAttrs.push(insertNode.rmAttribute);
+        const rmType = String(parentBlock.getFieldValue?.("RM_TYPE") ?? parentSkel.rmType ?? "");
+        if (rmType) {
+          syncRmAttributeInputs(
+            parentBlock as unknown as Parameters<typeof syncRmAttributeInputs>[0],
+            rmType,
+            existingAttrs,
+          );
+          input = parentBlock.getInput(inputName);
+        }
+      }
+    }
+    if (!input) {
+      const fallbackStmt = parentBlock.inputList.find(
+        (inp) => inp.type === Blockly.inputs.inputTypes.STATEMENT,
+      );
+      if (fallbackStmt) {
+        inputName = fallbackStmt.name;
+        input = fallbackStmt;
+      }
+    }
+
+    if (input?.connection) {
+      if (newBlock.outputConnection && input.type === Blockly.inputs.inputTypes.VALUE) {
+        if (!input.connection.targetBlock()) {
+          input.connection.connect(newBlock.outputConnection);
+        }
+      } else if (newBlock.previousConnection) {
+        // Splice into exact template order among existing siblings in this statement input.
+        const orderIndex = new Map<string, number>();
+        parentSkel.children.forEach((child, idx) => orderIndex.set(child.slotId, idx));
+        const targetOrder = orderIndex.get(insertNode.slotId) ?? Number.MAX_SAFE_INTEGER;
+
+        let prevSibling: Blockly.Block | null = null;
+        let cursor = input.connection.targetBlock();
+        while (cursor) {
+          const curSlot = String(
+            cursor.getFieldValue?.("SLOT_ID") ?? cursor.getFieldValue?.("ELEMENT_SLOT_ID") ?? "",
+          );
+          const curOrder = orderIndex.get(curSlot) ?? Number.MAX_SAFE_INTEGER;
+          if (curOrder < targetOrder) {
+            prevSibling = cursor;
+            cursor = cursor.getNextBlock();
+          } else {
+            break;
+          }
+        }
+
+        if (prevSibling?.nextConnection) {
+          const displaced = prevSibling.nextConnection.targetBlock();
+          if (displaced) prevSibling.nextConnection.disconnect();
+          prevSibling.nextConnection.connect(newBlock.previousConnection);
+          if (displaced?.previousConnection && newBlock.nextConnection) {
+            newBlock.nextConnection.connect(displaced.previousConnection);
+          }
+        } else {
+          const displaced = input.connection.targetBlock();
+          if (displaced) input.connection.disconnect();
+          input.connection.connect(newBlock.previousConnection);
+          if (displaced?.previousConnection && newBlock.nextConnection) {
+            newBlock.nextConnection.connect(displaced.previousConnection);
+          }
+        }
+      }
+    }
+
+    return {
+      blocklyState: Blockly.serialization.workspaces.save(workspace),
+      added: true,
+      addedLabel: insertNode.label || insertNode.rmType,
+    };
   } finally {
     workspace.dispose();
     if (prevEvents) Blockly.Events.enable();
