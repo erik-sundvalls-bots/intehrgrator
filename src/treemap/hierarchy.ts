@@ -329,6 +329,17 @@ export function buildTreemapHierarchy(
   return root;
 }
 
+/** Maximum nesting depth of a Treemap hierarchy (root = 0, direct children = 1, …). */
+export function computeTreeDepth(root: TreemapDatum | null | undefined): number {
+  if (!root || root.children.length === 0) return 0;
+  let max = 0;
+  for (const child of root.children) {
+    const d = 1 + computeTreeDepth(child);
+    if (d > max) max = d;
+  }
+  return max;
+}
+
 /** Build breadcrumb trail from COMPOSITION down to `nodeId`. */
 export function buildBreadcrumbTrail(
   index: DocumentIndex,

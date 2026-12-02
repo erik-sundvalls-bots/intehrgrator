@@ -37,6 +37,38 @@ export interface SourceFieldOption {
   type?: string;
 }
 
+export interface InlinePopoverLabels {
+  accept: string;
+  reject: string;
+  lexicalSearch: string;
+  askAi: string;
+  candidatesHeading: (n: number) => string;
+  tabSource: string;
+  tabConstant: string;
+  tabConstantCode: string;
+  applySource: string;
+  applyConstant: string;
+  applyTerminology: string;
+  clear: string;
+  editScoped: string;
+}
+
+const DEFAULT_POPOVER_LABELS: InlinePopoverLabels = {
+  accept: "✓ Accept",
+  reject: "✕ Reject",
+  lexicalSearch: "🔍 Lexical search",
+  askAi: "✦ Ask AI",
+  candidatesHeading: (n) => `Candidate suggestions (${n})`,
+  tabSource: "Source",
+  tabConstant: "Constant",
+  tabConstantCode: "Constant / Code",
+  applySource: "Apply Source Binding",
+  applyConstant: "Apply Constant",
+  applyTerminology: "Apply Terminology Binding",
+  clear: "Clear",
+  editScoped: "Edit in Scoped Blockly →",
+};
+
 export interface InlinePopoverCallbacks {
   getCanonicalState: () => BlocklyWorkspaceJson;
   getSourceFields: () => SourceFieldOption[];
@@ -45,6 +77,8 @@ export interface InlinePopoverCallbacks {
   getParentLabels?: (datum: TreemapDatum) => string[];
   /** Optional already-known AI/candidate mapping suggestions for this slot. */
   getAiSuggestions?: (datum: TreemapDatum) => CandidateSuggestion[];
+  /** Optional localized UI labels. */
+  getLabels?: () => Partial<InlinePopoverLabels>;
   /** Send a mapping-help starter prompt + target Context Chip to the AI chat pane. */
   onAskAiChat?: (
     datum: TreemapDatum,
@@ -224,6 +258,11 @@ export function createTreemapInlinePopover(
       el.append(pathEl);
     }
 
+    const labels: InlinePopoverLabels = {
+      ...DEFAULT_POPOVER_LABELS,
+      ...(callbacks.getLabels?.() ?? {}),
+    };
+
     // AI draft triage bar (shows suggested expression/path + confidence + note + Accept/Reject)
     if (datum.hasAiDraft) {
       const aiBar = document.createElement("div");
@@ -249,7 +288,7 @@ export function createTreemapInlinePopover(
       acceptBtn.type = "button";
       acceptBtn.className = "tm-pop-btn tm-pop-btn--accept";
       acceptBtn.dataset.tmPopAction = "accept-ai";
-      acceptBtn.textContent = "✓ Accept";
+      acceptBtn.textContent = labels.accept;
       acceptBtn.addEventListener("click", () => {
         const next = acceptAiSuggestion(callbacks.getCanonicalState(), datum.id);
         callbacks.onApplyPatch(next, `Accept AI suggestion on ${datum.label}`);
@@ -260,7 +299,7 @@ export function createTreemapInlinePopover(
       rejectBtn.type = "button";
       rejectBtn.className = "tm-pop-btn tm-pop-btn--reject";
       rejectBtn.dataset.tmPopAction = "reject-ai";
-      rejectBtn.textContent = "✕ Reject";
+      rejectBtn.textContent = labels.reject;
       rejectBtn.addEventListener("click", () => {
         const next = rejectAiSuggestion(callbacks.getCanonicalState(), datum.id);
         callbacks.onApplyPatch(next, `Reject AI suggestion on ${datum.label}`);
@@ -302,7 +341,7 @@ export function createTreemapInlinePopover(
     lexBtn.className = `tm-pop-btn tm-pop-assist-btn${lexicalRan ? " active" : ""}`;
     lexBtn.dataset.tmPopAction = "lexical-search";
     lexBtn.title = "Search loaded Source Schema / Example fields lexically for candidate matches";
-    lexBtn.textContent = "🔍 Lexical search";
+    lexBtn.textContent = labels.lexicalSearch;
     lexBtn.addEventListener("click", () => {
       const fields = callbacks.getSourceFields();
       const contextLabels = callbacks.getParentLabels?.(datum) ?? [];
@@ -323,7 +362,7 @@ export function createTreemapInlinePopover(
       askAiBtn.className = "tm-pop-btn tm-pop-assist-btn tm-pop-assist-btn--ai";
       askAiBtn.dataset.tmPopAction = "ask-ai";
       askAiBtn.title = "Send a mapping help request starter prompt for this slot to the AI chat pane";
-      askAiBtn.textContent = "✦ Ask AI";
+      askAiBtn.textContent = labels.askAi;
       askAiBtn.addEventListener("click", () => {
         const cands = collectCandidates(datum, existing.sourcePath);
         callbacks.onAskAiChat?.(datum, { existingPath: existing.sourcePath, candidates: cands });
@@ -342,7 +381,7 @@ export function createTreemapInlinePopover(
       const candHdr = document.createElement("div");
       candHdr.className = "tm-pop-candidates-hdr";
       candHdr.textContent = candidates.length > 0
-        ? `Candidate suggestions (${candidates.length})`
+        ? labels.candidatesHeading(candidates.length)
         : sourceFields.length === 0
         ? "No source fields loaded — load a Source Schema or Example first."
         : `No lexical matches found for "${datum.label}".`;
@@ -366,6 +405,9 @@ export function createTreemapInlinePopover(
             ? `${cand.sourcePath} — ${cand.reason} (${cand.likelihoodPct}%)`
             : `${cand.sourcePath} (${cand.likelihoodPct}%)`;
 
+          const badgeStack = document.createElement("span");
+          badgeStack.className = "tm-pop-cand-badges";
+
           const pctBadge = document.createElement("span");
           pctBadge.className = `tm-pop-cand-pct ${confidenceBandClass(cand.likelihoodPct)}`;
           pctBadge.textContent = `${cand.likelihoodPct}%`;
@@ -377,6 +419,8 @@ export function createTreemapInlinePopover(
             : cand.origin === "hint"
             ? "Hint"
             : "Lex";
+
+          badgeStack.append(pctBadge, originTag);
 
           const main = document.createElement("span");
           main.className = "tm-pop-cand-main";
@@ -391,7 +435,7 @@ export function createTreemapInlinePopover(
             main.append(sub);
           }
 
-          row.append(pctBadge, originTag, main);
+          row.append(badgeStack, main);
           row.addEventListener("click", () => {
             const unitsVal = upper === "DV_QUANTITY"
               ? (currentUnitsInput?.value ?? existing.units)
@@ -472,8 +516,8 @@ export function createTreemapInlinePopover(
     tabBar.className = "tm-pop-tabs";
     tabBar.setAttribute("role", "tablist");
     const tabs: Array<{ id: PopoverTab; label: string }> = [
-      { id: "source", label: "Source" },
-      { id: "constant", label: upper === "DV_CODED_TEXT" ? "Constant / Code" : "Constant" },
+      { id: "source", label: labels.tabSource },
+      { id: "constant", label: upper === "DV_CODED_TEXT" ? labels.tabConstantCode : labels.tabConstant },
     ];
     for (const t of tabs) {
       const btn = document.createElement("button");
@@ -555,7 +599,7 @@ export function createTreemapInlinePopover(
       const submitBtn = document.createElement("button");
       submitBtn.type = "submit";
       submitBtn.className = "tm-pop-btn tm-pop-btn--primary";
-      submitBtn.textContent = "Apply Source Binding";
+      submitBtn.textContent = labels.applySource;
       submitBtn.disabled = blocked;
 
       form.addEventListener("submit", (e) => {
@@ -597,7 +641,7 @@ export function createTreemapInlinePopover(
         const submitBtn = document.createElement("button");
         submitBtn.type = "submit";
         submitBtn.className = "tm-pop-btn tm-pop-btn--primary";
-        submitBtn.textContent = "Apply Terminology Binding";
+        submitBtn.textContent = labels.applyTerminology;
         submitBtn.disabled = blocked;
 
         form.addEventListener("submit", (e) => {
@@ -660,7 +704,7 @@ export function createTreemapInlinePopover(
         const submitBtn = document.createElement("button");
         submitBtn.type = "submit";
         submitBtn.className = "tm-pop-btn tm-pop-btn--primary";
-        submitBtn.textContent = "Apply Constant";
+        submitBtn.textContent = labels.applyConstant;
         submitBtn.disabled = blocked;
 
         form.addEventListener("submit", (e) => {
@@ -687,7 +731,7 @@ export function createTreemapInlinePopover(
     const clearBtn = document.createElement("button");
     clearBtn.type = "button";
     clearBtn.className = "tm-pop-btn";
-    clearBtn.textContent = "Clear";
+    clearBtn.textContent = labels.clear;
     clearBtn.disabled = blocked;
     clearBtn.addEventListener("click", () => {
       applyWithGuard(
@@ -701,7 +745,7 @@ export function createTreemapInlinePopover(
     escalateBtn.className = "tm-pop-btn tm-pop-btn--escalate";
     escalateBtn.dataset.tmPopAction = "escalate-blockly";
     escalateBtn.title = "Complex expression, lookup, or conditional? Edit in Scoped Blockly.";
-    escalateBtn.textContent = "Edit in Scoped Blockly →";
+    escalateBtn.textContent = labels.editScoped;
     escalateBtn.addEventListener("click", () => {
       const id = datum.id;
       close();

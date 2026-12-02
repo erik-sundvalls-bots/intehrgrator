@@ -359,5 +359,44 @@ Deno.test("Phase B (#36): buildTreemapHierarchy propagates hasLoop / hasConditio
   assertEquals(candidates[0].origin, "lexical");
 });
 
+Deno.test("Phase C (#37): computeTreeDepth and Sparse 1-click instantiateSparseSkeletonNodeInJson add optional sections cleanly", async () => {
+  const { computeTreeDepth } = await import("@intehrgrator/treemap/mod.ts");
+  const { instantiateSparseSkeletonNodeInJson } = await import(
+    "@intehrgrator/workbench/blockly_sync.ts"
+  );
+
+  const wt = await Deno.readTextFile(MHV1_WT_URL);
+  const { skeleton, templateId } = generateSkeletonFromWebTemplate(wt);
+  const sparse = scaffoldBlocklyFromSkeleton(skeleton, createEmptyModel(templateId), {
+    scaffoldMode: "sparse",
+  });
+  const idxBefore = indexDocument(sparse.blocklyState as BlocklyWorkspaceJson);
+  const treeBefore = buildTreemapHierarchy(idxBefore, { sparseFullSkeleton: skeleton })!;
+  assert(computeTreeDepth(treeBefore) >= 4, "expected deep MHV1 tree (>3 levels)");
+
+  const ghostSections = treeBefore.children.filter((c) => c.isGhost && c.rmType === "SECTION");
+  assert(ghostSections.length >= 10, "expected >=10 unscaffolded optional SECTIONs in MHV1 Sparse mode");
+  const targetGhost = ghostSections[0];
+
+  const added = instantiateSparseSkeletonNodeInJson(
+    sparse.blocklyState,
+    skeleton,
+    targetGhost.slotId,
+  );
+  assertEquals(added.added, true, "instantiateSparseSkeletonNodeInJson must add the clicked ghost section");
+
+  const idxAfter = indexDocument(added.blocklyState as BlocklyWorkspaceJson);
+  const treeAfter = buildTreemapHierarchy(idxAfter, { sparseFullSkeleton: skeleton })!;
+  assert(
+    treeAfter.children.some((c) => !c.isGhost && c.slotId === targetGhost.slotId),
+    `instantiated section "${targetGhost.label}" must now be a real non-ghost container`,
+  );
+  assert(
+    !treeAfter.children.some((c) => c.isGhost && c.slotId === targetGhost.slotId),
+    `instantiated section "${targetGhost.label}" must no longer appear as a ghost tile`,
+  );
+});
+
+
 
 

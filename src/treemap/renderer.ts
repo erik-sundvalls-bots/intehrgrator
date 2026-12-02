@@ -390,6 +390,7 @@ export function createTreemapRenderer(
     el.dataset.blockId = d.id;
     el.dataset.rmType = d.rmType;
     el.dataset.status = d.status;
+    el.dataset.label = d.label;
     if (d.slotId) el.dataset.slotId = d.slotId;
     if (aiAuthor) el.dataset.aiAuthor = aiAuthor;
     if (activeLease) el.dataset.leasedBy = activeLease.displayName;
