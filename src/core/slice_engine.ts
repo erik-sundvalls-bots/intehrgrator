@@ -896,15 +896,67 @@ export function indexDocument(
     walkBlock(top, [{ kind: "top", index: i }], null, null);
   }
 
-  // Bottom-up status rollup for container nodes.
-  function rollup(nodeId: string): StatusCounts {
+  const RM_PLUMBING_WRAPPERS = new Set([
+    "history",
+    "point_event",
+    "interval_event",
+    "event",
+    "item_tree",
+    "item_list",
+    "item_single",
+    "item_table",
+    "activity",
+  ]);
+
+  function isIndexedLeaf(node: IndexedBlockNode): boolean {
+    return isLeafNodeType(node.type) ||
+      (node.type === "xml_element" && node.children.length === 0);
+  }
+
+  // Pass 1 (bottom-up): compute raw leaf/mapped/AI/error counts so we know which
+  // optional containers actually have mapped or AI-draft descendants.
+  function rollupRaw(nodeId: string): StatusCounts {
     const node = nodes.get(nodeId)!;
-    if (isLeafNodeType(node.type) || (node.type === "xml_element" && node.children.length === 0)) {
-      return node.counts;
-    }
+    if (isIndexedLeaf(node)) return node.counts;
     const agg = emptyCounts();
     for (const childId of node.children) {
-      addCounts(agg, rollup(childId));
+      addCounts(agg, rollupRaw(childId));
+    }
+    node.counts = agg;
+    return agg;
+  }
+
+  // Pass 2 (top-down): propagate whether each container is "active" — either on
+  // an unbroken mandatory chain from the root or populated with at least one
+  // mapped / AI-draft descendant. Locally-mandatory leaves inside completely
+  // unmapped optional subtrees are conditionally mandatory and stay calm `unmapped`.
+  function applyActiveBranch(nodeId: string, parentActive: boolean, isRoot: boolean): void {
+    const node = nodes.get(nodeId)!;
+    if (isIndexedLeaf(node)) {
+      if (!parentActive && node.status === "mandatory-missing") {
+        node.status = "unmapped";
+        node.counts.mandatoryMissingLeaves = 0;
+      } else if (!parentActive && node.status === "validation-error") {
+        node.counts.mandatoryMissingLeaves = 0;
+      }
+      return;
+    }
+    const hasMappedContent = node.counts.mappedLeaves + node.counts.aiDraftLeaves > 0;
+    const active = isRoot ||
+      hasMappedContent ||
+      (parentActive && (node.mandatory || RM_PLUMBING_WRAPPERS.has(node.type)));
+    for (const childId of node.children) {
+      applyActiveBranch(childId, active, false);
+    }
+  }
+
+  // Pass 3 (bottom-up): aggregate actionable counts and assign final container status.
+  function rollupFinal(nodeId: string): StatusCounts {
+    const node = nodes.get(nodeId)!;
+    if (isIndexedLeaf(node)) return node.counts;
+    const agg = emptyCounts();
+    for (const childId of node.children) {
+      addCounts(agg, rollupFinal(childId));
     }
     node.counts = agg;
     const hasError = Boolean(
@@ -928,7 +980,9 @@ export function indexDocument(
   }
 
   for (const rootId of roots) {
-    rollup(rootId);
+    rollupRaw(rootId);
+    applyActiveBranch(rootId, true, true);
+    rollupFinal(rootId);
   }
 
   const primaryRootId = compositionId ?? instanceRootId ?? roots[0] ?? null;

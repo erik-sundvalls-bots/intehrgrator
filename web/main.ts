@@ -1700,6 +1700,12 @@ function handleSourceSelection(
   format: string,
   event?: { shiftKey?: boolean },
 ): void {
+  if (editorMode === "treemap" && treemapPopover?.isOpen()) {
+    const xpath = getSourceFormatHandler(format).pathToExpression(path);
+    if (treemapPopover.applySourceFromClick(xpath)) {
+      return;
+    }
+  }
   const selected = selectedBlockId
     ? workspace.getBlockById(selectedBlockId)
     : (Blockly.getSelected?.() as ReturnType<typeof workspace.getBlockById>);
@@ -2417,8 +2423,17 @@ function initTreemapUi(): void {
         `"${datum.label}" is not scaffolded (Sparse mode) — pull it from the Target schema tab to add it.`,
       );
     },
-    onAiTriage: (nodeId, action, bulk) => {
+    onAiTriage: (nodeId, action, bulk, meta) => {
       if (!canonicalBlocklyState) return;
+      if (bulk && action === "accept" && meta && meta.count > 0) {
+        const confNote = meta.minConfidence !== undefined
+          ? ` (lowest confidence: ${meta.minConfidence}%)`
+          : "";
+        const ok = globalThis.confirm?.(
+          `Accept ${meta.count} visible AI draft${meta.count === 1 ? "" : "s"} in "${meta.label}"${confNote}?`,
+        ) ?? true;
+        if (!ok) return;
+      }
       const next = action === "accept"
         ? acceptAiSuggestion(canonicalBlocklyState, nodeId, { recursive: bulk })
         : rejectAiSuggestion(canonicalBlocklyState, nodeId, { recursive: bulk });
@@ -2432,6 +2447,24 @@ function initTreemapUi(): void {
   treemapPopover = createTreemapInlinePopover(hostEl, {
     getCanonicalState: () => getCanonicalBlocklyState() as BlocklyWorkspaceJson,
     getSourceFields: collectSourceFieldOptions,
+    getValueSetHint: (slotId) => {
+      const s = controller.getState();
+      if (!s.skeleton.length || !slotId) return undefined;
+      const norm = (p: string) => p.replace(/\/{2,}/g, "/");
+      const target = norm(slotId);
+      const valuePrefix = target.endsWith("/value") ? target : `${target}/value`;
+      const hints = collectValueSetHints(
+        s.skeleton,
+        { ...s.model, slots: [] },
+        s.settings,
+      );
+      return hints.find((h) => {
+        const hs = norm(h.slotId);
+        return hs === target ||
+          hs === valuePrefix ||
+          hs.startsWith(`${valuePrefix}/`);
+      });
+    },
     onApplyPatch: (nextDoc, summary) => {
       updateCanonicalStateAndSync(nextDoc, { summary });
     },

@@ -1,22 +1,27 @@
 /**
- * Anchored D3 Inline Editor Popover (Decision 2C).
+ * Anchored Lean Inline Mapping Card for Treemap Overview (Decision 2C, Phase A).
  *
- * Allows Blockly-free mapping directly inside Treemap Overview for 1:1 source
- * bindings, datatype-aware literals, terminology bindings, constrained
- * verifiable Blockly expressions, and AI draft triage — while guarding against
- * accidentally overwriting complex Blockly logic.
+ * Focuses on the 90% fast-path directly inside Treemap Overview:
+ * - 2 modes: `Source` (with 2-click Click-to-Map from Source Pane, drag/drop,
+ *   pre-filled existing binding, and inline `DV_QUANTITY` units) and
+ *   `Constant` (datatype-aware: terminology inputs for `DV_CODED_TEXT`,
+ *   boolean select for `DV_BOOLEAN`, number + units for `DV_QUANTITY`, text).
+ * - 1-click template Value-set hint chips (allowed codes, ordinals, strings, units).
+ * - AI draft Accept/Reject triage and complex-logic overwrite guardrails.
+ * - One-click escalation to Scoped Blockly for expressions, lookups, or loops.
  */
 import type { BlocklyWorkspaceJson } from "../core/slice_engine.ts";
+import type { ValueSetHint } from "../core/hints/value_set_hint.ts";
 import {
   acceptAiSuggestion,
   clearMapping,
   isComplexMapping,
+  readLeafMappingFromJson,
   rejectAiSuggestion,
   setLiteralValue,
-  setSimpleExpression,
+  setQuantityUnits,
   setSourceBinding,
   setTerminologyBinding,
-  type SimpleExpressionSpec,
 } from "../core/json_patch_helpers.ts";
 import type { TreemapDatum } from "./hierarchy.ts";
 
@@ -29,18 +34,21 @@ export interface SourceFieldOption {
 export interface InlinePopoverCallbacks {
   getCanonicalState: () => BlocklyWorkspaceJson;
   getSourceFields: () => SourceFieldOption[];
+  getValueSetHint?: (slotId: string) => ValueSetHint | undefined;
   onApplyPatch: (nextDoc: BlocklyWorkspaceJson, summary: string) => void;
   onEscalateToBlockly: (nodeId: string) => void;
 }
 
 export interface InlinePopoverController {
   open(datum: TreemapDatum, anchorEl: HTMLElement): void;
+  /** Bind a clicked Source Pane XPath directly into the currently open leaf card. */
+  applySourceFromClick(xpath: string): boolean;
   close(): void;
   isOpen(): boolean;
   destroy(): void;
 }
 
-type PopoverTab = "source" | "literal" | "terminology" | "expression";
+type PopoverTab = "source" | "constant";
 
 export function createTreemapInlinePopover(
   host: HTMLElement,
@@ -56,6 +64,7 @@ export function createTreemapInlinePopover(
   let activeDatum: TreemapDatum | null = null;
   let activeTab: PopoverTab = "source";
   let confirmOverwrite = false;
+  let currentUnitsInput: HTMLInputElement | null = null;
 
   const onDocKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && !el.hidden) {
@@ -68,19 +77,21 @@ export function createTreemapInlinePopover(
     el.hidden = true;
     activeDatum = null;
     confirmOverwrite = false;
+    currentUnitsInput = null;
   }
 
   function applyWithGuard(
     mutate: (doc: BlocklyWorkspaceJson) => BlocklyWorkspaceJson,
     summary: string,
-  ): void {
-    if (!activeDatum) return;
+  ): boolean {
+    if (!activeDatum) return false;
     const doc = callbacks.getCanonicalState();
     const guard = isComplexMapping(doc, activeDatum.id);
-    if (guard.complex && !confirmOverwrite) return;
+    if (guard.complex && !confirmOverwrite) return false;
     const next = mutate(doc);
     callbacks.onApplyPatch(next, summary);
     close();
+    return true;
   }
 
   function renderContent(): void {
@@ -88,9 +99,13 @@ export function createTreemapInlinePopover(
     const datum = activeDatum;
     const doc = callbacks.getCanonicalState();
     const guard = isComplexMapping(doc, datum.id);
+    const existing = readLeafMappingFromJson(doc, datum.id);
     const sourceFields = callbacks.getSourceFields();
+    const hint = datum.slotId ? callbacks.getValueSetHint?.(datum.slotId) : undefined;
     const rmType = datum.valueRmType || "DV_TEXT";
+    const upper = rmType.toUpperCase();
     const blocked = guard.complex && !confirmOverwrite;
+    currentUnitsInput = null;
 
     el.replaceChildren();
 
@@ -181,15 +196,72 @@ export function createTreemapInlinePopover(
       el.append(banner);
     }
 
-    // Tabs
+    // Template Value-set hint chips (1-click allowed codes, ordinals, strings, or units)
+    if (hint && hint.codes.length > 0) {
+      const hintsWrap = document.createElement("div");
+      hintsWrap.className = "tm-pop-hints";
+      hintsWrap.dataset.tmHintKind = hint.kind;
+
+      const hintsLabel = document.createElement("div");
+      hintsLabel.className = "tm-pop-hints-label";
+      hintsLabel.textContent = hint.kind === "units"
+        ? `Allowed units (${hint.codes.length})`
+        : `Allowed values (${hint.codes.length})`;
+      hintsWrap.append(hintsLabel);
+
+      const chipRow = document.createElement("div");
+      chipRow.className = "tm-pop-hints-row";
+      const maxChips = 16;
+      for (const c of hint.codes.slice(0, maxChips)) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = `tm-pop-hint-chip${c.assumed ? " tm-pop-hint-chip--assumed" : ""}`;
+        chip.dataset.tmHintCode = c.code;
+        chip.disabled = blocked;
+        const prefix = c.assumed ? "★ " : "";
+        chip.textContent = hint.kind === "units" || c.text === c.code
+          ? `${prefix}${c.code}`
+          : `${prefix}${c.text} (${c.code})`;
+        chip.title = c.terminologyId ? `${c.terminologyId}:${c.code}` : c.code;
+        chip.addEventListener("click", () => {
+          if (hint.kind === "units") {
+            applyWithGuard(
+              (d) => setQuantityUnits(d, datum.id, c.code),
+              `Set units ${c.code} on ${datum.label}`,
+            );
+          } else if (hint.kind === "coded" || hint.kind === "ordinal") {
+            const sys = c.terminologyId || "local";
+            const disp = c.text || c.code;
+            applyWithGuard(
+              (d) => setTerminologyBinding(d, datum.id, sys, c.code, disp),
+              `Bind ${sys}:${c.code} on ${datum.label}`,
+            );
+          } else {
+            applyWithGuard(
+              (d) => setLiteralValue(d, datum.id, rmType, c.code),
+              `Set constant "${c.code}" on ${datum.label}`,
+            );
+          }
+        });
+        chipRow.append(chip);
+      }
+      if (hint.codes.length > maxChips) {
+        const more = document.createElement("span");
+        more.className = "tm-pop-hints-more";
+        more.textContent = `+${hint.codes.length - maxChips} more`;
+        chipRow.append(more);
+      }
+      hintsWrap.append(chipRow);
+      el.append(hintsWrap);
+    }
+
+    // Two-mode segmented tabs: Source | Constant
     const tabBar = document.createElement("div");
     tabBar.className = "tm-pop-tabs";
     tabBar.setAttribute("role", "tablist");
     const tabs: Array<{ id: PopoverTab; label: string }> = [
       { id: "source", label: "Source" },
-      { id: "literal", label: "Literal" },
-      { id: "terminology", label: "Terminology" },
-      { id: "expression", label: "Expression" },
+      { id: "constant", label: upper === "DV_CODED_TEXT" ? "Constant / Code" : "Constant" },
     ];
     for (const t of tabs) {
       const btn = document.createElement("button");
@@ -213,17 +285,22 @@ export function createTreemapInlinePopover(
     if (activeTab === "source") {
       const form = document.createElement("form");
       form.className = "tm-pop-form";
-      const label = document.createElement("label");
-      label.textContent = "Source XPath / field (type, pick, or drop from Source Pane)";
+
+      if (!blocked) {
+        const cue = document.createElement("div");
+        cue.className = "tm-pop-listening";
+        cue.textContent = "Click a field in Source, drag & drop, or type below";
+        form.append(cue);
+      }
+
       const input = document.createElement("input");
       input.type = "text";
       input.className = "tm-pop-input";
       input.name = "sourcePath";
-      input.placeholder = "$.patient.weight";
-      input.value = datum.mappingSummary.startsWith("$") || datum.mappingSummary.startsWith("/")
-        ? datum.mappingSummary
-        : "";
+      input.placeholder = "$.patient.weight or /path/to/field";
+      input.value = existing.sourcePath ?? "";
       input.setAttribute("list", "tm-source-fields-datalist");
+      input.setAttribute("aria-label", "Source XPath or field");
 
       // Support drag-and-drop from existing Source Pane tree.
       input.addEventListener("dragover", (e) => e.preventDefault());
@@ -243,6 +320,24 @@ export function createTreemapInlinePopover(
         opt.label = sf.type ? `${sf.label} (${sf.type})` : sf.label;
         datalist.append(opt);
       }
+      form.append(input, datalist);
+
+      let unitsInput: HTMLInputElement | null = null;
+      if (upper === "DV_QUANTITY") {
+        const unitsRow = document.createElement("div");
+        unitsRow.className = "tm-pop-units-row";
+        const uLabel = document.createElement("label");
+        uLabel.textContent = "Units";
+        unitsInput = document.createElement("input");
+        unitsInput.type = "text";
+        unitsInput.className = "tm-pop-input";
+        unitsInput.name = "units";
+        unitsInput.placeholder = "e.g. kg, mm[Hg]";
+        unitsInput.value = existing.units ?? "";
+        currentUnitsInput = unitsInput;
+        unitsRow.append(uLabel, unitsInput);
+        form.append(unitsRow);
+      }
 
       const submitBtn = document.createElement("button");
       submitBtn.type = "submit";
@@ -254,169 +349,119 @@ export function createTreemapInlinePopover(
         e.preventDefault();
         const path = input.value.trim();
         if (!path) return;
+        const unitsVal = unitsInput ? unitsInput.value : undefined;
         applyWithGuard(
-          (d) => setSourceBinding(d, datum.id, path, rmType),
+          (d) => setSourceBinding(d, datum.id, path, rmType, unitsVal),
           `Bind ${datum.label} to ${path}`,
-        );
-      });
-      form.append(label, input, datalist, submitBtn);
-      body.append(form);
-    } else if (activeTab === "literal") {
-      const form = document.createElement("form");
-      form.className = "tm-pop-form";
-      const label = document.createElement("label");
-      label.textContent = `Literal value (${rmType})`;
-      const upper = rmType.toUpperCase();
-      let getValue: () => string | number | boolean;
-
-      if (upper === "DV_BOOLEAN") {
-        const select = document.createElement("select");
-        select.className = "tm-pop-input";
-        select.name = "literalValue";
-        select.innerHTML = `<option value="true">true</option><option value="false">false</option>`;
-        getValue = () => select.value === "true";
-        form.append(label, select);
-      } else {
-        const input = document.createElement("input");
-        input.className = "tm-pop-input";
-        input.name = "literalValue";
-        input.type = (upper === "DV_QUANTITY" || upper === "DV_COUNT" || upper === "DV_PROPORTION")
-          ? "number"
-          : "text";
-        if (input.type === "number") input.step = "any";
-        input.placeholder = input.type === "number" ? "0" : "Constant text…";
-        getValue = () => (input.type === "number" ? Number(input.value) : input.value);
-        form.append(label, input);
-      }
-
-      const submitBtn = document.createElement("button");
-      submitBtn.type = "submit";
-      submitBtn.className = "tm-pop-btn tm-pop-btn--primary";
-      submitBtn.textContent = "Apply Literal";
-      submitBtn.disabled = blocked;
-
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        const val = getValue();
-        applyWithGuard(
-          (d) => setLiteralValue(d, datum.id, rmType, val),
-          `Set literal on ${datum.label}`,
         );
       });
       form.append(submitBtn);
       body.append(form);
-    } else if (activeTab === "terminology") {
-      const form = document.createElement("form");
-      form.className = "tm-pop-form";
-
-      const sysInput = document.createElement("input");
-      sysInput.className = "tm-pop-input";
-      sysInput.name = "codeSystem";
-      sysInput.placeholder = "Code system (e.g. SNOMED-CT, LOINC, local)";
-      sysInput.value = "SNOMED-CT";
-
-      const codeInput = document.createElement("input");
-      codeInput.className = "tm-pop-input";
-      codeInput.name = "code";
-      codeInput.placeholder = "Code (e.g. 271649006)";
-
-      const dispInput = document.createElement("input");
-      dispInput.className = "tm-pop-input";
-      dispInput.name = "display";
-      dispInput.placeholder = "Display term";
-
-      const submitBtn = document.createElement("button");
-      submitBtn.type = "submit";
-      submitBtn.className = "tm-pop-btn tm-pop-btn--primary";
-      submitBtn.textContent = "Apply Terminology Binding";
-      submitBtn.disabled = blocked;
-
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        const sys = sysInput.value.trim();
-        const code = codeInput.value.trim();
-        const disp = dispInput.value.trim() || code;
-        if (!sys || !code) return;
-        applyWithGuard(
-          (d) => setTerminologyBinding(d, datum.id, sys, code, disp),
-          `Bind terminology ${sys}:${code} on ${datum.label}`,
-        );
-      });
-
-      form.append(sysInput, codeInput, dispInput, submitBtn);
-      body.append(form);
     } else {
-      // Constrained verifiable Blockly expression builder
+      // Constant mode — datatype-aware (terminology for DV_CODED_TEXT, literal otherwise)
       const form = document.createElement("form");
       form.className = "tm-pop-form";
 
-      const kindSelect = document.createElement("select");
-      kindSelect.className = "tm-pop-input";
-      kindSelect.name = "exprKind";
-      kindSelect.innerHTML = `
-        <option value="trim">Trim whitespace (text_trim)</option>
-        <option value="scale_offset">Unit scale / offset (math_arithmetic)</option>
-        <option value="fallback">Fallback default (logic_ternary)</option>
-        <option value="concat">Join two fields (text_join)</option>
-      `;
+      if (upper === "DV_CODED_TEXT") {
+        const sysInput = document.createElement("input");
+        sysInput.className = "tm-pop-input";
+        sysInput.name = "codeSystem";
+        sysInput.placeholder = "Code system (e.g. local, SNOMED-CT, LOINC)";
+        sysInput.value = existing.codeSystem || "local";
 
-      const srcInput = document.createElement("input");
-      srcInput.className = "tm-pop-input";
-      srcInput.name = "exprSource";
-      srcInput.placeholder = "Primary source path (e.g. $.weight_g)";
+        const codeInput = document.createElement("input");
+        codeInput.className = "tm-pop-input";
+        codeInput.name = "code";
+        codeInput.placeholder = "Code (e.g. at0010, 271649006)";
+        codeInput.value = existing.code || "";
 
-      const arg1Input = document.createElement("input");
-      arg1Input.className = "tm-pop-input";
-      arg1Input.name = "exprArg1";
-      arg1Input.placeholder = "Multiplier / Fallback / Separator";
+        const dispInput = document.createElement("input");
+        dispInput.className = "tm-pop-input";
+        dispInput.name = "display";
+        dispInput.placeholder = "Display term";
+        dispInput.value = existing.display || "";
 
-      const arg2Input = document.createElement("input");
-      arg2Input.className = "tm-pop-input";
-      arg2Input.name = "exprArg2";
-      arg2Input.placeholder = "Offset / Second source path (optional)";
+        const submitBtn = document.createElement("button");
+        submitBtn.type = "submit";
+        submitBtn.className = "tm-pop-btn tm-pop-btn--primary";
+        submitBtn.textContent = "Apply Terminology Binding";
+        submitBtn.disabled = blocked;
 
-      const submitBtn = document.createElement("button");
-      submitBtn.type = "submit";
-      submitBtn.className = "tm-pop-btn tm-pop-btn--primary";
-      submitBtn.textContent = "Apply Expression";
-      submitBtn.disabled = blocked;
+        form.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const sys = sysInput.value.trim();
+          const code = codeInput.value.trim();
+          const disp = dispInput.value.trim() || code;
+          if (!sys || !code) return;
+          applyWithGuard(
+            (d) => setTerminologyBinding(d, datum.id, sys, code, disp),
+            `Bind terminology ${sys}:${code} on ${datum.label}`,
+          );
+        });
 
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        const src = srcInput.value.trim();
-        if (!src) return;
-        const kind = kindSelect.value;
-        let spec: SimpleExpressionSpec;
-        if (kind === "scale_offset") {
-          spec = {
-            kind: "scale_offset",
-            sourcePath: src,
-            multiplier: arg1Input.value.trim() ? Number(arg1Input.value) : 1,
-            offset: arg2Input.value.trim() ? Number(arg2Input.value) : 0,
-          };
-        } else if (kind === "fallback") {
-          spec = {
-            kind: "fallback",
-            sourcePath: src,
-            fallbackValue: arg1Input.value,
-          };
-        } else if (kind === "concat") {
-          const parts: Array<{ kind: "source"; path: string } | { kind: "literal"; text: string }> = [
-            { kind: "source", path: src },
-          ];
-          if (arg1Input.value) parts.push({ kind: "literal", text: arg1Input.value });
-          if (arg2Input.value.trim()) parts.push({ kind: "source", path: arg2Input.value.trim() });
-          spec = { kind: "concat", parts };
+        form.append(sysInput, codeInput, dispInput, submitBtn);
+      } else {
+        const label = document.createElement("label");
+        label.textContent = `Constant value (${rmType})`;
+        let getValue: () => string | number | boolean;
+        let unitsInput: HTMLInputElement | null = null;
+
+        if (upper === "DV_BOOLEAN") {
+          const select = document.createElement("select");
+          select.className = "tm-pop-input";
+          select.name = "literalValue";
+          select.innerHTML = `<option value="true">true</option><option value="false">false</option>`;
+          if (existing.literalValue === "false") select.value = "false";
+          getValue = () => select.value === "true";
+          form.append(label, select);
         } else {
-          spec = { kind: "trim", sourcePath: src };
-        }
-        applyWithGuard(
-          (d) => setSimpleExpression(d, datum.id, spec, rmType),
-          `Set ${kind} expression on ${datum.label}`,
-        );
-      });
+          const input = document.createElement("input");
+          input.className = "tm-pop-input";
+          input.name = "literalValue";
+          input.type = (upper === "DV_QUANTITY" || upper === "DV_COUNT" || upper === "DV_PROPORTION")
+            ? "number"
+            : "text";
+          if (input.type === "number") input.step = "any";
+          input.placeholder = input.type === "number" ? "0" : "Constant text…";
+          input.value = existing.literalValue ?? "";
+          getValue = () => (input.type === "number" ? Number(input.value) : input.value);
+          form.append(label, input);
 
-      form.append(kindSelect, srcInput, arg1Input, arg2Input, submitBtn);
+          if (upper === "DV_QUANTITY") {
+            const unitsRow = document.createElement("div");
+            unitsRow.className = "tm-pop-units-row";
+            const uLabel = document.createElement("label");
+            uLabel.textContent = "Units";
+            unitsInput = document.createElement("input");
+            unitsInput.type = "text";
+            unitsInput.className = "tm-pop-input";
+            unitsInput.name = "units";
+            unitsInput.placeholder = "e.g. kg, mm[Hg]";
+            unitsInput.value = existing.units ?? "";
+            currentUnitsInput = unitsInput;
+            unitsRow.append(uLabel, unitsInput);
+            form.append(unitsRow);
+          }
+        }
+
+        const submitBtn = document.createElement("button");
+        submitBtn.type = "submit";
+        submitBtn.className = "tm-pop-btn tm-pop-btn--primary";
+        submitBtn.textContent = "Apply Constant";
+        submitBtn.disabled = blocked;
+
+        form.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const val = getValue();
+          const unitsVal = unitsInput ? unitsInput.value : undefined;
+          applyWithGuard(
+            (d) => setLiteralValue(d, datum.id, rmType, val, unitsVal),
+            `Set constant on ${datum.label}`,
+          );
+        });
+        form.append(submitBtn);
+      }
+
       body.append(form);
     }
 
@@ -442,6 +487,7 @@ export function createTreemapInlinePopover(
     escalateBtn.type = "button";
     escalateBtn.className = "tm-pop-btn tm-pop-btn--escalate";
     escalateBtn.dataset.tmPopAction = "escalate-blockly";
+    escalateBtn.title = "Complex expression, lookup, or conditional? Edit in Scoped Blockly.";
     escalateBtn.textContent = "Edit in Scoped Blockly →";
     escalateBtn.addEventListener("click", () => {
       const id = datum.id;
@@ -457,15 +503,27 @@ export function createTreemapInlinePopover(
     open(datum: TreemapDatum, anchorEl: HTMLElement) {
       activeDatum = datum;
       confirmOverwrite = false;
-      activeTab = datum.valueRmType.toUpperCase() === "DV_CODED_TEXT" ? "terminology" : "source";
+      const existing = readLeafMappingFromJson(callbacks.getCanonicalState(), datum.id);
+      const hint = datum.slotId ? callbacks.getValueSetHint?.(datum.slotId) : undefined;
+      if (existing.kind === "literal" || existing.kind === "terminology") {
+        activeTab = "constant";
+      } else if (
+        existing.kind === "empty" &&
+        datum.valueRmType.toUpperCase() === "DV_CODED_TEXT" &&
+        Boolean(hint && hint.codes.length > 0)
+      ) {
+        activeTab = "constant";
+      } else {
+        activeTab = "source";
+      }
       renderContent();
       el.hidden = false;
 
-      // Position anchored within host bounds.
+      // Position anchored within host bounds using actual rendered dimensions.
       const hostRect = host.getBoundingClientRect();
       const anchorRect = anchorEl.getBoundingClientRect();
-      const popW = 340;
-      const popH = 300;
+      const popW = el.offsetWidth || 340;
+      const popH = el.offsetHeight || 260;
       const left = Math.max(
         8,
         Math.min(hostRect.width - popW - 8, anchorRect.left - hostRect.left + 8),
@@ -476,6 +534,20 @@ export function createTreemapInlinePopover(
       );
       el.style.left = `${left}px`;
       el.style.top = `${top}px`;
+    },
+    applySourceFromClick(xpath: string): boolean {
+      if (el.hidden || !activeDatum) return false;
+      const trimmed = xpath.trim();
+      if (!trimmed) return false;
+      const datum = activeDatum;
+      const rmType = datum.valueRmType || "DV_TEXT";
+      const unitsVal = rmType.toUpperCase() === "DV_QUANTITY"
+        ? (currentUnitsInput?.value ?? readLeafMappingFromJson(callbacks.getCanonicalState(), datum.id).units)
+        : undefined;
+      return applyWithGuard(
+        (d) => setSourceBinding(d, datum.id, trimmed, rmType, unitsVal),
+        `Bind ${datum.label} to ${trimmed}`,
+      );
     },
     close,
     isOpen: () => !el.hidden,
