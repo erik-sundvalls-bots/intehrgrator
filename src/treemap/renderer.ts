@@ -56,6 +56,8 @@ export interface TreemapRenderState {
   sparseFullSkeleton?: SkeletonNode[] | null;
   showAiBulkActions?: boolean;
   outerLayout?: TreemapOuterLayout;
+  /** Optional depth cap (defaults to `Infinity` so all levels expand). */
+  maxDepth?: number;
 }
 
 const STATUS_GLYPH: Record<TileStatus, string> = {
@@ -360,6 +362,7 @@ export function createTreemapRenderer(
     el.style.top = `${tile.y0}px`;
     el.style.width = `${tile.cardW}px`;
     el.style.height = `${tile.cardH}px`;
+    el.style.zIndex = String(Math.min(tile.depth, 18));
     el.style.setProperty("--tm-rm-color", rmAccent);
     const orderAria = showOrder ? `, #${tile.siblingIndex} of ${tile.siblingCount}` : "";
     el.setAttribute(
@@ -567,14 +570,11 @@ export function createTreemapRenderer(
       return;
     }
 
-    // At template root, cap depth at 3 (SECTION -> ENTRY -> CLUSTER blobs) for crisp overview;
-    // when zoomed into a SECTION/ENTRY/CLUSTER, expand deeper to reveal leaf ELEMENTs;
-    // when searching or filtering by status, auto-expand matching leaves so they are immediately actionable.
-    const rootId = state.index.primaryRootId ?? state.index.compositionId;
+    // Expand all nesting levels by default (Infinity) so every leaf is directly
+    // clickable and zero matches are ever hidden; callers can still pass a finite
+    // `state.maxDepth` (e.g. a future overview depth slider) when unfiltered.
     const isFiltered = Boolean(state.query.trim()) || state.statusFilter !== "all";
-    const maxDepth = isFiltered
-      ? 6
-      : (state.zoomRootId && state.zoomRootId !== rootId ? 5 : 3);
+    const maxDepth = isFiltered ? Infinity : (state.maxDepth ?? Infinity);
     const outerLayout: TreemapOuterLayout = state.outerLayout ?? "columns";
     const openEhrTree = isOpenEhrRmType(rootDatum.rmType);
     const sb = measureScrollbarSize();

@@ -2666,8 +2666,7 @@ span.ai-notes-option { cursor: default; }
   background: #e7e1d4;
   border-color: #c2b8a5;
 }
-.tm-depth--2.tm-tile--container,
-.tm-depth--3.tm-tile--container {
+.tm-tile--container:not(.tm-depth--1) {
   border-left: 2.5px solid var(--tm-rm-color, #5c675f);
   box-shadow: 1.5px 1.5px 0 rgba(28, 36, 48, 0.14);
 }

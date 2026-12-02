@@ -240,7 +240,7 @@ Deno.test("computeCascadedTreemapLayout defaults to columns mode ordering outerm
   assert(cols.naturalWidth > 960, `expected columns to extend horizontally for sideways scrolling (${cols.naturalWidth})`);
 });
 
-Deno.test("isOpenEhrRmType distinguishes openEHR vs XML/JSON Schema and filtered maxDepth 6 reveals all AI draft leaves", async () => {
+Deno.test("isOpenEhrRmType distinguishes openEHR vs XML/JSON Schema and default maxDepth=Infinity expands all leaves without depth caps", async () => {
   const { isOpenEhrRmType } = await import("@intehrgrator/treemap/mod.ts");
   assertEquals(isOpenEhrRmType("COMPOSITION"), true);
   assertEquals(isOpenEhrRmType("SECTION"), true);
@@ -250,15 +250,24 @@ Deno.test("isOpenEhrRmType distinguishes openEHR vs XML/JSON Schema and filtered
 
   const doc = JSON.parse(await Deno.readTextFile(MHV1_MAPPING_URL)) as BlocklyWorkspaceJson;
   const idx = indexDocument(doc);
+  const fullRoot = buildTreemapHierarchy(idx)!;
+  const fullExpanded = computeCascadedTreemapLayout(fullRoot, 1200, 600, {
+    outerLayout: "columns",
+  });
+  assertEquals(
+    fullExpanded.tiles.filter((t) => t.isBlob).length,
+    0,
+    "default maxDepth=Infinity must expand all nesting levels (depth 7 on MHV1) with zero depth-capped blobs",
+  );
+
   const aiFiltered = buildTreemapHierarchy(idx, {
     filter: { statusFilter: "ai-draft" },
   })!;
   const expanded = computeCascadedTreemapLayout(aiFiltered, 1200, 600, {
-    maxDepth: 6,
     outerLayout: "columns",
   });
   const aiLeafTiles = expanded.tiles.filter((t) => !t.isContainer && !t.isBlob && t.datum.hasAiDraft);
-  assertEquals(aiLeafTiles.length, 6, "all 6 MHV1 AI drafts must be visible leaf tiles when auto-expanded");
+  assertEquals(aiLeafTiles.length, 6, "all 6 MHV1 AI drafts must be visible leaf tiles with default Infinity depth");
 });
 
 
