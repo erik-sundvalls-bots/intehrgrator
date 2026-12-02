@@ -23,8 +23,8 @@ Try it with the Example Set **Obstetric MHV1 generic entry (Simplified FLAT, Web
 ## Read the tiles
 
 - A **container tile** (SECTION, ENTRY, CLUSTER, or an XML/JSON element with children) has a header: its status glyph, the label, and a **done/total** count of its leaves. Hover or focus the container to reveal **Blockly ↗** and **−** (collapse to a small blob).
-- A **leaf tile** is one value slot (an ELEMENT, or a field of an XML or JSON target).
-- The colour of the left edge follows the reference-model type. The glyph is the mapping status: **○** unmapped, **⚠** mandatory and still missing, **✦** an AI draft, **✓** mapped, **✕** a validation error, and **+** an optional node that is not scaffolded (Sparse mode, below).
+- A **leaf tile** is one value slot (an ELEMENT, an AI-reviewed/errored RM attribute such as Composer or Event time, or a field of an XML or JSON target).
+- The colour of the left edge follows the reference-model type. The glyph is the mapping status: **○** unmapped, **⚠** mandatory and still missing, **✦** an AI draft, **✓** mapped, **✕** a validation error (from live Test Run output validation), and **+** an optional node that is not scaffolded (Sparse mode, below). Tiles wrapped in a loop or condition show `↻` / `?`; AI-authored slots show a subtle `AI` pill; and slots leased by a desktop MCP agent show a dashed coloured outline with `🔒`.
 - Small numbers (1, 2, 3…) show output order — on top-level sections in openEHR templates, and at every level in XML / JSON Schema targets where sibling order matters. Hover a number to highlight its siblings.
 - Hover any tile to see a one-line summary in the status bar, such as `Height/Length (OBSERVATION) · #2/4 · ○ Unmapped · Optional`.
 
@@ -42,7 +42,12 @@ Click a container header to zoom into it. The breadcrumb under the controls show
 
 ## Map a leaf in place
 
-Click a leaf tile. An inline editor opens next to it, pre-filled with any existing mapping, and the Mapping Spec scrolls to the same slot. If the template defines allowed codes or units for that slot, one-click chips appear at the top of the card. The card has two tabs:
+Click a leaf tile. An inline editor opens next to it, pre-filled with any existing mapping (and any existing AI-suggested expression), and the Mapping Spec scrolls to the same slot. If the template defines allowed codes or units for that slot, one-click chips appear at the top of the card. Two assist buttons sit above the form:
+
+- **🔍 Lexical search** searches the loaded Source Schema / Example fields by name, clinical context and data type, showing a scrollable list of candidate suggestions with likelihood percentages; click any candidate to apply it in one click.
+- **✦ Ask AI** opens the AI chat pane, attaches this target slot as a context chip, and pre-fills a mapping help starter prompt (including any current mapping and top lexical candidates).
+
+The card has two tabs:
 
 | Tab | What it writes |
 |-----|----------------|
@@ -53,11 +58,11 @@ Click a leaf tile. An inline editor opens next to it, pre-filled with any existi
 
 <img src="../assets/tutorial/treemap-inline-editor.png" width="760" alt="Inline editor on a leaf tile with Source and Constant tabs, Apply Source Binding, Clear and Edit in Scoped Blockly" />
 
-Every apply is one Undo step, the same as an edit on the canvas.
+Every apply is recorded as one attributed Undo/Redo step (use the top-bar Undo/Redo buttons or `Ctrl+Z` / `Ctrl+Y`), the same as an edit on the canvas.
 
 ## AI drafts
 
-Mappings that an AI chat or an IDE agent wrote, and that nobody has looked at yet, are **✦ AI drafts**. The inline editor of a draft leaf has **✓ Accept** and **✕ Reject**. Use the **✦ AI Draft** chip to auto-expand every draft leaf and review them directly; a container whose drafts are all visible also reveals **✓ AI** on hover (with a confirmation naming the count and lowest confidence).
+Mappings that an AI chat or an IDE agent wrote, and that nobody has looked at yet, are **✦ AI drafts** — covering both clinical `ELEMENT` leaves and RM attributes (`COMPOSITION.category`/`composer`, `EVENT_CONTEXT`, `POINT_EVENT.time`, `HISTORY.origin`). The inline editor of a draft leaf shows the proposed expression, confidence, rationale, and **✓ Accept** / **✕ Reject**. Use the **✦ AI Draft** chip to list every draft leaf and review them directly; a container whose drafts are all visible also reveals **✓ AI** on hover (with a confirmation naming the count and lowest confidence). AI chat edits and imported suggestions update the Treemap and Mapping Spec live without leaving Treemap Overview.
 
 ## Open a section in Scoped Blockly
 

@@ -29,3 +29,8 @@ export {
   type InlinePopoverController,
   type SourceFieldOption,
 } from "./inline_popover.ts";
+export {
+  scoreLexicalCandidates,
+  type CandidateSuggestion,
+  type LexicalMatchQuery,
+} from "./lexical_match.ts";

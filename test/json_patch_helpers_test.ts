@@ -143,27 +143,27 @@ Deno.test("json_patch_helpers: acceptAiSuggestion and rejectAiSuggestion work on
   const doc = JSON.parse(await Deno.readTextFile(MHV1_MAPPING_URL)) as BlocklyWorkspaceJson;
   const idx = indexDocument(doc);
   const compId = idx.compositionId!;
-  assertEquals(idx.nodes.get(compId)?.counts.aiDraftLeaves, 6);
+  assertEquals(idx.nodes.get(compId)?.counts.aiDraftLeaves, 13);
 
   // Accept one AI-draft leaf.
   const aiLeaf = [...idx.nodes.values()].find((n) => n.type === "element" && n.hasAiDraft)!;
   const afterOneAccept = acceptAiSuggestion(doc, aiLeaf.id);
   const idxOne = indexDocument(afterOneAccept);
   assertEquals(idxOne.nodes.get(aiLeaf.id)?.status, "mapped");
-  assertEquals(idxOne.nodes.get(compId)?.counts.aiDraftLeaves, 5);
+  assertEquals(idxOne.nodes.get(compId)?.counts.aiDraftLeaves, 12);
 
   // Bulk accept all remaining AI drafts across the whole composition.
   const afterBulkAccept = acceptAiSuggestion(afterOneAccept, compId, { recursive: true });
   const idxBulk = indexDocument(afterBulkAccept);
   assertEquals(idxBulk.nodes.get(compId)?.counts.aiDraftLeaves, 0);
-  assertEquals(idxBulk.nodes.get(compId)?.counts.mappedLeaves, 6);
+  assertEquals(idxBulk.nodes.get(compId)?.counts.mappedLeaves, 13);
 
   // Reject one AI-draft leaf from original doc.
   const afterReject = rejectAiSuggestion(doc, aiLeaf.id);
   const idxRej = indexDocument(afterReject);
   assertEquals(idxRej.nodes.get(aiLeaf.id)?.hasAiDraft, false);
   assert(idxRej.nodes.get(aiLeaf.id)?.status !== "mapped");
-  assertEquals(idxRej.nodes.get(compId)?.counts.aiDraftLeaves, 5);
+  assertEquals(idxRej.nodes.get(compId)?.counts.aiDraftLeaves, 12);
 });
 
 Deno.test("json_patch_helpers: isComplexMapping guardrail detects complex Blockly trees and allows simple ones", () => {
@@ -291,4 +291,44 @@ Deno.test("json_patch_helpers: readLeafMappingFromJson extracts real paths/units
     display: "Daily",
   });
 });
+
+Deno.test("Phase B (#36): RM-attribute synthetic leaves support readLeafMappingFromJson, acceptAiSuggestion, rejectAiSuggestion, and setSourceBinding", async () => {
+  const { readLeafMappingFromJson } = await import("@intehrgrator/core/json_patch_helpers.ts");
+  const doc = JSON.parse(await Deno.readTextFile(MHV1_MAPPING_URL)) as BlocklyWorkspaceJson;
+  const idx = indexDocument(doc);
+  const compId = idx.compositionId!;
+
+  const composer = [...idx.nodes.values()].find((n) => n.type === "rm_attribute" && n.label === "Composer")!;
+  assert(composer !== undefined, "expected Composer RM-attribute leaf in MHV1");
+  assertEquals(composer.hasAiDraft, true);
+
+  const readBefore = readLeafMappingFromJson(doc, composer.id);
+  assertEquals(readBefore.kind, "source");
+  assert(
+    readBefore.sourcePath?.includes("composer|name"),
+    `expected composer|name path, got ${readBefore.sourcePath}`,
+  );
+
+  // Accept AI draft on Composer -> mapped, aiDraftLeaves drops from 13 to 12.
+  const accepted = acceptAiSuggestion(doc, composer.id);
+  const idxAccepted = indexDocument(accepted);
+  assertEquals(idxAccepted.nodes.get(composer.id)?.status, "mapped");
+  assertEquals(idxAccepted.nodes.get(composer.id)?.hasAiDraft, false);
+  assertEquals(idxAccepted.nodes.get(compId)?.counts.aiDraftLeaves, 12);
+
+  // Reject AI draft on Composer -> cleared, aiDraftLeaves drops from 13 to 12.
+  const rejected = rejectAiSuggestion(doc, composer.id);
+  const idxRejected = indexDocument(rejected);
+  assertEquals(idxRejected.nodes.get(compId)?.counts.aiDraftLeaves, 12);
+
+  // Re-bind Event time RM attribute via setSourceBinding.
+  const eventTime = [...idx.nodes.values()].find((n) => n.type === "rm_attribute" && n.label === "Event time")!;
+  assert(eventTime !== undefined, "expected Event time RM-attribute leaf in MHV1");
+  const rebound = setSourceBinding(doc, eventTime.id, "$.visit.timestamp", "DV_DATE_TIME");
+  assertEquals(readLeafMappingFromJson(rebound, eventTime.id), {
+    kind: "source",
+    sourcePath: "$.visit.timestamp",
+  });
+});
+
 
