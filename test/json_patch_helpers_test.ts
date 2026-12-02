@@ -143,27 +143,27 @@ Deno.test("json_patch_helpers: acceptAiSuggestion and rejectAiSuggestion work on
   const doc = JSON.parse(await Deno.readTextFile(MHV1_MAPPING_URL)) as BlocklyWorkspaceJson;
   const idx = indexDocument(doc);
   const compId = idx.compositionId!;
-  assertEquals(idx.nodes.get(compId)?.counts.aiDraftLeaves, 6);
+  assertEquals(idx.nodes.get(compId)?.counts.aiDraftLeaves, 13);
 
   // Accept one AI-draft leaf.
   const aiLeaf = [...idx.nodes.values()].find((n) => n.type === "element" && n.hasAiDraft)!;
   const afterOneAccept = acceptAiSuggestion(doc, aiLeaf.id);
   const idxOne = indexDocument(afterOneAccept);
   assertEquals(idxOne.nodes.get(aiLeaf.id)?.status, "mapped");
-  assertEquals(idxOne.nodes.get(compId)?.counts.aiDraftLeaves, 5);
+  assertEquals(idxOne.nodes.get(compId)?.counts.aiDraftLeaves, 12);
 
   // Bulk accept all remaining AI drafts across the whole composition.
   const afterBulkAccept = acceptAiSuggestion(afterOneAccept, compId, { recursive: true });
   const idxBulk = indexDocument(afterBulkAccept);
   assertEquals(idxBulk.nodes.get(compId)?.counts.aiDraftLeaves, 0);
-  assertEquals(idxBulk.nodes.get(compId)?.counts.mappedLeaves, 6);
+  assertEquals(idxBulk.nodes.get(compId)?.counts.mappedLeaves, 13);
 
   // Reject one AI-draft leaf from original doc.
   const afterReject = rejectAiSuggestion(doc, aiLeaf.id);
   const idxRej = indexDocument(afterReject);
   assertEquals(idxRej.nodes.get(aiLeaf.id)?.hasAiDraft, false);
   assert(idxRej.nodes.get(aiLeaf.id)?.status !== "mapped");
-  assertEquals(idxRej.nodes.get(compId)?.counts.aiDraftLeaves, 5);
+  assertEquals(idxRej.nodes.get(compId)?.counts.aiDraftLeaves, 12);
 });
 
 Deno.test("json_patch_helpers: isComplexMapping guardrail detects complex Blockly trees and allows simple ones", () => {
@@ -241,3 +241,94 @@ Deno.test("json_patch_helpers: isComplexMapping guardrail detects complex Blockl
   assertEquals(isComplexMapping(doc, "el_complex_dt").complex, true);
   assertEquals(isComplexMapping(doc, "el_complex_if").complex, true);
 });
+
+Deno.test("json_patch_helpers: readLeafMappingFromJson extracts real paths/units/literals/codes and setQuantityUnits preserves magnitude", async () => {
+  const { readLeafMappingFromJson, setQuantityUnits } = await import(
+    "@intehrgrator/core/json_patch_helpers.ts"
+  );
+  const doc = JSON.parse(await Deno.readTextFile(MHV1_MAPPING_URL)) as BlocklyWorkspaceJson;
+  const idx = indexDocument(doc);
+
+  // Real MHV1 AI-draft Weight (DV_QUANTITY) should read both source path and "kg" units.
+  const weightEl = [...idx.nodes.values()].find(
+    (n) => n.type === "element" && n.hasAiDraft && n.valueRmType === "DV_QUANTITY",
+  );
+  assert(weightEl !== undefined, "expected DV_QUANTITY AI draft (Weight) in MHV1");
+  const weightState = readLeafMappingFromJson(doc, weightEl.id);
+  assertEquals(weightState.kind, "source");
+  assert(Boolean(weightState.sourcePath), `expected real sourcePath on Weight, got ${JSON.stringify(weightState)}`);
+  assertEquals(weightState.units, "kg");
+
+  // Pick a fresh element and verify round-trip for source + units, setQuantityUnits, literal + units, and terminology.
+  const targetEl = [...idx.nodes.values()].find((n) => n.type === "element" && !n.hasAiDraft)!;
+
+  const withSrc = setSourceBinding(doc, targetEl.id, "$.vitals.weight", "DV_QUANTITY", "kg");
+  assertEquals(readLeafMappingFromJson(withSrc, targetEl.id), {
+    kind: "source",
+    sourcePath: "$.vitals.weight",
+    units: "kg",
+  });
+
+  const withUpdatedUnits = setQuantityUnits(withSrc, targetEl.id, "lb");
+  assertEquals(readLeafMappingFromJson(withUpdatedUnits, targetEl.id), {
+    kind: "source",
+    sourcePath: "$.vitals.weight",
+    units: "lb",
+  });
+
+  const withLit = setLiteralValue(doc, targetEl.id, "DV_QUANTITY", 74.5, "kg");
+  assertEquals(readLeafMappingFromJson(withLit, targetEl.id), {
+    kind: "literal",
+    literalValue: "74.5",
+    units: "kg",
+  });
+
+  const withTerm = setTerminologyBinding(doc, targetEl.id, "local", "at0010", "Daily");
+  assertEquals(readLeafMappingFromJson(withTerm, targetEl.id), {
+    kind: "terminology",
+    codeSystem: "local",
+    code: "at0010",
+    display: "Daily",
+  });
+});
+
+Deno.test("Phase B (#36): RM-attribute synthetic leaves support readLeafMappingFromJson, acceptAiSuggestion, rejectAiSuggestion, and setSourceBinding", async () => {
+  const { readLeafMappingFromJson } = await import("@intehrgrator/core/json_patch_helpers.ts");
+  const doc = JSON.parse(await Deno.readTextFile(MHV1_MAPPING_URL)) as BlocklyWorkspaceJson;
+  const idx = indexDocument(doc);
+  const compId = idx.compositionId!;
+
+  const composer = [...idx.nodes.values()].find((n) => n.type === "rm_attribute" && n.label === "Composer")!;
+  assert(composer !== undefined, "expected Composer RM-attribute leaf in MHV1");
+  assertEquals(composer.hasAiDraft, true);
+
+  const readBefore = readLeafMappingFromJson(doc, composer.id);
+  assertEquals(readBefore.kind, "source");
+  assert(
+    readBefore.sourcePath?.includes("composer|name"),
+    `expected composer|name path, got ${readBefore.sourcePath}`,
+  );
+
+  // Accept AI draft on Composer -> mapped, aiDraftLeaves drops from 13 to 12.
+  const accepted = acceptAiSuggestion(doc, composer.id);
+  const idxAccepted = indexDocument(accepted);
+  assertEquals(idxAccepted.nodes.get(composer.id)?.status, "mapped");
+  assertEquals(idxAccepted.nodes.get(composer.id)?.hasAiDraft, false);
+  assertEquals(idxAccepted.nodes.get(compId)?.counts.aiDraftLeaves, 12);
+
+  // Reject AI draft on Composer -> cleared, aiDraftLeaves drops from 13 to 12.
+  const rejected = rejectAiSuggestion(doc, composer.id);
+  const idxRejected = indexDocument(rejected);
+  assertEquals(idxRejected.nodes.get(compId)?.counts.aiDraftLeaves, 12);
+
+  // Re-bind Event time RM attribute via setSourceBinding.
+  const eventTime = [...idx.nodes.values()].find((n) => n.type === "rm_attribute" && n.label === "Event time")!;
+  assert(eventTime !== undefined, "expected Event time RM-attribute leaf in MHV1");
+  const rebound = setSourceBinding(doc, eventTime.id, "$.visit.timestamp", "DV_DATE_TIME");
+  assertEquals(readLeafMappingFromJson(rebound, eventTime.id), {
+    kind: "source",
+    sourcePath: "$.visit.timestamp",
+  });
+});
+
+

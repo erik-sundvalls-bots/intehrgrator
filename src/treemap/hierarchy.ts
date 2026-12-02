@@ -36,6 +36,9 @@ export interface TreemapDatum {
   hasAiDraft: boolean;
   aiConfidence?: number;
   aiNote?: string;
+  aiAuthor?: string;
+  hasLoop?: boolean;
+  hasCondition?: boolean;
   subtreeBlockCount: number;
   isLeaf: boolean;
   isGhost: boolean;
@@ -94,9 +97,17 @@ function nodeToDatum(
     childData.push(...nodeToDatum(index, cid));
   }
 
-  // Flatten transparent RM wrappers (HISTORY, POINT_EVENT, ITEM_TREE, include_when)
-  // so clinical hierarchy stays SECTION -> ENTRY -> CLUSTER -> ELEMENT.
+  // Flatten transparent RM wrappers (HISTORY, POINT_EVENT, ITEM_TREE, include_when, for_each_list)
+  // so clinical hierarchy stays SECTION -> ENTRY -> CLUSTER -> ELEMENT, while propagating
+  // loop (↻) and conditional (?) badges onto lifted children.
   if (TRANSPARENT_WRAPPERS.has(node.rmType) && childData.length > 0) {
+    if (node.rmType === "FOR_EACH_LIST" || node.rmType === "INCLUDE_WHEN") {
+      return childData.map((c) => ({
+        ...c,
+        ...(node.rmType === "FOR_EACH_LIST" ? { hasLoop: true } : {}),
+        ...(node.rmType === "INCLUDE_WHEN" ? { hasCondition: true } : {}),
+      }));
+    }
     return childData;
   }
 
@@ -116,6 +127,7 @@ function nodeToDatum(
       hasAiDraft: node.hasAiDraft,
       aiConfidence: node.aiConfidence,
       aiNote: node.aiNote,
+      aiAuthor: node.aiAuthor,
       subtreeBlockCount: node.subtreeBlockCount,
       isLeaf,
       isGhost: false,
@@ -398,22 +410,42 @@ const HDR_PX: Record<string, number> = {
   ELEMENT: 10,
 };
 
-/** Fast, DOM-free proportional text width estimate (matches TermViz V8 compact sans-serif metrics). */
+const OPENEHR_RM_TYPES = new Set([
+  "COMPOSITION",
+  "SECTION",
+  "OBSERVATION",
+  "EVALUATION",
+  "INSTRUCTION",
+  "ACTION",
+  "ADMIN_ENTRY",
+  "ENTRY",
+  "EVENT_CONTEXT",
+  "CLUSTER",
+  "ELEMENT",
+  "RM_ATTRIBUTE",
+]);
+
+/** True when `rmType` belongs to openEHR (where inner sibling order is secondary to clinical hierarchy). */
+export function isOpenEhrRmType(rmType: string): boolean {
+  return OPENEHR_RM_TYPES.has((rmType || "").toUpperCase());
+}
+
+/** Fast, DOM-free proportional text width estimate with safe sans-serif margin across platforms. */
 function estimateTextWidth(text: string, fontSize: number, bold = false): number {
   let units = 0;
   for (let i = 0; i < text.length; i++) {
     const ch = text.charCodeAt(i);
     if (ch === 32 || ch === 105 || ch === 108 || ch === 73 || ch === 46 || ch === 44) {
-      units += 0.34;
+      units += 0.36;
     } else if (ch === 109 || ch === 119 || ch === 77 || ch === 87) {
-      units += 0.82;
+      units += 0.85;
     } else if (ch >= 65 && ch <= 90) {
-      units += 0.66;
+      units += 0.69;
     } else {
-      units += 0.56;
+      units += 0.59;
     }
   }
-  return Math.ceil(units * fontSize * (bold ? 1.05 : 1));
+  return Math.ceil(units * fontSize * (bold ? 1.12 : 1.05));
 }
 
 interface BoxItem {
@@ -589,12 +621,13 @@ export function computeCascadedTreemapLayout(
     return { tiles: [], contentWidth: 0, contentHeight: 0, naturalWidth: 0, naturalHeight: 0 };
   }
 
-  const maxDepth = options?.maxDepth ?? 3;
+  const maxDepth = options?.maxDepth ?? Infinity;
   const P = options?.cascadeOffset ?? CASCADE_OFFSET;
   const g = options?.gap ?? 3;
-  const leafMax = options?.leafMaxWidth ?? 185;
+  const leafMax = options?.leafMaxWidth ?? 220;
   const collapsedIds = options?.collapsedIds;
   const outerLayout: TreemapOuterLayout = options?.outerLayout ?? "columns";
+  const openEhrTree = isOpenEhrRmType(rootDatum.rmType);
   const outerPad = 8;
   const usableW = Math.max(240, width - outerPad * 2);
   const usableH = Math.max(120, height - outerPad * 2);
@@ -610,9 +643,10 @@ export function computeCascadedTreemapLayout(
     const hpx = HDR_PX[datum.rmType] ?? 10.5;
     const hasKids = datum.children.length > 0;
     const isCollapsed = hasKids && (Boolean(collapsedIds?.has(datum.id)) || depth >= maxDepth);
-    const orderExtra = !datum.isGhost && siblingCount > 1
-      ? (siblingIndex >= 10 ? 18 : 14)
-      : 0;
+    // On openEHR templates, reserve ordinal badge space only on depth-1 top sections;
+    // on XML/JSON Schema targets, order matters at every level.
+    const showOrder = !datum.isGhost && siblingCount > 1 && (!openEhrTree || depth === 1);
+    const orderExtra = showOrder ? (siblingIndex >= 10 ? 18 : 14) : 0;
 
     if (isCollapsed) {
       const done = datum.counts.mappedLeaves + datum.counts.aiDraftLeaves;
@@ -620,9 +654,9 @@ export function computeCascadedTreemapLayout(
       const w = Math.min(
         maxAvailW,
         Math.max(
-          54,
-          estimateTextWidth(datum.label, 10.5, true) + 26 + orderExtra +
-            (badge ? estimateTextWidth(badge, 9.5, true) + 12 : 0),
+          64,
+          estimateTextWidth(datum.label, 10.5, true) + 34 + orderExtra +
+            (badge ? estimateTextWidth(badge, 9.5, true) + 14 : 0),
         ),
       );
       return {
@@ -645,9 +679,9 @@ export function computeCascadedTreemapLayout(
 
     if (!hasKids) {
       const sub = datum.mappingSummary;
-      const labelW = estimateTextWidth(datum.label, 10, true) + 20 + orderExtra;
-      const subW = sub ? estimateTextWidth(sub, 9.5, false) + 12 : 0;
-      const w = Math.min(leafMax, Math.min(maxAvailW, Math.max(40, labelW, subW)));
+      const labelW = estimateTextWidth(datum.label, 10, true) + 30 + orderExtra;
+      const subW = sub ? estimateTextWidth(sub, 9.5, false) + 16 : 0;
+      const w = Math.min(leafMax, Math.min(maxAvailW, Math.max(52, labelW, subW)));
       const h = sub ? 29 : 19;
       return {
         datum,
@@ -668,8 +702,8 @@ export function computeCascadedTreemapLayout(
     }
 
     const childMaxW = depth === 0 && outerLayout === "columns" && datum.children.length > 1
-      ? Math.max(240, Math.min(usableW - P, Math.max(340, Math.floor(usableW * 0.52))))
-      : Math.max(120, Math.floor((depth === 0 ? maxAvailW : maxAvailW * 0.94) - P));
+      ? Math.max(260, Math.min(usableW - P, Math.max(360, Math.floor(usableW * 0.54))))
+      : Math.max(140, Math.floor((depth === 0 ? maxAvailW : maxAvailW * 0.94) - P));
     const nonGhostTotal = datum.children.filter((c) => !c.isGhost).length;
     let nonGhostOrdinal = 0;
     const kids = datum.children.map((c) => {
@@ -730,11 +764,12 @@ export function computeCascadedTreemapLayout(
     }
 
     const Lh = Math.round(hpx + 8); // 18–19px crisp cascaded header strip
-    const statExtra = datum.counts.totalLeaves > 0 ? 34 : 0;
-    const actionExtra = datum.isGhost ? 0 : 62;
+    const statExtra = datum.counts.totalLeaves > 0 ? 38 : 0;
+    // Header action buttons (Blockly ↗, −) reveal on hover, so they don't consume permanent title width.
+    const actionExtra = datum.isGhost ? 0 : 12;
     const labW = Math.min(
       maxAvailW,
-      estimateTextWidth(datum.label, hpx, true) + 22 + orderExtra + statExtra + actionExtra,
+      estimateTextWidth(datum.label, hpx, true) + 28 + orderExtra + statExtra + actionExtra,
     );
     const maxChildW = kids.reduce((m, k) => Math.max(m, k.w), 0);
     const minW = Math.max(maxChildW, Math.max(0, labW - P));
@@ -823,7 +858,7 @@ export function computeTreemapLayout(
   rootDatum: TreemapDatum,
   width: number,
   height: number,
-  maxDepth = 3,
+  maxDepth = Infinity,
 ): ComputedTreemapTile[] {
   return computeCascadedTreemapLayout(rootDatum, width, height, { maxDepth }).tiles;
 }

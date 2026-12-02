@@ -48,8 +48,8 @@ Deno.test("indexDocument indexes real MHV1 mapping fast and accurately", async (
 
   const comp = idx.nodes.get(idx.compositionId!)!;
   assertEquals(comp.rmType, "COMPOSITION");
-  assertEquals(comp.counts.totalLeaves, 308);
-  assertEquals(comp.counts.aiDraftLeaves, 6, "MHV1 fixture has 6 AI-draft mapped elements");
+  assertEquals(comp.counts.totalLeaves, 315);
+  assertEquals(comp.counts.aiDraftLeaves, 13, "MHV1 fixture has 13 AI-draft leaves (6 elements + 7 RM attributes)");
 });
 
 Deno.test("extractSlice and graftSlice round-trip losslessly on real MHV1 (including .next siblings)", async () => {
@@ -378,3 +378,207 @@ Deno.test("Pre-scaffolding Full vs Sparse (mandatory only) produces expected nod
   assertEquals(state.scaffoldMode, "sparse");
   assertEquals(countNodes(state.skeleton), fullCount, "Target schema tab must retain full template");
 });
+
+Deno.test("indexDocument honest mandatory rollup: unmapped optional branches stay unmapped while active branches flag missing mandatory fields", async () => {
+  const synthetic: BlocklyWorkspaceJson = {
+    blocks: {
+      languageVersion: 0,
+      blocks: [
+        {
+          type: "composition",
+          id: "comp_1",
+          fields: { NAME: "Visit" },
+          inputs: {
+            ATTR_content: {
+              block: {
+                // Unmapped optional section containing a locally mandatory element -> stays unmapped.
+                type: "section",
+                id: "sec_opt_empty",
+                fields: { NAME: "Optional Empty", MANDATORY: "" },
+                inputs: {
+                  ATTR_items: {
+                    block: {
+                      type: "element",
+                      id: "el_local_mand",
+                      fields: { NAME: "Local Mand", MANDATORY: "1" },
+                    },
+                  },
+                },
+                next: {
+                  block: {
+                    // Partially mapped optional section -> active, so missing mandatory child flags mandatory-missing.
+                    type: "section",
+                    id: "sec_opt_active",
+                    fields: { NAME: "Optional Active", MANDATORY: "" },
+                    inputs: {
+                      ATTR_items: {
+                        block: {
+                          type: "element",
+                          id: "el_mapped",
+                          fields: { NAME: "Mapped", MANDATORY: "" },
+                          inputs: {
+                            VALUE: {
+                              block: {
+                                type: "source_query",
+                                id: "sq_1",
+                                fields: { EXPRESSION: "$.a" },
+                              },
+                            },
+                          },
+                          next: {
+                            block: {
+                              type: "element",
+                              id: "el_active_mand",
+                              fields: { NAME: "Missing Mand", MANDATORY: "1" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                    next: {
+                      block: {
+                        // Unconditionally mandatory section -> active even when empty.
+                        type: "section",
+                        id: "sec_mand",
+                        fields: { NAME: "Required Section", MANDATORY: "1" },
+                        inputs: {
+                          ATTR_items: {
+                            block: {
+                              type: "element",
+                              id: "el_req_mand",
+                              fields: { NAME: "Required Leaf", MANDATORY: "1" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    },
+  };
+
+  const sIdx = indexDocument(synthetic);
+  assertEquals(sIdx.nodes.get("sec_opt_empty")?.status, "unmapped");
+  assertEquals(sIdx.nodes.get("sec_opt_empty")?.counts.mandatoryMissingLeaves, 0);
+  assertEquals(sIdx.nodes.get("el_local_mand")?.status, "unmapped");
+
+  assertEquals(sIdx.nodes.get("sec_opt_active")?.status, "mandatory-missing");
+  assertEquals(sIdx.nodes.get("sec_opt_active")?.counts.mandatoryMissingLeaves, 1);
+  assertEquals(sIdx.nodes.get("el_active_mand")?.status, "mandatory-missing");
+
+  assertEquals(sIdx.nodes.get("sec_mand")?.status, "mandatory-missing");
+  assertEquals(sIdx.nodes.get("sec_mand")?.counts.mandatoryMissingLeaves, 1);
+  assertEquals(sIdx.nodes.get("el_req_mand")?.status, "mandatory-missing");
+  assertEquals(sIdx.nodes.get("comp_1")?.counts.mandatoryMissingLeaves, 2);
+
+  // Verify on real MHV1: unmapped optional "Social summary" is calm unmapped, not mandatory-missing.
+  const mhv1 = await loadMhv1MappingJson();
+  const idx = indexDocument(mhv1);
+  const socialSummary = [...idx.nodes.values()].find(
+    (n) => n.rmType === "SECTION" && n.label === "Social summary",
+  );
+  assert(socialSummary !== undefined, "expected Social summary section in MHV1");
+  assertEquals(socialSummary.status, "unmapped");
+  assertEquals(socialSummary.counts.mandatoryMissingLeaves, 0);
+
+  const comp = idx.nodes.get(idx.compositionId!)!;
+  assert(
+    comp.counts.mandatoryMissingLeaves > 0 && comp.counts.mandatoryMissingLeaves < 40,
+    `expected genuine MHV1 mandatory-missing count between 1 and 39, got ${comp.counts.mandatoryMissingLeaves}`,
+  );
+});
+
+Deno.test("Phase B (#36): indexDocument surfaces RM-attribute AI reviews, aiAuthor markers, and normalized validation errors", async () => {
+  const mhv1 = await loadMhv1MappingJson();
+  const idx = indexDocument(mhv1);
+  const rmAttrDrafts = [...idx.nodes.values()].filter(
+    (n) => n.type === "rm_attribute" && n.hasAiDraft,
+  );
+  assertEquals(rmAttrDrafts.length, 7, "MHV1 has 7 non-ELEMENT AI-draft RM attributes");
+  const labels = new Set(rmAttrDrafts.map((n) => n.label));
+  for (
+    const expected of [
+      "Category",
+      "Composer",
+      "Setting",
+      "Start time",
+      "Health care facility",
+      "Event time",
+      "History origin",
+    ]
+  ) {
+    assert(labels.has(expected), `expected RM-attribute AI draft "${expected}" in ${[...labels]}`);
+  }
+
+  // Verify aiAuthor extraction + normalized openEHR validation error path matching.
+  const synthetic: BlocklyWorkspaceJson = {
+    blocks: {
+      languageVersion: 0,
+      blocks: [
+        {
+          type: "composition",
+          id: "comp_v",
+          fields: { NAME: "Encounter" },
+          inputs: {
+            ATTR_content: {
+              block: {
+                type: "observation",
+                id: "obs_v",
+                fields: { NAME: "Weight", SLOT_ID: "/content[openEHR-EHR-OBSERVATION.body_weight.v2]" },
+                inputs: {
+                  ATTR_data: {
+                    block: {
+                      type: "element",
+                      id: "el_v",
+                      fields: {
+                        NAME: "Weight",
+                        VALUE_RM_TYPE: "DV_QUANTITY",
+                        SLOT_ID: "/content[openEHR-EHR-OBSERVATION.body_weight.v2]/data[at0002]/events[at0003]/data[at0001]/items[at0004]",
+                      },
+                      inputs: {
+                        VALUE: {
+                          block: {
+                            type: "dv_quantity",
+                            id: "dvq_v",
+                            inputs: {
+                              FLD_magnitude: {
+                                block: {
+                                  type: "source_query_number",
+                                  id: "sq_v",
+                                  fields: { EXPRESSION: "$.weight" },
+                                  data: JSON.stringify({
+                                    aiAuthor: { by: "Claude", origin: "chat", at: "2026-01-01T00:00:00Z" },
+                                  }),
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    },
+  };
+
+  const errPath =
+    "/content[openEHR-EHR-OBSERVATION.body_weight.v2]/data[at0002]/events[at0003]/data[at0001]/items[at0004]/value/magnitude";
+  const vIdx = indexDocument(synthetic, new Set([errPath]));
+  const elNode = vIdx.nodes.get("el_v")!;
+  assertEquals(elNode.aiAuthor, "Claude", "expected aiAuthor read from expression block.data");
+  assertEquals(elNode.status, "validation-error", "expected /value/magnitude error path to highlight owning ELEMENT");
+  assertEquals(vIdx.nodes.get("obs_v")?.status, "validation-error");
+  assertEquals(vIdx.nodes.get("comp_v")?.counts.validationErrorLeaves, 1);
+});
+
+

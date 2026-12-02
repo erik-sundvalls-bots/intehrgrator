@@ -5,6 +5,7 @@ export {
   computeCascadedTreemapLayout,
   computeTreemapLayout,
   filterTreemapTree,
+  isOpenEhrRmType,
   type BuildTreemapOptions,
   type CascadedLayoutOptions,
   type CascadedLayoutResult,
@@ -17,6 +18,7 @@ export {
 export {
   createTreemapRenderer,
   formatHoverStatus,
+  type AiBulkTriageMeta,
   type TreemapRenderer,
   type TreemapRendererCallbacks,
   type TreemapRenderState,
@@ -27,3 +29,8 @@ export {
   type InlinePopoverController,
   type SourceFieldOption,
 } from "./inline_popover.ts";
+export {
+  scoreLexicalCandidates,
+  type CandidateSuggestion,
+  type LexicalMatchQuery,
+} from "./lexical_match.ts";

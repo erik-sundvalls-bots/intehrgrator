@@ -315,6 +315,7 @@ import {
   extractModelFromBlocklyJson,
   registerRmBlocksFromJson,
   scaffoldBlocklyFromSkeleton,
+  syncModelToBlocklyState,
 } from "../src/workbench/blockly_sync.ts";
 import { createIndexedDbDefaultsCatalog, factoryDefaultsMapBlockState, mapBlockFromDefaultsJson, classAttributeScaffoldTarget } from "../src/core/defaults/mod.ts";
 import {
@@ -659,6 +660,7 @@ function updateAiAuthorMarks(
     }
   }
   applyAiAuthorMarks(blocks);
+  if (editorMode === "treemap") renderTreemapAndModeBar();
 }
 
 /** Put the marks on the canvas again (a re-render rebuilds blocks from the model). */
@@ -1557,7 +1559,7 @@ async function bootBlockly(): Promise<void> {
   };
 
   initSplitPanes(document, () => Blockly.svgResize(workspace));
-  controller.setBlocklyStateGetter(() => Blockly.serialization.workspaces.save(workspace));
+  controller.setBlocklyStateGetter(() => getCanonicalBlocklyState());
   initBlocklyCanvasDrop();
   initOutputTabs();
   initSlideAway();
@@ -1700,6 +1702,12 @@ function handleSourceSelection(
   format: string,
   event?: { shiftKey?: boolean },
 ): void {
+  if (editorMode === "treemap" && treemapPopover?.isOpen()) {
+    const xpath = getSourceFormatHandler(format).pathToExpression(path);
+    if (treemapPopover.applySourceFromClick(xpath)) {
+      return;
+    }
+  }
   const selected = selectedBlockId
     ? workspace.getBlockById(selectedBlockId)
     : (Blockly.getSelected?.() as ReturnType<typeof workspace.getBlockById>);
@@ -1774,27 +1782,58 @@ function collectSourceFieldOptions(): SourceFieldOption[] {
   const s = controller.getState();
   const out: SourceFieldOption[] = [];
   const seen = new Set<string>();
-  const walk = (node: { path?: string; name?: string; type?: string; children?: unknown[] } | null | undefined) => {
+  const walk = (
+    node: { path?: string; name?: string; type?: string; children?: unknown[] } | null | undefined,
+    format: string | null,
+  ) => {
     if (!node) return;
-    if (node.path && !seen.has(node.path)) {
-      seen.add(node.path);
-      out.push({ path: node.path, label: node.name || node.path, type: node.type });
+    if (node.path && node.path !== "$" && node.path !== "/") {
+      const expr = format ? getSourceFormatHandler(format).pathToExpression(node.path) : node.path;
+      if (expr && !seen.has(expr)) {
+        seen.add(expr);
+        out.push({ path: expr, label: node.name || expr, type: node.type });
+      }
     }
     if (Array.isArray(node.children)) {
       for (const child of node.children) {
-        walk(child as { path?: string; name?: string; type?: string; children?: unknown[] });
+        walk(child as { path?: string; name?: string; type?: string; children?: unknown[] }, format);
       }
     }
   };
-  walk(s.schemaTree as unknown as { path?: string; name?: string; type?: string; children?: unknown[] });
-  walk(s.exampleTree as unknown as { path?: string; name?: string; type?: string; children?: unknown[] });
+  walk(
+    s.schemaTree as unknown as { path?: string; name?: string; type?: string; children?: unknown[] },
+    s.schemaFormat || null,
+  );
+  walk(
+    s.exampleTree as unknown as { path?: string; name?: string; type?: string; children?: unknown[] },
+    s.activeExample?.format || s.schemaFormat || null,
+  );
   return out;
+}
+
+/** Collect active output validation error paths so Treemap tiles highlight live validation failures. */
+function currentValidationErrorIds(
+  s: ReturnType<WorkbenchController["getState"]> = controller.getState(),
+): ReadonlySet<string> | undefined {
+  const validation = s.activeExample ? s.outputValidations[s.activeExample.id] : undefined;
+  if (!validation?.applicable || validation.valid || !validation.messages.length) {
+    return undefined;
+  }
+  const out = new Set<string>();
+  for (const msg of validation.messages) {
+    if (msg.severity === "warning" || msg.severity === "info") continue;
+    if (msg.path && msg.path !== "/") out.add(msg.path);
+  }
+  return out.size > 0 ? out : undefined;
 }
 
 function getCanonicalBlocklyState(): Record<string, unknown> {
   if (editorMode === "scoped-blockly" && canonicalBlocklyState && activeSliceHandle && workspace) {
     const sliceJson = Blockly.serialization.workspaces.save(workspace) as BlocklyWorkspaceJson;
-    return graftSlice(canonicalBlocklyState, activeSliceHandle, sliceJson) as Record<string, unknown>;
+    if (sliceJson.blocks?.blocks?.length) {
+      return graftSlice(canonicalBlocklyState, activeSliceHandle, sliceJson) as Record<string, unknown>;
+    }
+    return canonicalBlocklyState as Record<string, unknown>;
   }
   if (editorMode === "treemap" && canonicalBlocklyState) {
     return canonicalBlocklyState as Record<string, unknown>;
@@ -1806,9 +1845,9 @@ function updateCanonicalStateAndSync(
   nextCanonical: BlocklyWorkspaceJson,
   options?: { notify?: boolean; summary?: string },
 ): void {
-  canonicalBlocklyState = nextCanonical;
-  canonicalDocIndex = indexDocument(canonicalBlocklyState);
   const s = controller.getState();
+  canonicalBlocklyState = nextCanonical;
+  canonicalDocIndex = indexDocument(canonicalBlocklyState, currentValidationErrorIds(s));
   const signatureBefore = blocklySlotSignature;
   const derived = extractModelFromBlocklyJson(canonicalBlocklyState, s.skeleton);
   controller.syncFromBlockly(
@@ -1831,10 +1870,13 @@ function updateCanonicalStateAndSync(
   blocklySlotSignature = signatureAfter;
   refreshMappingSpecView(canonicalBlocklyState);
   if (editorMode === "treemap") renderTreemapAndModeBar();
-  refreshUndoButtons();
-  if (signatureBefore !== signatureAfter) {
-    void commitPendingUiChange(options?.summary ?? "Edit mapping");
+  // Commit every Treemap / Scoped canonical edit (including AI draft Accept/Reject whose
+  // slot expression string did not change) to the attributed undo history before refreshing buttons.
+  const forceCommit = signatureBefore === signatureAfter && Boolean(options?.summary);
+  if (signatureBefore !== signatureAfter || forceCommit) {
+    void commitPendingUiChange(options?.summary ?? "Edit mapping", forceCommit ? { force: true } : undefined);
   }
+  refreshUndoButtons();
   if (options?.notify !== false) controller.notifyChange();
 }
 
@@ -2069,6 +2111,9 @@ function renderTreemapAndModeBar(): void {
 
   if (editorMode === "treemap" && treemapRenderer && canonicalDocIndex) {
     const s = controller.getState();
+    const aiAuthorBySlot = aiAuthorMarks.size > 0
+      ? new Map([...aiAuthorMarks.entries()].map(([slot, mark]) => [slot, mark.by]))
+      : undefined;
     treemapRenderer.render({
       index: canonicalDocIndex,
       zoomRootId: treemapZoomRootId,
@@ -2078,6 +2123,8 @@ function renderTreemapAndModeBar(): void {
       sparseFullSkeleton: s.scaffoldMode === "sparse" ? s.skeleton : null,
       showAiBulkActions: true,
       outerLayout: treemapOuterLayout,
+      aiAuthorBySlot,
+      leases: currentLeases,
     });
   }
 }
@@ -2088,7 +2135,7 @@ function enterTreemapMode(
 ): void {
   treemapPopover?.close();
   canonicalBlocklyState = structuredClone(docJson);
-  canonicalDocIndex = indexDocument(canonicalBlocklyState);
+  canonicalDocIndex = indexDocument(canonicalBlocklyState, currentValidationErrorIds());
   activeSliceHandle = null;
   editorMode = "treemap";
   if (!options?.keepZoom) {
@@ -2096,6 +2143,7 @@ function enterTreemapMode(
   }
   renderTreemapAndModeBar();
   refreshMappingSpecView(canonicalBlocklyState);
+  refreshUndoButtons();
 }
 
 function openNodeInScopedBlockly(
@@ -2105,7 +2153,7 @@ function openNodeInScopedBlockly(
   treemapPopover?.close();
   const currentCanonical = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
   canonicalBlocklyState = structuredClone(currentCanonical);
-  canonicalDocIndex = indexDocument(canonicalBlocklyState);
+  canonicalDocIndex = indexDocument(canonicalBlocklyState, currentValidationErrorIds());
   const rootId = canonicalDocIndex.primaryRootId ?? canonicalDocIndex.compositionId;
   const requestedNode = canonicalDocIndex.nodes.get(nodeId);
   const keepExact = Boolean(
@@ -2417,8 +2465,17 @@ function initTreemapUi(): void {
         `"${datum.label}" is not scaffolded (Sparse mode) — pull it from the Target schema tab to add it.`,
       );
     },
-    onAiTriage: (nodeId, action, bulk) => {
+    onAiTriage: (nodeId, action, bulk, meta) => {
       if (!canonicalBlocklyState) return;
+      if (bulk && action === "accept" && meta && meta.count > 0) {
+        const confNote = meta.minConfidence !== undefined
+          ? ` (lowest confidence: ${meta.minConfidence}%)`
+          : "";
+        const ok = globalThis.confirm?.(
+          `Accept ${meta.count} visible AI draft${meta.count === 1 ? "" : "s"} in "${meta.label}"${confNote}?`,
+        ) ?? true;
+        if (!ok) return;
+      }
       const next = action === "accept"
         ? acceptAiSuggestion(canonicalBlocklyState, nodeId, { recursive: bulk })
         : rejectAiSuggestion(canonicalBlocklyState, nodeId, { recursive: bulk });
@@ -2432,6 +2489,61 @@ function initTreemapUi(): void {
   treemapPopover = createTreemapInlinePopover(hostEl, {
     getCanonicalState: () => getCanonicalBlocklyState() as BlocklyWorkspaceJson,
     getSourceFields: collectSourceFieldOptions,
+    getParentLabels: (datum) => {
+      if (!canonicalDocIndex) return [];
+      const trail = buildBreadcrumbTrail(canonicalDocIndex, datum.id);
+      return trail.slice(1, -1).map((n) => n.label).filter(Boolean);
+    },
+    getValueSetHint: (slotId) => {
+      const s = controller.getState();
+      if (!s.skeleton.length || !slotId) return undefined;
+      const norm = (p: string) => p.replace(/\/{2,}/g, "/");
+      const target = norm(slotId);
+      const valuePrefix = target.endsWith("/value") ? target : `${target}/value`;
+      const hints = collectValueSetHints(
+        s.skeleton,
+        { ...s.model, slots: [] },
+        s.settings,
+      );
+      return hints.find((h) => {
+        const hs = norm(h.slotId);
+        return hs === target ||
+          hs === valuePrefix ||
+          hs.startsWith(`${valuePrefix}/`);
+      });
+    },
+    onAskAiChat: (datum, { existingPath, candidates }) => {
+      if (!aiChat) return;
+      const s = controller.getState();
+      const rmType = datum.valueRmType || datum.rmType;
+      const trail = canonicalDocIndex
+        ? buildBreadcrumbTrail(canonicalDocIndex, datum.id).slice(1, -1).map((n) => n.label)
+        : [];
+      const ctxPart = trail.length ? ` under ${trail.join(" › ")}` : "";
+      const lines = [
+        `Help me map target field "${datum.label}" (${rmType}${ctxPart}).`,
+      ];
+      if (existingPath) {
+        lines.push(`Current mapping: ${existingPath}`);
+      }
+      if (candidates.length > 0) {
+        const top = candidates
+          .slice(0, 3)
+          .map((c) => `${c.sourcePath} (${c.likelihoodPct}%)`)
+          .join(", ");
+        lines.push(`Candidate source fields: ${top}`);
+      }
+      lines.push("Suggest the best source path or transformation and explain briefly.");
+      aiChat.prefill(lines.join("\n") + "\n");
+      aiChat.addChip({
+        kind: "target",
+        label: datum.label,
+        filename: s.templateFilename || undefined,
+        slotId: datum.slotId || datum.id,
+        path: datum.slotId || datum.label,
+        rmType,
+      });
+    },
     onApplyPatch: (nextDoc, summary) => {
       updateCanonicalStateAndSync(nextDoc, { summary });
     },
@@ -2572,7 +2684,7 @@ function commitPendingUiChange(
 ): Promise<void> {
   const desktop = isDesktopEnvironment();
   if (
-    (desktop && !isAgentBridgeSynced()) || applyingAgentBundle || !workspace ||
+    (desktop && !isAgentBridgeSynced()) || applyingAgentBundle || applyingDocumentUndo || !workspace ||
     !historyReady || projectReplaceDepth > 0
   ) {
     return Promise.resolve();
@@ -2678,18 +2790,96 @@ function slotSignatureFrom(
   ].join("|");
 }
 
+function treemapCanUndo(): boolean {
+  if (isDesktopEnvironment()) return isAgentBridgeSynced();
+  return chatService().canUndo();
+}
+
+function treemapCanRedo(): boolean {
+  if (isDesktopEnvironment()) return isAgentBridgeSynced();
+  return chatService().canRedo();
+}
+
 function refreshUndoButtons(): void {
   const undoBtn = document.getElementById("btn-undo") as HTMLButtonElement | null;
   const redoBtn = document.getElementById("btn-redo") as HTMLButtonElement | null;
   if (!workspace || !undoBtn || !redoBtn) return;
   // VS Code file projects: the buttons run VS Code's undo/redo, whose stack the webview cannot see.
   const hostUndo = controller.usesHostSaveState();
-  undoBtn.disabled = !hostUndo && !workspaceCanUndo(workspace);
-  redoBtn.disabled = !hostUndo && !workspaceCanRedo(workspace);
+  if (editorMode === "treemap") {
+    undoBtn.disabled = !hostUndo && !treemapCanUndo();
+    redoBtn.disabled = !hostUndo && !treemapCanRedo();
+  } else {
+    undoBtn.disabled = !hostUndo && !workspaceCanUndo(workspace);
+    redoBtn.disabled = !hostUndo && !workspaceCanRedo(workspace);
+  }
   const messages = uiChrome();
   const hint = messages.undoHistoryHint;
   undoBtn.title = undoBtn.disabled ? hint : `${hint} ${messages.undoLastEdit}`;
   redoBtn.title = redoBtn.disabled ? hint : `${hint} ${messages.redoLastEdit}`;
+}
+
+async function performUndo(redo: boolean): Promise<void> {
+  if (editorMode !== "treemap") {
+    workspace.undo(redo);
+    refreshUndoButtons();
+    return;
+  }
+  treemapPopover?.close();
+  if (isDesktopEnvironment()) {
+    try {
+      await commitPendingUiChange();
+      const endpoint = redo ? "/api/v1/redo" : "/api/v1/undo";
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ actor: USER_ACTOR }),
+      });
+      if (!res.ok) return;
+      const bundleRes = await fetch("/api/v1/bundle");
+      if (!bundleRes.ok) return;
+      const bundle = await bundleRes.json() as DocumentSnapshot;
+      applyingDocumentUndo = true;
+      try {
+        controller.restoreDocumentSnapshot(bundle);
+        const restored = controller.getState().blocklyState as BlocklyWorkspaceJson | null;
+        if (restored && typeof restored === "object") {
+          enterTreemapMode(restored, { keepZoom: true });
+        }
+        markCommitted();
+        historyPanel?.refresh();
+      } finally {
+        applyingDocumentUndo = false;
+        refreshUndoButtons();
+      }
+    } catch {
+      refreshUndoButtons();
+    }
+    return;
+  }
+
+  const service = chatService();
+  applyingDocumentUndo = true;
+  try {
+    const ok = redo
+      ? service.redo({ actor: USER_ACTOR })
+      : Boolean(service.undo({ actor: USER_ACTOR }));
+    if (!ok) return;
+    const s = controller.getState();
+    const restored = s.blocklyState as BlocklyWorkspaceJson | null;
+    if (restored && typeof restored === "object") {
+      canonicalBlocklyState = structuredClone(restored);
+      canonicalDocIndex = indexDocument(canonicalBlocklyState, currentValidationErrorIds(s));
+      blocklySlotSignature = slotSignatureFrom(s.model.slots, s.model.loops ?? []);
+      refreshMappingSpecView(canonicalBlocklyState);
+      renderTreemapAndModeBar();
+    }
+    markCommitted();
+    historyPanel?.refresh();
+  } finally {
+    applyingDocumentUndo = false;
+    refreshUndoButtons();
+  }
 }
 
 let currentLeases: SlotLease[] = [];
@@ -2712,6 +2902,7 @@ function leaseTexts() {
 function showLeases(leases: SlotLease[]): void {
   currentLeases = leases;
   if (workspace) renderLeaseMarkers(workspace, leases, leaseTexts());
+  if (editorMode === "treemap") renderTreemapAndModeBar();
   const chip = document.getElementById("lease-chip");
   if (!chip) return;
   chip.hidden = !leases.length;
@@ -3274,7 +3465,7 @@ function syncBlocklyWorkspace(s: ReturnType<WorkbenchController["getState"]>): v
     return;
   }
   if (!s.templateId || !s.skeleton.length) {
-    if (!(s.blocklyState && typeof s.blocklyState === "object" && s.blocklyReloadToken)) {
+    if (!(s.blocklyState && typeof s.blocklyState === "object" && (s.blocklyReloadToken || applyingDocumentUndo))) {
       blocklySkeletonKey = "";
       blocklyLabelLanguage = "";
       blocklySlotSignature = "";
@@ -3291,23 +3482,27 @@ function syncBlocklyWorkspace(s: ReturnType<WorkbenchController["getState"]>): v
   const slotSignature = slotSignatureFrom(s.model.slots, s.model.loops ?? []);
   const labelLanguage = s.modelLanguage ?? "";
 
-  if (skeletonKey !== blocklySkeletonKey) {
+  if (skeletonKey !== blocklySkeletonKey || applyingDocumentUndo) {
     if (s.blocklyState && typeof s.blocklyState === "object") {
       const savedState = relabelBlocklyJsonFromSkeleton(
         migrateForEachSourceState(s.blocklyState) as BlocklyWorkspaceJson,
         s.skeleton,
       );
-      const idx = indexDocument(savedState);
-      if (idx.totalBlocks > TREEMAP_AUTO_THRESHOLD && (idx.primaryRootId ?? idx.compositionId)) {
-        // Large template: open instantaneously into Treemap Overview (zero WorkspaceSvg mount).
+      const idx = indexDocument(savedState, currentValidationErrorIds(s));
+      const stayInTreemap = applyingDocumentUndo && editorMode === "treemap";
+      if (
+        (idx.totalBlocks > TREEMAP_AUTO_THRESHOLD || stayInTreemap) &&
+        (idx.primaryRootId ?? idx.compositionId)
+      ) {
+        // Large template (or Treemap Undo): stay in Treemap Overview (zero WorkspaceSvg mount).
         runWithoutBlocklyEvents(() => {
           workspace.clear();
         });
-        enterTreemapMode(savedState);
+        enterTreemapMode(savedState, { keepZoom: stayInTreemap });
         blocklySkeletonKey = skeletonKey;
         blocklyLabelLanguage = labelLanguage;
         blocklySlotSignature = slotSignature;
-        if (s.blocklyReloadToken > 0) {
+        if (s.blocklyReloadToken > 0 && !applyingDocumentUndo) {
           const derived = extractModelFromBlocklyJson(savedState, s.skeleton);
           controller.syncFromBlockly(
             savedState,
@@ -3323,6 +3518,7 @@ function syncBlocklyWorkspace(s: ReturnType<WorkbenchController["getState"]>): v
               includes: derived.includes,
             },
           );
+          blocklySlotSignature = slotSignatureFrom(derived.slots, derived.loops);
         }
         applyPendingDefaultsMap();
         return;
@@ -3418,6 +3614,7 @@ function syncBlocklyWorkspace(s: ReturnType<WorkbenchController["getState"]>): v
               includes: derived.includes,
             },
           );
+          blocklySlotSignature = slotSignatureFrom(derived.slots, derived.loops);
         }
         return;
       }
@@ -3473,7 +3670,7 @@ function syncBlocklyWorkspace(s: ReturnType<WorkbenchController["getState"]>): v
     });
     if (canonicalBlocklyState) {
       canonicalBlocklyState = relabelBlocklyJsonFromSkeleton(canonicalBlocklyState, s.skeleton);
-      canonicalDocIndex = indexDocument(canonicalBlocklyState);
+      canonicalDocIndex = indexDocument(canonicalBlocklyState, currentValidationErrorIds(s));
       if (editorMode === "treemap") {
         renderTreemapAndModeBar();
         refreshMappingSpecView(canonicalBlocklyState);
@@ -3485,17 +3682,53 @@ function syncBlocklyWorkspace(s: ReturnType<WorkbenchController["getState"]>): v
   }
 
   if (slotSignature !== blocklySlotSignature) {
-    const derived = workspaceToModelJson(workspace);
-    const canvasSig = slotSignatureFrom(derived.slots, derived.loops);
-    if (canvasSig !== slotSignature) {
-      replaceCanvasUndoable(workspace, () => {
-        applyModelExpressions(workspace, s.model);
-      }, aiWriteInProgress()?.origin.turnId);
-      refreshAiReviewMarkers(workspace);
+    if (editorMode !== "full-blockly" && canonicalBlocklyState) {
+      // Single write path (Phase B, #36): patch canonical Blockly JSON headlessly
+      // when AI Chat, Import Suggestions, or controller mutations update s.model
+      // while Treemap Overview or Scoped Blockly is active.
+      const synced = syncModelToBlocklyState(
+        canonicalBlocklyState,
+        s.model,
+        s.skeleton,
+      ) as BlocklyWorkspaceJson;
+      canonicalBlocklyState = synced;
+      canonicalDocIndex = indexDocument(canonicalBlocklyState, currentValidationErrorIds(s));
+      blocklySlotSignature = slotSignature;
+      controller.syncCanvasSnapshot(canonicalBlocklyState);
+      refreshMappingSpecView(canonicalBlocklyState);
+      if (editorMode === "treemap") {
+        renderTreemapAndModeBar();
+      } else if (editorMode === "scoped-blockly" && activeSliceHandle) {
+        try {
+          const { sliceJson, handle } = extractSlice(
+            canonicalBlocklyState,
+            activeSliceHandle.targetBlockId,
+            { collapseUnmappedOptionalClusters: true },
+          );
+          activeSliceHandle = handle;
+          runWithoutBlocklyEvents(() => {
+            workspace.clear();
+            Blockly.serialization.workspaces.load(sliceJson as Record<string, unknown>, workspace);
+          });
+          refreshAiReviewMarkers(workspace);
+        } catch {
+          // Slice target no longer exists; keep canonical state updated.
+        }
+      }
+      refreshUndoButtons();
+    } else {
+      const derived = workspaceToModelJson(workspace);
+      const canvasSig = slotSignatureFrom(derived.slots, derived.loops);
+      if (canvasSig !== slotSignature) {
+        replaceCanvasUndoable(workspace, () => {
+          applyModelExpressions(workspace, s.model);
+        }, aiWriteInProgress()?.origin.turnId);
+        refreshAiReviewMarkers(workspace);
+      }
+      blocklySlotSignature = slotSignature;
+      controller.syncCanvasSnapshot(Blockly.serialization.workspaces.save(workspace));
+      refreshUndoButtons();
     }
-    blocklySlotSignature = slotSignature;
-    controller.syncCanvasSnapshot(Blockly.serialization.workspaces.save(workspace));
-    refreshUndoButtons();
   }
 
   highlightListeningSlot(workspace, s.listeningSlotId, s.listeningSourceBlockId);
@@ -3591,13 +3824,31 @@ installUrlLoadUi({
   },
 });
 
-bind("btn-undo", () => {
-  workspace.undo(false);
-  refreshUndoButtons();
-});
-bind("btn-redo", () => {
-  workspace.undo(true);
-  refreshUndoButtons();
+bind("btn-undo", () => performUndo(false));
+bind("btn-redo", () => performUndo(true));
+
+document.addEventListener("keydown", (ev) => {
+  if (editorMode !== "treemap") return;
+  if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+  const target = ev.target as HTMLElement | null;
+  if (
+    target &&
+    (target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA" ||
+      target.tagName === "SELECT" ||
+      target.isContentEditable ||
+      Boolean(target.closest(".cm-editor")))
+  ) {
+    return;
+  }
+  const key = ev.key.toLowerCase();
+  if (key === "z" && !ev.shiftKey) {
+    ev.preventDefault();
+    void performUndo(false);
+  } else if (key === "y" || (key === "z" && ev.shiftKey)) {
+    ev.preventDefault();
+    void performUndo(true);
+  }
 });
 bind("btn-open-canvas", () => openCanvasSnapshot());
 
@@ -6031,7 +6282,19 @@ function renderTestOutputTabs(s: ReturnType<WorkbenchController["getState"]>): v
   }
 }
 
+let lastTreemapValidationKey = "";
+
 function renderTestOutputValidation(s: ReturnType<WorkbenchController["getState"]>): void {
+  const errIds = currentValidationErrorIds(s);
+  const validationKey = errIds ? [...errIds].sort().join("|") : "";
+  if (validationKey !== lastTreemapValidationKey) {
+    lastTreemapValidationKey = validationKey;
+    if (editorMode === "treemap" && canonicalBlocklyState) {
+      canonicalDocIndex = indexDocument(canonicalBlocklyState, errIds);
+      renderTreemapAndModeBar();
+    }
+  }
+
   const entries: Array<{ text: string; line?: number }> = [];
   const result = s.testResult;
   const validation = s.activeExample
@@ -6387,18 +6650,20 @@ function installWorkbenchTestApi(): void {
       return true;
     },
     undo() {
-      workspace.undo(false);
-      refreshUndoButtons();
+      void performUndo(false);
     },
     redo() {
-      workspace.undo(true);
-      refreshUndoButtons();
+      void performUndo(true);
     },
     undoCount() {
-      return workspace.getUndoStack?.()?.length ?? 0;
+      return editorMode === "treemap"
+        ? (treemapCanUndo() ? 1 : 0)
+        : (workspace.getUndoStack?.()?.length ?? 0);
     },
     redoCount() {
-      return workspace.getRedoStack?.()?.length ?? 0;
+      return editorMode === "treemap"
+        ? (treemapCanRedo() ? 1 : 0)
+        : (workspace.getRedoStack?.()?.length ?? 0);
     },
     undoEventTypes() {
       return (workspace.getUndoStack?.() ?? []).map((event) => String(event.type ?? ""));
@@ -6414,7 +6679,8 @@ function installWorkbenchTestApi(): void {
     },
     loadBlocklyState(state: unknown) {
       const doc = migrateForEachSourceState(state) as BlocklyWorkspaceJson;
-      const idx = indexDocument(doc);
+      const s = controller.getState();
+      const idx = indexDocument(doc, currentValidationErrorIds(s));
       if (idx.totalBlocks > TREEMAP_AUTO_THRESHOLD && (idx.primaryRootId ?? idx.compositionId)) {
         runWithoutBlocklyEvents(() => {
           workspace.clear();
@@ -6432,6 +6698,11 @@ function installWorkbenchTestApi(): void {
         renderTreemapAndModeBar();
         refreshMappingSpecView(doc);
       }
+      controller.syncCanvasSnapshot(doc);
+      markCommitted();
+      chatServiceInstance?.resetHistoryForProject();
+      chatServiceInstance?.acceptLiveState();
+      refreshUndoButtons();
     },
   };
   // Some test helpers look for `globalThis.intehrgratorTestApi` rather than

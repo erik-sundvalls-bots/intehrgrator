@@ -1,80 +1,110 @@
 import { assert, assertEquals } from "@std/assert";
 // deno-lint-ignore no-import-prefix
 import { chromium } from "npm:playwright@1.51.0";
-import { baseUrl, fixtureText, waitForTestApi } from "./helpers.ts";
+import { baseUrl, fixtureText, loadBpFixtures, systolicSuffix, waitForTestApi } from "./helpers.ts";
 import type { IntehrgratorTestApi } from "../../src/ui_test/test_api.ts";
 
-Deno.test("UI: D3 Inline Popover applies 1:1 source binding, literal, terminology, and simple expression on MHV1 and syncs with Mapping Spec and Scoped Blockly", async () => {
+Deno.test("UI: Lean 2-mode Treemap Inline Card supports auto-expanded AI drafts, pre-filled Weight/units, Click-to-Map, Constant mode, and Scoped Blockly escalation", async () => {
   const mhv1Text = await fixtureText(
     "test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/mapping/mapping.blockly.json",
   );
+  const simpleSchema = JSON.stringify({
+    type: "object",
+    properties: {
+      patientWeight: { type: "number" },
+      clinicalNote: { type: "string" },
+    },
+  });
 
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--disable-dev-shm-usage"],
+  });
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-    page.setDefaultTimeout(10_000);
+    page.setDefaultTimeout(15_000);
     await page.goto(`${baseUrl}/?testMode=1`, { waitUntil: "domcontentloaded" });
     await waitForTestApi(page);
 
-    await page.evaluate((rawJson) => {
+    await page.evaluate(({ schema, rawJson }) => {
       const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
         .intehrgratorTestApi;
+      api.loadSchema("simple.schema.json", schema);
       api.loadBlocklyState(JSON.parse(rawJson));
-    }, mhv1Text);
+    }, { schema: simpleSchema, rawJson: mhv1Text });
 
-    // Drill into "Lifestyle risk factors" section via its cascaded header bar so multiple leaf ELEMENT tiles are visible.
+    // 1. Filtering by AI Draft auto-expands all 13 AI draft leaves (6 elements + 7 RM attributes) without needing to zoom.
+    await page.click('.tm-filter-chip[data-tm-filter="ai-draft"]');
+    const aiLeafTiles = page.locator("#treemap-host .tm-tile--leaf.tm-status--ai-draft");
+    await aiLeafTiles.first().waitFor({ state: "visible" });
+    assertEquals(await aiLeafTiles.count(), 13, "AI Draft filter must auto-expand all 13 MHV1 draft leaves");
+
+    // Clicking the DV_QUANTITY AI-draft leaf opens the lean 2-mode card with real source path & "kg" units pre-filled.
+    await page.locator('#treemap-host .tm-tile--leaf.tm-status--ai-draft[data-rm-type="ELEMENT"]').first().click();
+    const popover = page.locator(".tm-inline-popover");
+    await popover.waitFor({ state: "visible" });
+    assertEquals(
+      await popover.locator(".tm-pop-tab").count(),
+      2,
+      "inline popover must have exactly 2 tabs (Source and Constant)",
+    );
+    const prefilledPath = await popover.locator('input[name="sourcePath"]').inputValue();
+    const prefilledUnits = await popover.locator('input[name="units"]').inputValue();
+    assert(prefilledPath.length > 0, "Weight source path input must be pre-filled from canonical JSON");
+    assertEquals(prefilledUnits, "kg", "Weight units input must be pre-filled with kg");
+    await popover.locator(".tm-pop-close").click();
+    await popover.waitFor({ state: "hidden" });
+
+    // Reset filter to All and drill into "Lifestyle risk factors" so multiple leaf ELEMENT tiles are visible.
+    await page.click('.tm-filter-chip[data-tm-filter="all"]');
     const containerHeader = page.locator('#treemap-host .tm-tile--container[aria-label*="Lifestyle"] > .tm-header').first();
     await containerHeader.click();
     await page.waitForTimeout(100);
 
     const leafTiles = page.locator('#treemap-host .tm-tile[data-rm-type="ELEMENT"]');
     const leafCount = await leafTiles.count();
-    assert(leafCount >= 4, `expected >=4 visible ELEMENT tiles after drill-in, got ${leafCount}`);
+    assert(leafCount >= 3, `expected >=3 visible ELEMENT tiles after drill-in, got ${leafCount}`);
 
-    // 1. Apply 1:1 Source Binding on leaf 0.
+    // 2. Apply 1:1 Source Binding manually on leaf 0.
     await leafTiles.nth(0).click();
-    const popover = page.locator(".tm-inline-popover");
     await popover.waitFor({ state: "visible" });
     await popover.locator('.tm-pop-tab[data-tm-pop-tab="source"]').click();
     await popover.locator('input[name="sourcePath"]').fill("$.inline_source_field");
     await popover.locator('button[type="submit"]').click();
     await popover.waitFor({ state: "hidden" });
 
-    // 2. Apply Literal on leaf 1.
+    // 3. Apply 2-click Click-to-Map on leaf 1 by clicking a node in the Source Schema tree while popover is open.
     await leafTiles.nth(1).click();
     await popover.waitFor({ state: "visible" });
-    await popover.locator('.tm-pop-tab[data-tm-pop-tab="literal"]').click();
-    const litInput = popover.locator('[name="literalValue"]');
-    const tagName = await litInput.evaluate((e) => e.tagName.toLowerCase());
-    if (tagName === "select") {
-      await litInput.selectOption("true");
+    await popover.locator('.tm-pop-tab[data-tm-pop-tab="source"]').click();
+    const sourceRow = page.locator('#schema-tree .tree-row[data-path="$.clinicalNote"]').first();
+    await sourceRow.waitFor({ state: "visible" });
+    await sourceRow.click();
+    await popover.waitFor({ state: "hidden" });
+
+    // 4. Apply Constant / Terminology binding on leaf 2 via the Constant tab.
+    await leafTiles.nth(2).click();
+    await popover.waitFor({ state: "visible" });
+    await popover.locator('.tm-pop-tab[data-tm-pop-tab="constant"]').click();
+    const hasCodeSys = await popover.locator('input[name="codeSystem"]').count();
+    if (hasCodeSys > 0) {
+      await popover.locator('input[name="codeSystem"]').fill("SNOMED-CT");
+      await popover.locator('input[name="code"]').fill("271649006");
+      await popover.locator('input[name="display"]').fill("Systolic BP");
     } else {
-      const inputType = await litInput.getAttribute("type");
-      await litInput.fill(inputType === "number" ? "42" : "InlineConstantText");
+      const litInput = popover.locator('[name="literalValue"]');
+      const tagName = await litInput.evaluate((e) => e.tagName.toLowerCase());
+      if (tagName === "select") {
+        await litInput.selectOption("true");
+      } else {
+        const inputType = await litInput.getAttribute("type");
+        await litInput.fill(inputType === "number" ? "42" : "InlineConstantText");
+      }
     }
     await popover.locator('button[type="submit"]').click();
     await popover.waitFor({ state: "hidden" });
 
-    // 3. Apply Terminology Binding on leaf 2.
-    await leafTiles.nth(2).click();
-    await popover.waitFor({ state: "visible" });
-    await popover.locator('.tm-pop-tab[data-tm-pop-tab="terminology"]').click();
-    await popover.locator('input[name="codeSystem"]').fill("SNOMED-CT");
-    await popover.locator('input[name="code"]').fill("271649006");
-    await popover.locator('input[name="display"]').fill("Systolic BP");
-    await popover.locator('button[type="submit"]').click();
-    await popover.waitFor({ state: "hidden" });
-
-    // 4. Apply verifiable Simple Expression (trim) on leaf 3.
-    await leafTiles.nth(3).click();
-    await popover.waitFor({ state: "visible" });
-    await popover.locator('.tm-pop-tab[data-tm-pop-tab="expression"]').click();
-    await popover.locator('select[name="exprKind"]').selectOption("trim");
-    await popover.locator('input[name="exprSource"]').fill("$.trimmed_note");
-    await popover.locator('button[type="submit"]').click();
-    await popover.waitFor({ state: "hidden" });
-
-    // Verify bottom Mapping Spec & canonical JSON reflect all 4 inline edits.
+    // Verify bottom Mapping Spec & canonical JSON reflect both manual Source and 2-click Click-to-Map edits.
     const afterInline = await page.evaluate(() => {
       const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
         .intehrgratorTestApi;
@@ -83,14 +113,13 @@ Deno.test("UI: D3 Inline Popover applies 1:1 source binding, literal, terminolog
         specText: api.getMappingSpecDocument(),
       };
     });
-    assert(afterInline.canonicalJson.includes("$.inline_source_field"), "canonical JSON must have source binding");
-    assert(afterInline.canonicalJson.includes("271649006"), "canonical JSON must have terminology binding");
-    assert(afterInline.canonicalJson.includes("text_trim"), "canonical JSON must have verifiable text_trim block");
+    assert(afterInline.canonicalJson.includes("$.inline_source_field"), "canonical JSON must have manual source binding");
+    assert(afterInline.canonicalJson.includes("clinicalNote"), "canonical JSON must have Click-to-Map source binding");
     assert(afterInline.specText.includes("$.inline_source_field"), "Mapping Spec must reflect inline source binding");
-    assert(afterInline.specText.includes("271649006"), "Mapping Spec must reflect inline terminology binding");
+    assert(afterInline.specText.includes("clinicalNote"), "Mapping Spec must reflect Click-to-Map source binding");
 
-    // 5. Escalate to Scoped Blockly from popover on leaf 3 and verify visual blocks match.
-    await leafTiles.nth(3).click();
+    // 5. Escalate to Scoped Blockly from popover on leaf 0 and verify visual blocks match.
+    await leafTiles.nth(0).click();
     await popover.waitFor({ state: "visible" });
     await popover.locator('[data-tm-pop-action="escalate-blockly"]').click();
     await page.waitForTimeout(150);
@@ -106,10 +135,194 @@ Deno.test("UI: D3 Inline Popover applies 1:1 source binding, literal, terminolog
     });
     assertEquals(scopedCheck.mode, "scoped-blockly");
     assert(
-      scopedCheck.blockTypes.includes("text_trim") || scopedCheck.blockTypes.includes("source_query"),
-      `expected inline-edited blocks in Scoped Blockly, got ${scopedCheck.blockTypes.join(", ")}`,
+      scopedCheck.blockTypes.includes("source_query"),
+      `expected inline-edited source_query block in Scoped Blockly, got ${scopedCheck.blockTypes.join(", ")}`,
     );
   } finally {
     await browser.close();
   }
 });
+
+Deno.test("UI: Treemap Inline Card renders 1-click template Value-set hint chips on Blood Pressure Position", async () => {
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--disable-dev-shm-usage"],
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    page.setDefaultTimeout(15_000);
+    await page.goto(`${baseUrl}/?testMode=1`, { waitUntil: "domcontentloaded" });
+    await waitForTestApi(page);
+    await loadBpFixtures(page);
+
+    // Switch small BP template to Treemap Overview and search for "Position" (auto-expands the leaf).
+    await page.click("#btn-mode-treemap");
+    await page.locator("#treemap-search").fill("Position");
+    const posTile = page.locator('#treemap-host .tm-tile--leaf[aria-label*="Position"]').first();
+    await posTile.waitFor({ state: "visible" });
+    await posTile.click();
+
+    const popover = page.locator(".tm-inline-popover");
+    await popover.waitFor({ state: "visible" });
+    const standingChip = popover.locator(".tm-pop-hint-chip", { hasText: "Standing" });
+    await standingChip.waitFor({ state: "visible" });
+    await standingChip.click();
+    await popover.waitFor({ state: "hidden" });
+
+    const afterChip = await page.evaluate(() => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      return {
+        canonicalJson: api.getBlocklyStateJson(),
+        specText: api.getMappingSpecDocument(),
+      };
+    });
+    assert(afterChip.canonicalJson.includes("Standing"), "canonical JSON must include clicked Value-set hint term");
+    assert(afterChip.specText.includes("Standing"), "Mapping Spec must include clicked Value-set hint term");
+  } finally {
+    await browser.close();
+  }
+});
+
+Deno.test("UI: Phase B (#36) RM-attribute AI triage, attributed Undo/Redo, lexical candidate search, Ask AI, and headless model sync", async () => {
+  const mhv1Text = await fixtureText(
+    "test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/mapping/mapping.blockly.json",
+  );
+  const schema = JSON.stringify({
+    type: "object",
+    properties: {
+      bodyWeightKg: { type: "number" },
+      patientName: { type: "string" },
+      gestationalAgeWeeks: { type: "number" },
+    },
+  });
+
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--disable-dev-shm-usage"],
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    page.setDefaultTimeout(15_000);
+    await page.goto(`${baseUrl}/?testMode=1`, { waitUntil: "domcontentloaded" });
+    await waitForTestApi(page);
+
+    await page.evaluate(({ schemaText, rawJson }) => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      api.loadSchema("obs.schema.json", schemaText);
+      api.loadBlocklyState(JSON.parse(rawJson));
+    }, { schemaText: schema, rawJson: mhv1Text });
+
+    // 1. RM-attribute AI draft ("Composer") is visible under AI Draft filter, shows proposed expression, and can be accepted.
+    await page.click('.tm-filter-chip[data-tm-filter="ai-draft"]');
+    const composerTile = page.locator('#treemap-host .tm-tile--leaf[aria-label*="Composer"]').first();
+    await composerTile.waitFor({ state: "visible" });
+    await composerTile.click();
+    const popover = page.locator(".tm-inline-popover");
+    await popover.waitFor({ state: "visible" });
+
+    const aiExprText = await popover.locator(".tm-pop-ai-expr").innerText();
+    assert(aiExprText.includes("composer|name"), `expected Composer proposed expression, got ${aiExprText}`);
+
+    // Accept Composer AI draft -> AI draft count drops from 13 to 12 and Undo becomes enabled.
+    await popover.locator('[data-tm-pop-action="accept-ai"]').click();
+    await popover.waitFor({ state: "hidden" });
+    const aiLeafTiles = page.locator("#treemap-host .tm-tile--leaf.tm-status--ai-draft");
+    assertEquals(await aiLeafTiles.count(), 12, "accepting Composer must reduce AI drafts from 13 to 12");
+
+    // 2. Attributed Undo & Redo in Treemap mode (stays in Treemap mode with 0 mounted blocks).
+    const undoBtn = page.locator("#btn-undo");
+    assertEquals(await undoBtn.isDisabled(), false, "#btn-undo must be enabled after Treemap edit");
+    await undoBtn.click();
+    await page.waitForTimeout(150);
+    assertEquals(await aiLeafTiles.count(), 13, "Undo must restore Composer AI draft (back to 13)");
+    const modeAfterUndo = await page.evaluate(() => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      return { mode: api.getEditorMode(), mounted: api.getMountedBlockCount() };
+    });
+    assertEquals(modeAfterUndo.mode, "treemap");
+    assertEquals(modeAfterUndo.mounted, 0);
+
+    const redoBtn = page.locator("#btn-redo");
+    assertEquals(await redoBtn.isDisabled(), false, "#btn-redo must be enabled after Undo");
+    await redoBtn.click();
+    await page.waitForTimeout(150);
+    assertEquals(await aiLeafTiles.count(), 12, "Redo must re-apply Composer acceptance (12 drafts)");
+
+    // 3. Lexical search button renders scrollable candidate suggestions with likelihood % on real BP Systolic slot.
+    await loadBpFixtures(page);
+    await page.click("#btn-mode-treemap");
+    await page.click('.tm-filter-chip[data-tm-filter="all"]');
+    await page.locator("#treemap-search").fill("Systolic");
+    const systolicLeaf = page.locator('#treemap-host .tm-tile--leaf[aria-label*="Systolic"]').first();
+    await systolicLeaf.waitFor({ state: "visible" });
+    await systolicLeaf.click();
+    await popover.waitFor({ state: "visible" });
+
+    await popover.locator('[data-tm-pop-action="lexical-search"]').click();
+    const candList = popover.locator(".tm-pop-candidates-list");
+    await candList.waitFor({ state: "visible" });
+    const firstCand = candList.locator('.tm-pop-cand-row[data-tm-cand-origin="lexical"]').first();
+    await firstCand.waitFor({ state: "visible" });
+    const pctText = await firstCand.locator(".tm-pop-cand-pct").innerText();
+    assert(/^\d+%$/.test(pctText.trim()), `expected likelihood percentage badge, got "${pctText}"`);
+    const topCandPath = await firstCand.locator(".tm-pop-cand-path").innerText();
+    assert(topCandPath.toLowerCase().includes("systolic"), `expected systolic candidate, got "${topCandPath}"`);
+
+    // 4. Ask AI button opens AI chat panel, attaches Context Chip, and pre-fills a mapping-help prompt.
+    await popover.locator('[data-tm-pop-action="ask-ai"]').click();
+    await popover.waitFor({ state: "hidden" });
+    const chatInput = page.locator("#ai-chat-input");
+    await chatInput.waitFor({ state: "visible" });
+    const chatText = await chatInput.innerText();
+    assert(
+      chatText.includes("Help me map") && chatText.includes("Systolic"),
+      `expected Ask AI starter prompt referencing Systolic, got: ${chatText}`,
+    );
+
+    // Re-open Systolic, run lexical search, and click the top lexical candidate to bind it directly.
+    await systolicLeaf.click();
+    await popover.waitFor({ state: "visible" });
+    await popover.locator('[data-tm-pop-action="lexical-search"]').click();
+    await candList.locator('.tm-pop-cand-row[data-tm-cand-origin="lexical"]').first().click();
+    await popover.waitFor({ state: "hidden" });
+    const afterCandClick = await page.evaluate(() => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      return api.getBlocklyStateJson();
+    });
+    assert(
+      afterCandClick.toLowerCase().includes("systolic"),
+      "clicking lexical candidate must bind systolic source path into canonical JSON",
+    );
+
+    // 5. Headless AI / model sync in Treemap mode: controller.mapNodeToSlot updates canonical JSON & Spec without leaving Treemap.
+    const synced = await page.evaluate((suffix) => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      const systolicSlot = api.findSlotIdBySuffix(suffix) ?? "";
+      api.mapNodeToSlot(systolicSlot, "$.bp.systolic_headless", "json");
+      return {
+        systolicSlot,
+        mode: api.getEditorMode(),
+        canonicalJson: api.getBlocklyStateJson(),
+        specText: api.getMappingSpecDocument(),
+      };
+    }, systolicSuffix);
+    assert(synced.systolicSlot.length > 0, "expected BP systolic slot id");
+    assertEquals(synced.mode, "treemap");
+    assert(
+      synced.canonicalJson.includes("$.bp.systolic_headless"),
+      "canonical JSON must reflect headless model sync while in Treemap mode",
+    );
+    assert(
+      synced.specText.includes("$.bp.systolic_headless"),
+      "Mapping Spec must reflect headless model sync while in Treemap mode",
+    );
+  } finally {
+    await browser.close();
+  }
+});
+

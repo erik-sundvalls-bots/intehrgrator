@@ -11,14 +11,23 @@
  */
 import type { DocumentIndex, TileStatus } from "../core/slice_engine.ts";
 import type { SkeletonNode } from "../types/mod.ts";
+import { leaseCovers, type SlotLease } from "../agent/leases.ts";
+import { leaseColor } from "../blockly/lease_markers.ts";
 import {
   buildTreemapHierarchy,
   computeCascadedTreemapLayout,
+  isOpenEhrRmType,
   type ComputedTreemapTile,
   type TreemapDatum,
   type TreemapOuterLayout,
   type TreemapStatusFilter,
 } from "./hierarchy.ts";
+
+export interface AiBulkTriageMeta {
+  label: string;
+  count: number;
+  minConfidence?: number;
+}
 
 export interface TreemapRendererCallbacks {
   /** Called when the user clicks a container header to zoom/drill in. */
@@ -30,7 +39,12 @@ export interface TreemapRendererCallbacks {
   /** Called when the user clicks an unscaffolded-optional ghost tile in Sparse mode. */
   onGhostClick?: (datum: TreemapDatum, anchorEl: HTMLElement) => void;
   /** Called when the user clicks Accept/Reject AI triage on a tile or container. */
-  onAiTriage?: (nodeId: string, action: "accept" | "reject", bulk: boolean) => void;
+  onAiTriage?: (
+    nodeId: string,
+    action: "accept" | "reject",
+    bulk: boolean,
+    meta?: AiBulkTriageMeta,
+  ) => void;
   /** Called with a concise single-line summary while hovering a tile, or `null` when leaving. */
   onHoverStatus?: (text: string | null) => void;
 }
@@ -44,6 +58,12 @@ export interface TreemapRenderState {
   sparseFullSkeleton?: SkeletonNode[] | null;
   showAiBulkActions?: boolean;
   outerLayout?: TreemapOuterLayout;
+  /** Optional depth cap (defaults to `Infinity` so all levels expand). */
+  maxDepth?: number;
+  /** Optional slotId -> author displayName map for ADR 0014 AI-author badges. */
+  aiAuthorBySlot?: ReadonlyMap<string, string>;
+  /** Active MCP agent slot leases to highlight on Treemap tiles (S-15). */
+  leases?: readonly SlotLease[];
 }
 
 const STATUS_GLYPH: Record<TileStatus, string> = {
@@ -282,13 +302,77 @@ export function createTreemapRenderer(
     callbacks.onHoverStatus?.(null);
   });
 
+  function hasHiddenAiDrafts(
+    datum: TreemapDatum,
+    depth: number,
+    maxDepth: number,
+  ): boolean {
+    for (const child of datum.children) {
+      if (child.isLeaf || child.children.length === 0) continue;
+      const childDepth = depth + 1;
+      const childIsBlob = collapsedIds.has(child.id) || childDepth >= maxDepth;
+      if (childIsBlob) {
+        if (child.counts.aiDraftLeaves > 0) return true;
+      } else if (hasHiddenAiDrafts(child, childDepth, maxDepth)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function lowestAiConfidence(datum: TreemapDatum): number | undefined {
+    let min: number | undefined;
+    function walk(node: TreemapDatum): void {
+      if (node.hasAiDraft && typeof node.aiConfidence === "number") {
+        min = min === undefined ? node.aiConfidence : Math.min(min, node.aiConfidence);
+      }
+      for (const child of node.children) walk(child);
+    }
+    walk(datum);
+    return min;
+  }
+
+  function resolveAiAuthor(
+    d: TreemapDatum,
+    aiAuthorBySlot?: ReadonlyMap<string, string>,
+  ): string | undefined {
+    if (d.aiAuthor) return d.aiAuthor;
+    if (!aiAuthorBySlot || !d.slotId) return undefined;
+    const direct = aiAuthorBySlot.get(d.slotId);
+    if (direct) return direct;
+    const norm = d.slotId.replace(/\/{2,}/g, "/");
+    for (const [k, v] of aiAuthorBySlot.entries()) {
+      const nk = k.replace(/\/{2,}/g, "/");
+      if (nk === norm || nk.startsWith(`${norm}/value`)) return v;
+    }
+    return undefined;
+  }
+
+  function resolveTileLease(
+    d: TreemapDatum,
+    leases?: readonly SlotLease[],
+  ): SlotLease | undefined {
+    if (!leases?.length || !d.slotId) return undefined;
+    for (const lease of leases) {
+      if (leaseCovers(lease, d.slotId)) return lease;
+      const normSlot = d.slotId.replace(/\/{2,}/g, "/");
+      const normLease = lease.slotId.replace(/\/{2,}/g, "/");
+      if (normSlot === normLease || normLease.startsWith(`${normSlot}/value`)) return lease;
+    }
+    return undefined;
+  }
+
   function renderTileElement(
     tile: ComputedTreemapTile,
     state: TreemapRenderState,
+    openEhrTree: boolean,
+    maxDepth: number,
   ): HTMLElement {
     const d = tile.datum;
     const rmAccent = RM_COLOR[d.rmType] ?? "#5c675f";
-    const showOrder = !d.isGhost && tile.siblingCount > 1;
+    const showOrder = !d.isGhost && tile.siblingCount > 1 && (!openEhrTree || tile.depth === 1);
+    const aiAuthor = !d.isGhost ? resolveAiAuthor(d, state.aiAuthorBySlot) : undefined;
+    const activeLease = !d.isGhost ? resolveTileLease(d, state.leases) : undefined;
 
     const el = document.createElement("div");
     el.className = [
@@ -301,10 +385,14 @@ export function createTreemapRenderer(
       `tm-status--${d.status}`,
       `tm-depth--${Math.min(tile.depth, 4)}`,
       state.selectedBlockId === d.id ? "tm-tile--selected" : "",
+      activeLease ? "tm-tile--leased" : "",
     ].filter(Boolean).join(" ");
     el.dataset.blockId = d.id;
     el.dataset.rmType = d.rmType;
     el.dataset.status = d.status;
+    if (d.slotId) el.dataset.slotId = d.slotId;
+    if (aiAuthor) el.dataset.aiAuthor = aiAuthor;
+    if (activeLease) el.dataset.leasedBy = activeLease.displayName;
     if (showOrder) {
       el.dataset.siblingIndex = String(tile.siblingIndex);
       el.dataset.siblingCount = String(tile.siblingCount);
@@ -316,7 +404,11 @@ export function createTreemapRenderer(
     el.style.top = `${tile.y0}px`;
     el.style.width = `${tile.cardW}px`;
     el.style.height = `${tile.cardH}px`;
+    el.style.zIndex = String(Math.min(tile.depth, 18));
     el.style.setProperty("--tm-rm-color", rmAccent);
+    if (activeLease) {
+      el.style.setProperty("--tm-lease-color", leaseColor(activeLease));
+    }
     const orderAria = showOrder ? `, #${tile.siblingIndex} of ${tile.siblingCount}` : "";
     el.setAttribute(
       "aria-label",
@@ -352,9 +444,41 @@ export function createTreemapRenderer(
     title.className = "tm-title";
     title.textContent = d.label;
 
+    const appendBadges = (target: HTMLElement) => {
+      if (d.hasLoop) {
+        const b = document.createElement("span");
+        b.className = "tm-logic-badge tm-logic-badge--loop";
+        b.textContent = "↻";
+        b.title = "Wrapped in a For each list loop";
+        target.append(b);
+      }
+      if (d.hasCondition) {
+        const b = document.createElement("span");
+        b.className = "tm-logic-badge tm-logic-badge--cond";
+        b.textContent = "?";
+        b.title = "Guarded by an Include when condition";
+        target.append(b);
+      }
+      if (aiAuthor) {
+        const b = document.createElement("span");
+        b.className = "tm-ai-author-badge";
+        b.textContent = "AI";
+        b.title = `Written by ${aiAuthor}`;
+        target.append(b);
+      }
+      if (activeLease) {
+        const b = document.createElement("span");
+        b.className = "tm-lease-badge";
+        b.textContent = `🔒 ${activeLease.displayName}`;
+        b.title = `Leased by ${activeLease.displayName}${activeLease.subtree ? " (subtree)" : ""}`;
+        target.append(b);
+      }
+    };
+
     if (isHeaderRow) {
       if (orderBadge) header.append(orderBadge);
       header.append(glyph, title);
+      appendBadges(header);
       if (!d.isGhost && d.counts.totalLeaves > 0) {
         const stat = document.createElement("span");
         stat.className = "tm-stat";
@@ -367,15 +491,26 @@ export function createTreemapRenderer(
         const actions = document.createElement("span");
         actions.className = "tm-header-actions";
 
-        if (state.showAiBulkActions && d.counts.aiDraftLeaves > 0 && callbacks.onAiTriage) {
+        const canBulkAccept = state.showAiBulkActions &&
+          d.counts.aiDraftLeaves > 0 &&
+          Boolean(callbacks.onAiTriage) &&
+          !hasHiddenAiDrafts(d, tile.depth, maxDepth);
+        if (canBulkAccept) {
+          const minConfidence = lowestAiConfidence(d);
           const acceptBtn = document.createElement("button");
           acceptBtn.type = "button";
           acceptBtn.className = "tm-action-btn tm-action-btn--accept";
-          acceptBtn.title = "Accept all AI drafts in this section";
+          acceptBtn.title = minConfidence !== undefined
+            ? `Accept ${d.counts.aiDraftLeaves} visible AI draft(s) in ${d.label} (lowest ${minConfidence}%)`
+            : `Accept ${d.counts.aiDraftLeaves} visible AI draft(s) in ${d.label}`;
           acceptBtn.textContent = "✓ AI";
           acceptBtn.addEventListener("click", (e) => {
             e.stopPropagation();
-            callbacks.onAiTriage?.(d.id, "accept", true);
+            callbacks.onAiTriage?.(d.id, "accept", true, {
+              label: d.label,
+              count: d.counts.aiDraftLeaves,
+              minConfidence,
+            });
           });
           actions.append(acceptBtn);
         }
@@ -411,6 +546,7 @@ export function createTreemapRenderer(
       topRow.className = "tm-leaf-row";
       if (orderBadge) topRow.append(orderBadge);
       topRow.append(glyph, title);
+      appendBadges(topRow);
       header.append(topRow);
       if (d.mappingSummary) {
         const sub = document.createElement("div");
@@ -512,11 +648,13 @@ export function createTreemapRenderer(
       return;
     }
 
-    // At template root, cap depth at 3 (SECTION -> ENTRY -> CLUSTER blobs) for crisp overview;
-    // when zoomed into a SECTION/ENTRY/CLUSTER, expand deeper to reveal all leaf ELEMENTs.
-    const rootId = state.index.primaryRootId ?? state.index.compositionId;
-    const maxDepth = state.zoomRootId && state.zoomRootId !== rootId ? 5 : 3;
+    // Expand all nesting levels by default (Infinity) so every leaf is directly
+    // clickable and zero matches are ever hidden; callers can still pass a finite
+    // `state.maxDepth` (e.g. a future overview depth slider) when unfiltered.
+    const isFiltered = Boolean(state.query.trim()) || state.statusFilter !== "all";
+    const maxDepth = isFiltered ? Infinity : (state.maxDepth ?? Infinity);
     const outerLayout: TreemapOuterLayout = state.outerLayout ?? "columns";
+    const openEhrTree = isOpenEhrRmType(rootDatum.rmType);
     const sb = measureScrollbarSize();
 
     // Deterministic scrollbar decision:
@@ -582,12 +720,15 @@ export function createTreemapRenderer(
 
     const frag = document.createDocumentFragment();
     for (const tile of layout.tiles) {
-      if (!tile.datum.isGhost && tile.siblingCount > 1 && tile.parentId) {
+      const showOrder = !tile.datum.isGhost &&
+        tile.siblingCount > 1 &&
+        (!openEhrTree || tile.depth === 1);
+      if (showOrder && tile.parentId) {
         const list = siblingsByParent.get(tile.parentId);
         if (list) list.push(tile);
         else siblingsByParent.set(tile.parentId, [tile]);
       }
-      const tileEl = renderTileElement(tile, state);
+      const tileEl = renderTileElement(tile, state, openEhrTree, maxDepth);
       tileElementsById.set(tile.datum.id, tileEl);
       frag.append(tileEl);
     }

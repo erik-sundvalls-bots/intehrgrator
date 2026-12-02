@@ -240,3 +240,124 @@ Deno.test("computeCascadedTreemapLayout defaults to columns mode ordering outerm
   assert(cols.naturalWidth > 960, `expected columns to extend horizontally for sideways scrolling (${cols.naturalWidth})`);
 });
 
+Deno.test("isOpenEhrRmType distinguishes openEHR vs XML/JSON Schema and default maxDepth=Infinity expands all leaves without depth caps", async () => {
+  const { isOpenEhrRmType } = await import("@intehrgrator/treemap/mod.ts");
+  assertEquals(isOpenEhrRmType("COMPOSITION"), true);
+  assertEquals(isOpenEhrRmType("SECTION"), true);
+  assertEquals(isOpenEhrRmType("OBSERVATION"), true);
+  assertEquals(isOpenEhrRmType("XML_ELEMENT"), false);
+  assertEquals(isOpenEhrRmType("JSON_OBJECT"), false);
+
+  const doc = JSON.parse(await Deno.readTextFile(MHV1_MAPPING_URL)) as BlocklyWorkspaceJson;
+  const idx = indexDocument(doc);
+  const fullRoot = buildTreemapHierarchy(idx)!;
+  const fullExpanded = computeCascadedTreemapLayout(fullRoot, 1200, 600, {
+    outerLayout: "columns",
+  });
+  assertEquals(
+    fullExpanded.tiles.filter((t) => t.isBlob).length,
+    0,
+    "default maxDepth=Infinity must expand all nesting levels (depth 7 on MHV1) with zero depth-capped blobs",
+  );
+
+  const aiFiltered = buildTreemapHierarchy(idx, {
+    filter: { statusFilter: "ai-draft" },
+  })!;
+  const expanded = computeCascadedTreemapLayout(aiFiltered, 1200, 600, {
+    outerLayout: "columns",
+  });
+  const aiLeafTiles = expanded.tiles.filter((t) => !t.isContainer && !t.isBlob && t.datum.hasAiDraft);
+  assertEquals(aiLeafTiles.length, 13, "all 13 MHV1 AI drafts (6 elements + 7 RM attributes) must be visible leaf tiles");
+});
+
+Deno.test("Phase B (#36): buildTreemapHierarchy propagates hasLoop / hasCondition and scoreLexicalCandidates ranks source fields", async () => {
+  const { scoreLexicalCandidates } = await import("@intehrgrator/treemap/mod.ts");
+
+  const doc: BlocklyWorkspaceJson = {
+    blocks: {
+      languageVersion: 0,
+      blocks: [
+        {
+          type: "composition",
+          id: "comp_1",
+          fields: { NAME: "Visit" },
+          inputs: {
+            ATTR_content: {
+              block: {
+                type: "for_each_list",
+                id: "loop_1",
+                inputs: {
+                  DO: {
+                    block: {
+                      type: "observation",
+                      id: "obs_loop",
+                      fields: { NAME: "Repeated Obs" },
+                      inputs: {
+                        ATTR_data: {
+                          block: {
+                            type: "include_when",
+                            id: "cond_1",
+                            inputs: {
+                              DO: {
+                                block: {
+                                  type: "element",
+                                  id: "el_cond",
+                                  fields: { NAME: "Conditional Element", VALUE_RM_TYPE: "DV_TEXT" },
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    },
+  };
+
+  const root = buildTreemapHierarchy(indexDocument(doc))!;
+  assertEquals(root.children.length, 1);
+  assertEquals(root.children[0].id, "obs_loop");
+  assertEquals(root.children[0].hasLoop, true, "FOR_EACH_LIST must mark lifted child with hasLoop");
+  assertEquals(root.children[0].children[0].id, "el_cond");
+  assertEquals(
+    root.children[0].children[0].hasCondition,
+    true,
+    "INCLUDE_WHEN must mark lifted child with hasCondition",
+  );
+
+  // Lexical search: Swedish diacritics + datatype compatibility + parent context.
+  const candidates = scoreLexicalCandidates(
+    {
+      label: "Graviditetslängd",
+      slotId: "/content[openEHR-EHR-OBSERVATION.gestation]/data/items[at0001]",
+      rmType: "DV_QUANTITY",
+      contextLabels: ["Partogram", "Graviditet"],
+    },
+    [
+      { path: "$.patient.namn", label: "namn", type: "string" },
+      { path: "$.partogram.graviditetslangd_veckor", label: "graviditetslangd_veckor", type: "number" },
+      { path: "$.graviditet.langd", label: "langd", type: "string" },
+      { path: "$.visit.date", label: "date", type: "string" },
+    ],
+  );
+  assert(candidates.length >= 1, "expected lexical matches for Graviditetslängd");
+  assertEquals(
+    candidates[0].sourcePath,
+    "$.partogram.graviditetslangd_veckor",
+    "Swedish diacritic folding + context + numeric type should rank graviditetslangd_veckor first",
+  );
+  assert(
+    candidates[0].likelihoodPct >= 65 && candidates[0].likelihoodPct <= 99,
+    `expected likelihood in [65, 99], got ${candidates[0].likelihoodPct}`,
+  );
+  assertEquals(candidates[0].origin, "lexical");
+});
+
+
+
