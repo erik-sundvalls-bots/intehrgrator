@@ -30,8 +30,8 @@ Try it with the Example Set **Obstetric MHV1 generic entry (Simplified FLAT, Web
 
 ## Find what to map
 
-- **Search** (*Search label, archetype, path…*) keeps the tiles whose label, archetype or path matches, and automatically expands matching leaves so you can click them directly.
-- The **filter chips** keep tiles by status and auto-expand matching leaves: **All**, **⚠ Mandatory Missing**, **○ Unmapped**, **✦ AI Draft** and **✓ Mapped**. **⚠ Mandatory Missing** flags genuinely required slots (unconditionally mandatory paths and mandatory fields inside sections you have started mapping) rather than unmapped optional sections.
+- **Search** (*Search label, archetype, path…*) keeps the tiles whose label, archetype or path matches, and their parents. Every nesting level is expanded by default so matching leaves are immediately clickable.
+- The **filter chips** keep tiles by status: **All**, **⚠ Mandatory Missing**, **○ Unmapped**, **✦ AI Draft** and **✓ Mapped**. **⚠ Mandatory Missing** flags genuinely required slots (unconditionally mandatory paths and mandatory fields inside sections you have started mapping) rather than unmapped optional sections.
 - **Columns** (the default) lists the outermost tiles top to bottom in columns, in output order; scroll sideways for more. **Pack** fills the available space instead, which shows more at once but loses the reading order.
 
 <img src="../assets/tutorial/treemap-filter.png" width="760" alt="The same overview filtered with Mandatory Missing: only tiles with a warning triangle remain" />

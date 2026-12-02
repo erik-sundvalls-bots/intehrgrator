@@ -608,7 +608,7 @@ export function computeCascadedTreemapLayout(
     return { tiles: [], contentWidth: 0, contentHeight: 0, naturalWidth: 0, naturalHeight: 0 };
   }
 
-  const maxDepth = options?.maxDepth ?? 3;
+  const maxDepth = options?.maxDepth ?? Infinity;
   const P = options?.cascadeOffset ?? CASCADE_OFFSET;
   const g = options?.gap ?? 3;
   const leafMax = options?.leafMaxWidth ?? 220;
@@ -845,7 +845,7 @@ export function computeTreemapLayout(
   rootDatum: TreemapDatum,
   width: number,
   height: number,
-  maxDepth = 3,
+  maxDepth = Infinity,
 ): ComputedTreemapTile[] {
   return computeCascadedTreemapLayout(rootDatum, width, height, { maxDepth }).tiles;
 }
