@@ -378,3 +378,118 @@ Deno.test("Pre-scaffolding Full vs Sparse (mandatory only) produces expected nod
   assertEquals(state.scaffoldMode, "sparse");
   assertEquals(countNodes(state.skeleton), fullCount, "Target schema tab must retain full template");
 });
+
+Deno.test("indexDocument honest mandatory rollup: unmapped optional branches stay unmapped while active branches flag missing mandatory fields", async () => {
+  const synthetic: BlocklyWorkspaceJson = {
+    blocks: {
+      languageVersion: 0,
+      blocks: [
+        {
+          type: "composition",
+          id: "comp_1",
+          fields: { NAME: "Visit" },
+          inputs: {
+            ATTR_content: {
+              block: {
+                // Unmapped optional section containing a locally mandatory element -> stays unmapped.
+                type: "section",
+                id: "sec_opt_empty",
+                fields: { NAME: "Optional Empty", MANDATORY: "" },
+                inputs: {
+                  ATTR_items: {
+                    block: {
+                      type: "element",
+                      id: "el_local_mand",
+                      fields: { NAME: "Local Mand", MANDATORY: "1" },
+                    },
+                  },
+                },
+                next: {
+                  block: {
+                    // Partially mapped optional section -> active, so missing mandatory child flags mandatory-missing.
+                    type: "section",
+                    id: "sec_opt_active",
+                    fields: { NAME: "Optional Active", MANDATORY: "" },
+                    inputs: {
+                      ATTR_items: {
+                        block: {
+                          type: "element",
+                          id: "el_mapped",
+                          fields: { NAME: "Mapped", MANDATORY: "" },
+                          inputs: {
+                            VALUE: {
+                              block: {
+                                type: "source_query",
+                                id: "sq_1",
+                                fields: { EXPRESSION: "$.a" },
+                              },
+                            },
+                          },
+                          next: {
+                            block: {
+                              type: "element",
+                              id: "el_active_mand",
+                              fields: { NAME: "Missing Mand", MANDATORY: "1" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                    next: {
+                      block: {
+                        // Unconditionally mandatory section -> active even when empty.
+                        type: "section",
+                        id: "sec_mand",
+                        fields: { NAME: "Required Section", MANDATORY: "1" },
+                        inputs: {
+                          ATTR_items: {
+                            block: {
+                              type: "element",
+                              id: "el_req_mand",
+                              fields: { NAME: "Required Leaf", MANDATORY: "1" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    },
+  };
+
+  const sIdx = indexDocument(synthetic);
+  assertEquals(sIdx.nodes.get("sec_opt_empty")?.status, "unmapped");
+  assertEquals(sIdx.nodes.get("sec_opt_empty")?.counts.mandatoryMissingLeaves, 0);
+  assertEquals(sIdx.nodes.get("el_local_mand")?.status, "unmapped");
+
+  assertEquals(sIdx.nodes.get("sec_opt_active")?.status, "mandatory-missing");
+  assertEquals(sIdx.nodes.get("sec_opt_active")?.counts.mandatoryMissingLeaves, 1);
+  assertEquals(sIdx.nodes.get("el_active_mand")?.status, "mandatory-missing");
+
+  assertEquals(sIdx.nodes.get("sec_mand")?.status, "mandatory-missing");
+  assertEquals(sIdx.nodes.get("sec_mand")?.counts.mandatoryMissingLeaves, 1);
+  assertEquals(sIdx.nodes.get("el_req_mand")?.status, "mandatory-missing");
+  assertEquals(sIdx.nodes.get("comp_1")?.counts.mandatoryMissingLeaves, 2);
+
+  // Verify on real MHV1: unmapped optional "Social summary" is calm unmapped, not mandatory-missing.
+  const mhv1 = await loadMhv1MappingJson();
+  const idx = indexDocument(mhv1);
+  const socialSummary = [...idx.nodes.values()].find(
+    (n) => n.rmType === "SECTION" && n.label === "Social summary",
+  );
+  assert(socialSummary !== undefined, "expected Social summary section in MHV1");
+  assertEquals(socialSummary.status, "unmapped");
+  assertEquals(socialSummary.counts.mandatoryMissingLeaves, 0);
+
+  const comp = idx.nodes.get(idx.compositionId!)!;
+  assert(
+    comp.counts.mandatoryMissingLeaves > 0 && comp.counts.mandatoryMissingLeaves < 40,
+    `expected genuine MHV1 mandatory-missing count between 1 and 39, got ${comp.counts.mandatoryMissingLeaves}`,
+  );
+});
+

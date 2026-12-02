@@ -22,16 +22,16 @@ Try it with the Example Set **Obstetric MHV1 generic entry (Simplified FLAT, Web
 
 ## Read the tiles
 
-- A **container tile** (SECTION, ENTRY, CLUSTER, or an XML/JSON element with children) has a header: its order number, a status glyph, the label, a **done/total** count of its leaves, **Blockly ↗**, and **−** to collapse it to a small blob.
+- A **container tile** (SECTION, ENTRY, CLUSTER, or an XML/JSON element with children) has a header: its status glyph, the label, and a **done/total** count of its leaves. Hover or focus the container to reveal **Blockly ↗** and **−** (collapse to a small blob).
 - A **leaf tile** is one value slot (an ELEMENT, or a field of an XML or JSON target).
 - The colour of the left edge follows the reference-model type. The glyph is the mapping status: **○** unmapped, **⚠** mandatory and still missing, **✦** an AI draft, **✓** mapped, **✕** a validation error, and **+** an optional node that is not scaffolded (Sparse mode, below).
-- The small numbers (1, 2, 3…) are the order in which siblings are written to the output, the same top-to-bottom order as Blockly. Hover a number to highlight its siblings.
+- Small numbers (1, 2, 3…) show output order — on top-level sections in openEHR templates, and at every level in XML / JSON Schema targets where sibling order matters. Hover a number to highlight its siblings.
 - Hover any tile to see a one-line summary in the status bar, such as `Height/Length (OBSERVATION) · #2/4 · ○ Unmapped · Optional`.
 
 ## Find what to map
 
-- **Search** (*Search label, archetype, path…*) keeps the tiles whose label, archetype or path matches, and their parents.
-- The **filter chips** keep tiles by status: **All**, **⚠ Mandatory Missing**, **○ Unmapped**, **✦ AI Draft** and **✓ Mapped**. **⚠ Mandatory Missing** is the to-do list for a valid instance.
+- **Search** (*Search label, archetype, path…*) keeps the tiles whose label, archetype or path matches, and automatically expands matching leaves so you can click them directly.
+- The **filter chips** keep tiles by status and auto-expand matching leaves: **All**, **⚠ Mandatory Missing**, **○ Unmapped**, **✦ AI Draft** and **✓ Mapped**. **⚠ Mandatory Missing** flags genuinely required slots (unconditionally mandatory paths and mandatory fields inside sections you have started mapping) rather than unmapped optional sections.
 - **Columns** (the default) lists the outermost tiles top to bottom in columns, in output order; scroll sideways for more. **Pack** fills the available space instead, which shows more at once but loses the reading order.
 
 <img src="../assets/tutorial/treemap-filter.png" width="760" alt="The same overview filtered with Mandatory Missing: only tiles with a warning triangle remain" />
@@ -42,24 +42,22 @@ Click a container header to zoom into it. The breadcrumb under the controls show
 
 ## Map a leaf in place
 
-Click a leaf tile. An inline editor opens next to it, and the Mapping Spec scrolls to the same slot. It has four mapping options:
+Click a leaf tile. An inline editor opens next to it, pre-filled with any existing mapping, and the Mapping Spec scrolls to the same slot. If the template defines allowed codes or units for that slot, one-click chips appear at the top of the card. The card has two tabs:
 
 | Tab | What it writes |
 |-----|----------------|
-| **Source** | A source query. Type a path (`$.patient.weight`, an XPath), pick a field from the list, or drag a node from the Source pane onto the field. **Apply Source Binding**. |
-| **Literal** | A constant of the slot's data type (text, number, date, boolean). **Apply Literal**. |
-| **Terminology** | A coded value: code system, code and display term. **Apply Terminology Binding**. |
-| **Expression** | One small, checkable expression: **Trim whitespace**, **Unit scale / offset**, **Fallback default**, or **Join two fields**. **Apply Expression**. |
+| **Source** | A source query. Click any field in the Source pane while the card is open to bind it in one click, drag a node onto the input, or type/pick a path (`$.patient.weight`, an XPath). For `DV_QUANTITY` slots, you can edit the **Units** inline too. **Apply Source Binding**. |
+| **Constant** | A constant matching the slot's data type — text, number (plus **Units** for `DV_QUANTITY`), boolean, or terminology code system, code and display term (**Constant / Code** for `DV_CODED_TEXT`). **Apply Constant** / **Apply Terminology Binding**. |
 
-**Clear** removes the mapping on that slot. **Edit in Scoped Blockly →** opens the slot's section in Blockly. When the slot already holds logic that these tabs cannot show (a loop, a decision table, a Function call), the editor warns **Complex Blockly logic** and does not replace it unless you tick **Allow replacing complex logic from inline editor**. Usually you want Scoped Blockly instead.
+**Clear** removes the mapping on that slot. For expressions, lookups, or conditionals, click **Edit in Scoped Blockly →** to open the slot's section in Blockly. When the slot already holds complex logic (a loop, a decision table, a Function call), the editor warns **Complex Blockly logic** and does not replace it unless you tick **Allow replacing complex logic from inline editor**. Usually you want Scoped Blockly instead.
 
-<img src="../assets/tutorial/treemap-inline-editor.png" width="760" alt="Inline editor on the Description leaf: DV_TEXT, Mandatory, its path, the Source, Literal, Terminology and Expression tabs, Apply Source Binding, Clear and Edit in Scoped Blockly" />
+<img src="../assets/tutorial/treemap-inline-editor.png" width="760" alt="Inline editor on a leaf tile with Source and Constant tabs, Apply Source Binding, Clear and Edit in Scoped Blockly" />
 
 Every apply is one Undo step, the same as an edit on the canvas.
 
 ## AI drafts
 
-Mappings that an AI chat or an IDE agent wrote, and that nobody has looked at yet, are **✦ AI drafts**. The inline editor of a draft leaf has **✓ Accept** and **✕ Reject**. A container with drafts has **✓ AI** in its header, which accepts every draft in that section. Use the **✦ AI Draft** chip to review them one by one.
+Mappings that an AI chat or an IDE agent wrote, and that nobody has looked at yet, are **✦ AI drafts**. The inline editor of a draft leaf has **✓ Accept** and **✕ Reject**. Use the **✦ AI Draft** chip to auto-expand every draft leaf and review them directly; a container whose drafts are all visible also reveals **✓ AI** on hover (with a confirmation naming the count and lowest confidence).
 
 ## Open a section in Scoped Blockly
 

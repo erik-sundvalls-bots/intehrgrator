@@ -241,3 +241,54 @@ Deno.test("json_patch_helpers: isComplexMapping guardrail detects complex Blockl
   assertEquals(isComplexMapping(doc, "el_complex_dt").complex, true);
   assertEquals(isComplexMapping(doc, "el_complex_if").complex, true);
 });
+
+Deno.test("json_patch_helpers: readLeafMappingFromJson extracts real paths/units/literals/codes and setQuantityUnits preserves magnitude", async () => {
+  const { readLeafMappingFromJson, setQuantityUnits } = await import(
+    "@intehrgrator/core/json_patch_helpers.ts"
+  );
+  const doc = JSON.parse(await Deno.readTextFile(MHV1_MAPPING_URL)) as BlocklyWorkspaceJson;
+  const idx = indexDocument(doc);
+
+  // Real MHV1 AI-draft Weight (DV_QUANTITY) should read both source path and "kg" units.
+  const weightEl = [...idx.nodes.values()].find(
+    (n) => n.type === "element" && n.hasAiDraft && n.valueRmType === "DV_QUANTITY",
+  );
+  assert(weightEl !== undefined, "expected DV_QUANTITY AI draft (Weight) in MHV1");
+  const weightState = readLeafMappingFromJson(doc, weightEl.id);
+  assertEquals(weightState.kind, "source");
+  assert(Boolean(weightState.sourcePath), `expected real sourcePath on Weight, got ${JSON.stringify(weightState)}`);
+  assertEquals(weightState.units, "kg");
+
+  // Pick a fresh element and verify round-trip for source + units, setQuantityUnits, literal + units, and terminology.
+  const targetEl = [...idx.nodes.values()].find((n) => n.type === "element" && !n.hasAiDraft)!;
+
+  const withSrc = setSourceBinding(doc, targetEl.id, "$.vitals.weight", "DV_QUANTITY", "kg");
+  assertEquals(readLeafMappingFromJson(withSrc, targetEl.id), {
+    kind: "source",
+    sourcePath: "$.vitals.weight",
+    units: "kg",
+  });
+
+  const withUpdatedUnits = setQuantityUnits(withSrc, targetEl.id, "lb");
+  assertEquals(readLeafMappingFromJson(withUpdatedUnits, targetEl.id), {
+    kind: "source",
+    sourcePath: "$.vitals.weight",
+    units: "lb",
+  });
+
+  const withLit = setLiteralValue(doc, targetEl.id, "DV_QUANTITY", 74.5, "kg");
+  assertEquals(readLeafMappingFromJson(withLit, targetEl.id), {
+    kind: "literal",
+    literalValue: "74.5",
+    units: "kg",
+  });
+
+  const withTerm = setTerminologyBinding(doc, targetEl.id, "local", "at0010", "Daily");
+  assertEquals(readLeafMappingFromJson(withTerm, targetEl.id), {
+    kind: "terminology",
+    codeSystem: "local",
+    code: "at0010",
+    display: "Daily",
+  });
+});
+
