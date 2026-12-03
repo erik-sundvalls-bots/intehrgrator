@@ -113,7 +113,7 @@ export interface TargetSchemaTreeOptions {
   rmOptionalToggleLabel?: SchemaTreeRenderOptions["rmOptionalToggleLabel"];
 }
 
-const LARGE_TARGET_TREE_THRESHOLD = 150;
+const LARGE_TARGET_TREE_THRESHOLD = 400;
 const targetTreeBranches = new WeakMap<
   HTMLElement,
   { key: string; expanded: Set<string> }
