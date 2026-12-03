@@ -1492,7 +1492,10 @@ async function bootBlockly(): Promise<void> {
   setWorkspaceSheetsProvider(() => controller.getSheets());
   sheetsPanel = mountSheetsPanel(sheetsHost, {
     getSheets: () => controller.getSheets(),
-    replaceSheets: (sheets, opts) => controller.replaceSheets(sheets, opts),
+    replaceSheets: (sheets, opts) => {
+      controller.replaceSheets(sheets, opts);
+      if (editorMode === "treemap") renderTreemapAndModeBar();
+    },
     markDirty: () => controller.markDirty(),
   }, {
     getWorkspace: () => workspace,
@@ -1502,7 +1505,10 @@ async function bootBlockly(): Promise<void> {
   installDecisionTableSync(
     workspace,
     () => controller.getSheets(),
-    (sheets) => controller.replaceSheets(sheets),
+    (sheets) => {
+      controller.replaceSheets(sheets);
+      if (editorMode === "treemap") renderTreemapAndModeBar();
+    },
   );
   if (sheetsTab) sheetsTab.textContent = sheetsChrome(blocklyLocale).tab;
   hintsPanel = mountHintsPanel(
@@ -2098,13 +2104,100 @@ function renderTreemapAndModeBar(): void {
     }
   }
 
+  const helpersEl = document.getElementById("treemap-helpers");
+  if (helpersEl) {
+    if (editorMode === "treemap" && canonicalDocIndex) {
+      const fnHelpers = canonicalDocIndex.helpers.filter((h) => h.kind === "function");
+      const defaultsHelper = canonicalDocIndex.helpers.find((h) => h.kind === "defaults");
+      const sheets = controller.getSheets();
+      const hasAnyHelper = fnHelpers.length > 0 || sheets.length > 0 || Boolean(defaultsHelper);
+      helpersEl.hidden = !hasAnyHelper;
+      if (hasAnyHelper) {
+        helpersEl.replaceChildren();
+        const labelEl = document.createElement("span");
+        labelEl.className = "tm-helpers-label";
+        labelEl.textContent = uiChrome().treemapHelpersLabel;
+        helpersEl.append(labelEl);
+
+        for (const fn of fnHelpers) {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "tm-helper-chip tm-helper-chip--fn";
+          chip.dataset.helperKind = "function";
+          chip.dataset.helperId = fn.id;
+          const sig = fn.params && fn.params.length > 0
+            ? `${fn.name}(${fn.params.slice(0, 2).join(", ")}${fn.params.length > 2 ? ", …" : ""})`
+            : `${fn.name}()`;
+          chip.textContent = `λ ${sig}`;
+          chip.title = `Open Function ${fn.name}(${(fn.params ?? []).join(", ")}) in Scoped Blockly`;
+          chip.addEventListener("click", () => {
+            openNodeInScopedBlockly(fn.id, { exactBlock: true });
+          });
+          helpersEl.append(chip);
+        }
+
+        for (const grid of sheets) {
+          const isDt = grid.kind === "decision-table";
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "tm-helper-chip tm-helper-chip--table";
+          chip.dataset.helperKind = isDt ? "decision-table" : "sheet";
+          chip.dataset.helperName = grid.name;
+          chip.textContent = `⊞ ${grid.name}`;
+          chip.title = isDt
+            ? `Open Decision table "${grid.name}" in Tables & Sheets`
+            : `Open Sheet "${grid.name}" in Tables & Sheets`;
+          chip.addEventListener("click", () => {
+            showTextView("sheets");
+            sheetsPanel?.showSheet(grid.name, isDt ? "decision-table" : "sheet", {
+              highlight: true,
+              create: false,
+            });
+            flashSheetsChrome();
+          });
+          helpersEl.append(chip);
+        }
+
+        if (defaultsHelper) {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "tm-helper-chip tm-helper-chip--def";
+          chip.dataset.helperKind = "defaults";
+          chip.dataset.helperId = defaultsHelper.id;
+          chip.textContent = `⚙ ${uiChrome().treemapHelperDefaults}`;
+          chip.title = "Open Default context map in Scoped Blockly";
+          chip.addEventListener("click", () => {
+            openNodeInScopedBlockly(defaultsHelper.id, { exactBlock: true });
+          });
+          helpersEl.append(chip);
+        }
+
+        const addFnBtn = document.createElement("button");
+        addFnBtn.type = "button";
+        addFnBtn.className = "tm-helper-chip tm-helper-chip--add";
+        addFnBtn.dataset.helperAction = "add-function";
+        addFnBtn.textContent = uiChrome().treemapHelperAddFn;
+        addFnBtn.title = "Create a new Function and edit it in Scoped Blockly";
+        addFnBtn.addEventListener("click", () => {
+          createNewFunctionInScopedBlockly();
+        });
+        helpersEl.append(addFnBtn);
+      }
+    } else {
+      helpersEl.hidden = true;
+    }
+  }
+
   if (breadcrumbEl) {
     if (canonicalDocIndex && (editorMode === "treemap" || editorMode === "scoped-blockly")) {
       const focusId = editorMode === "scoped-blockly"
         ? (activeSliceHandle?.targetBlockId ?? null)
         : treemapZoomRootId;
-      const trail = buildBreadcrumbTrail(canonicalDocIndex, focusId);
-      breadcrumbEl.hidden = trail.length === 0;
+      const activeHelper = editorMode === "scoped-blockly" && focusId
+        ? canonicalDocIndex.helpers.find((h) => h.id === focusId)
+        : undefined;
+      const trail = activeHelper ? [] : buildBreadcrumbTrail(canonicalDocIndex, focusId);
+      breadcrumbEl.hidden = !activeHelper && trail.length === 0;
       breadcrumbEl.replaceChildren();
       if (editorMode === "scoped-blockly") {
         const backBtn = document.createElement("button");
@@ -2116,6 +2209,17 @@ function renderTreemapAndModeBar(): void {
           enterTreemapMode(updated, { keepZoom: true });
         });
         breadcrumbEl.append(backBtn);
+      }
+      if (activeHelper) {
+        const sep = document.createElement("span");
+        sep.className = "tm-crumb-sep";
+        sep.textContent = "›";
+        const tag = document.createElement("span");
+        tag.className = "tm-crumb-btn tm-crumb-btn--helper";
+        tag.textContent = activeHelper.kind === "function"
+          ? `λ ${activeHelper.name}()`
+          : `⚙ ${uiChrome().treemapHelperDefaults}`;
+        breadcrumbEl.append(sep, tag);
       }
       trail.forEach((crumb, idx) => {
         if (idx > 0) {
@@ -2209,6 +2313,40 @@ function renderTreemapAndModeBar(): void {
   }
 }
 
+function createNewFunctionInScopedBlockly(): void {
+  const current = structuredClone(getCanonicalBlocklyState()) as BlocklyWorkspaceJson;
+  const topBlocks = current.blocks?.blocks ?? [];
+  const existingNames = new Set(
+    topBlocks
+      .filter((b) => b.type === "procedures_defreturn" || b.type === "procedures_defnoreturn")
+      .map((b) => String(b.fields?.NAME ?? "").trim()),
+  );
+  let name = "helper_fn";
+  for (let i = 2; existingNames.has(name); i++) {
+    name = `helper_fn_${i}`;
+  }
+  const fnId = `fn_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+  const nextDoc: BlocklyWorkspaceJson = {
+    ...current,
+    blocks: {
+      languageVersion: current.blocks?.languageVersion ?? 0,
+      blocks: [
+        ...topBlocks,
+        {
+          type: "procedures_defreturn",
+          id: fnId,
+          x: 40,
+          y: 40,
+          fields: { NAME: name },
+          extraState: { params: [] },
+        },
+      ],
+    },
+  };
+  updateCanonicalStateAndSync(nextDoc, { summary: `Create Function ${name}` });
+  openNodeInScopedBlockly(fnId, { exactBlock: true });
+}
+
 function enterTreemapMode(
   docJson: BlocklyWorkspaceJson,
   options?: { keepZoom?: boolean },
@@ -2229,7 +2367,7 @@ function enterTreemapMode(
 
 function openNodeInScopedBlockly(
   nodeId: string,
-  options?: { exactContainer?: boolean },
+  options?: { exactContainer?: boolean; exactBlock?: boolean },
 ): void {
   treemapPopover?.close();
   const currentCanonical = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
@@ -2238,10 +2376,11 @@ function openNodeInScopedBlockly(
   const rootId = canonicalDocIndex.primaryRootId ?? canonicalDocIndex.compositionId;
   const requestedNode = canonicalDocIndex.nodes.get(nodeId);
   const keepExact = Boolean(
-    options?.exactContainer &&
-      requestedNode &&
-      requestedNode.children.length > 0 &&
-      !(nodeId === rootId && requestedNode.subtreeBlockCount > TREEMAP_AUTO_THRESHOLD),
+    options?.exactBlock ||
+      (options?.exactContainer &&
+        requestedNode &&
+        requestedNode.children.length > 0 &&
+        !(nodeId === rootId && requestedNode.subtreeBlockCount > TREEMAP_AUTO_THRESHOLD)),
   );
   const targetId = keepExact
     ? nodeId
