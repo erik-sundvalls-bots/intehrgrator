@@ -453,4 +453,115 @@ Deno.test("UI: Phase C (#37) right-click Add to AI chat, scoped Mapping Spec tog
   }
 });
 
+Deno.test("UI Issue #42: Treemap Control-Flow Ribbons, Helpers strip, logic badges & Logic filter", async () => {
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--disable-dev-shm-usage"],
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.setDefaultTimeout(20_000);
+    await page.goto(`${baseUrl}/?testMode=1`, { waitUntil: "domcontentloaded" });
+    await waitForTestApi(page);
+
+    // Load the real clinical chemo-symptoms decision-tables Example Set
+    // (has include_when ribbons, decision tables, clean_free_text Function, formulas, and Defaults).
+    await page.click("#btn-example-sets");
+    await page.click('[data-example-set-id="chemo-symptoms-flat-to-tc-xml-decision-tables"]');
+    await page.waitForFunction(() => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      return api.getEditorMode() === "treemap" &&
+        document.querySelectorAll("#treemap-host .tm-tile").length > 10;
+    }, undefined, { timeout: 30_000 });
+
+    // 1. Helpers strip is visible with λ clean_free_text, ⊞ decision table(s), ⚙ Defaults, and + fn.
+    const helpersBar = page.locator("#treemap-helpers");
+    await helpersBar.waitFor({ state: "visible" });
+    const fnChip = helpersBar.locator('.tm-helper-chip--fn[data-helper-kind="function"]').first();
+    await fnChip.waitFor({ state: "visible" });
+    const fnChipText = await fnChip.innerText();
+    assert(
+      fnChipText.includes("clean_free_text"),
+      `expected clean_free_text chip in Helpers strip, got "${fnChipText}"`,
+    );
+    const tableChip = helpersBar.locator('.tm-helper-chip--table[data-helper-kind="decision-table"]').first();
+    await tableChip.waitFor({ state: "visible" });
+    const defChip = helpersBar.locator('.tm-helper-chip--def[data-helper-kind="defaults"]');
+    await defChip.waitFor({ state: "visible" });
+    await helpersBar.locator('.tm-helper-chip--add[data-helper-action="add-function"]').waitFor({
+      state: "visible",
+    });
+
+    // 2. Dashed Control-Flow Ribbons (include_when) & Option 1 leaf logic badges (ƒx / ⊞ / λ) render.
+    const condRibbons = page.locator("#treemap-host .tm-tile--ribbon.tm-tile--cond");
+    await condRibbons.first().waitFor({ state: "visible" });
+    assert((await condRibbons.count()) >= 1, "expected dashed conditional ribbons in Treemap");
+    const logicBadges = page.locator("#treemap-host .tm-logic-badge--fx, #treemap-host .tm-logic-badge--table, #treemap-host .tm-logic-badge--fn");
+    assert((await logicBadges.count()) >= 1, "expected ƒx / ⊞ / λ logic badges on algorithmic leaves");
+
+    // 3. Clicking the ƒx Logic filter chip keeps ribbons and algorithmic leaves visible.
+    await page.click('.tm-filter-chip[data-tm-filter="logic"]');
+    await condRibbons.first().waitFor({ state: "visible" });
+    assert((await condRibbons.count()) >= 1, "Logic filter must keep conditional ribbons visible");
+    await page.click('.tm-filter-chip[data-tm-filter="all"]');
+
+    // 4. Clicking a ⊞ Decision table chip switches the bottom pane to Tables & Sheets.
+    await tableChip.click();
+    const sheetsTabActive = await page.locator("#tab-sheets").evaluate((el) =>
+      el.classList.contains("active")
+    );
+    assertEquals(sheetsTabActive, true, "clicking decision-table helper chip must activate Tables & Sheets");
+
+    // 5. Clicking the λ Function chip opens just that Function in Scoped Blockly with ← Treemap breadcrumb.
+    await fnChip.click();
+    await page.waitForFunction(() => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      return api.getEditorMode() === "scoped-blockly" && api.getMountedBlockCount() >= 1;
+    });
+    const crumbText = await page.locator("#treemap-breadcrumb").innerText();
+    assert(
+      crumbText.includes("clean_free_text"),
+      `Scoped Blockly breadcrumb must show λ clean_free_text, got "${crumbText}"`,
+    );
+    await page.click("#treemap-breadcrumb .tm-back-btn");
+    await page.waitForFunction(() => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      return api.getEditorMode() === "treemap";
+    });
+
+    // 6. Clicking Blockly ↗ on a conditional ribbon slices the include_when wrapper itself.
+    const firstRibbon = condRibbons.first();
+    const ribbonId = await firstRibbon.getAttribute("data-block-id");
+    assert(ribbonId, "conditional ribbon must carry data-block-id");
+    await firstRibbon.locator("> .tm-header").hover({ force: true });
+    await firstRibbon.locator("> .tm-header .tm-open-blockly-btn").click({ force: true });
+    await page.waitForFunction(() => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      return api.getEditorMode() === "scoped-blockly" && api.getMountedBlockCount() >= 1;
+    });
+    const ribbonMounted = await page.evaluate((id) => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      return api.getBlockClientRect(id) !== null;
+    }, ribbonId);
+    assertEquals(
+      ribbonMounted,
+      true,
+      `slicing a conditional ribbon must mount include_when (${ribbonId}) directly on Scoped Blockly canvas`,
+    );
+    const ribbonCrumb = await page.locator("#treemap-breadcrumb").innerText();
+    assert(
+      ribbonCrumb.includes("? "),
+      `Scoped Blockly breadcrumb must show conditional ribbon (? …), got "${ribbonCrumb}"`,
+    );
+  } finally {
+    await browser.close();
+  }
+});
+
+
 

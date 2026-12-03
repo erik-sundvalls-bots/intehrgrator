@@ -6,6 +6,7 @@ export {
   computeTreeDepth,
   computeTreemapLayout,
   filterTreemapTree,
+  isControlFlowRmType,
   isOpenEhrRmType,
   type BuildTreemapOptions,
   type CascadedLayoutOptions,

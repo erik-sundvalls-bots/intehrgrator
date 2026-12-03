@@ -61,6 +61,20 @@ export interface StatusCounts {
   validationErrorLeaves: number;
 }
 
+export type LogicKind = "formula" | "table" | "function" | "var";
+
+export type HelperKind = "function" | "defaults";
+
+export interface IndexedHelperNode {
+  id: string;
+  kind: HelperKind;
+  name: string;
+  blockType: string;
+  params?: string[];
+  hasReturn?: boolean;
+  subtreeBlockCount: number;
+}
+
 export interface IndexedBlockNode {
   id: string;
   type: string;
@@ -78,6 +92,7 @@ export interface IndexedBlockNode {
   status: TileStatus;
   counts: StatusCounts;
   mappingSummary: string;
+  logicKind?: LogicKind;
   hasAiDraft: boolean;
   aiConfidence?: number;
   aiNote?: string;
@@ -89,6 +104,8 @@ export interface IndexedBlockNode {
 export interface DocumentIndex {
   nodes: Map<string, IndexedBlockNode>;
   roots: string[];
+  /** Top-level reusable Functions and Default Context Map blocks outside the primary target tree. */
+  helpers: IndexedHelperNode[];
   totalBlocks: number;
   compositionId: string | null;
   /** Primary root for Treemap / Scoped Blockly (COMPOSITION, schema instanceRoot, or first root). */
@@ -319,13 +336,305 @@ export function countSubtreeBlocks(block: BlocklyBlockJson | undefined): number 
 interface LeafAnalysis {
   mapped: boolean;
   summary: string;
+  logicKind?: LogicKind;
   hasAiDraft: boolean;
   aiConfidence?: number;
   aiNote?: string;
   aiAuthor?: string;
 }
 
-function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis {
+const LOGIC_KIND_PRIORITY: Record<LogicKind, number> = {
+  var: 1,
+  formula: 2,
+  function: 3,
+  table: 4,
+};
+
+function mergeLogicKind(a?: LogicKind, b?: LogicKind): LogicKind | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return LOGIC_KIND_PRIORITY[b] > LOGIC_KIND_PRIORITY[a] ? b : a;
+}
+
+function clipExpr(text: string, maxLen = 54): string {
+  const compact = text.replace(/\s+/g, " ").trim();
+  return compact.length > maxLen ? `${compact.slice(0, maxLen - 1)}…` : compact;
+}
+
+function resolveVarFieldName(
+  raw: unknown,
+  varNamesById?: ReadonlyMap<string, string>,
+  fallback = "item",
+): string {
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return fallback;
+    return varNamesById?.get(trimmed) ?? trimmed;
+  }
+  if (raw && typeof raw === "object") {
+    const rec = raw as Record<string, unknown>;
+    if (typeof rec.name === "string" && rec.name.trim()) return rec.name.trim();
+    if (typeof rec.id === "string" && rec.id.trim()) {
+      return varNamesById?.get(rec.id.trim()) ?? fallback;
+    }
+  }
+  return fallback;
+}
+
+const MATH_OP_SYMBOL: Record<string, string> = {
+  ADD: "+",
+  MINUS: "−",
+  MULTIPLY: "*",
+  DIVIDE: "/",
+  POWER: "^",
+};
+
+const COMPARE_OP_SYMBOL: Record<string, string> = {
+  EQ: "==",
+  NEQ: "!=",
+  LT: "<",
+  LTE: "<=",
+  GT: ">",
+  GTE: ">=",
+};
+
+/**
+ * Format a Blockly JSON expression subtree into a concise, human-readable
+ * single-line preview for Treemap tiles and Control-Flow Ribbons.
+ */
+export function formatBlockExpr(
+  block: BlocklyBlockJson | undefined,
+  varNamesById?: ReadonlyMap<string, string>,
+  depth = 0,
+): string {
+  if (!block) return "";
+  if (depth > 4) return "…";
+
+  const fields = block.fields ?? {};
+  const inputs = block.inputs ?? {};
+  const t = block.type;
+  const sub = (name: string): string => {
+    const child = inputs[name]?.block ?? inputs[name]?.shadow;
+    return child ? formatBlockExpr(child, varNamesById, depth + 1) : "";
+  };
+
+  if (SOURCE_QUERY_TYPES.has(t)) {
+    const expr = String(fields.EXPRESSION ?? "").trim();
+    return PLACEHOLDER_PATHS.has(expr) ? "" : expr;
+  }
+  if (t === "text") {
+    const text = String(fields.TEXT ?? "");
+    const clipped = clipExpr(text, 28);
+    return JSON.stringify(clipped);
+  }
+  if (t === "text_code") {
+    return clipExpr(String(fields.TEXT ?? ""), 32);
+  }
+  if (t === "math_number") {
+    const num = fields.NUM;
+    return num !== undefined && num !== "" ? String(num) : "";
+  }
+  if (t === "logic_boolean") {
+    return String(fields.BOOL ?? "TRUE").toUpperCase() === "TRUE" ? "true" : "false";
+  }
+  if (t === "logic_null") {
+    return "null";
+  }
+  if (t === "term_pick") {
+    const code = String(fields.CODE ?? fields.VALUE ?? "").trim();
+    return code && code !== "__none__" ? code : "";
+  }
+  if (t === "variables_get") {
+    return `$${resolveVarFieldName(fields.VAR, varNamesById, "var")}`;
+  }
+  if (t === "logic_current_item") {
+    return resolveVarFieldName(fields.VAR, varNamesById, "item");
+  }
+  if (t === "logic_loop_index") {
+    return `${resolveVarFieldName(fields.VAR, varNamesById, "item")}.index`;
+  }
+  if (t === "logic_loop_length") {
+    return `${resolveVarFieldName(fields.VAR, varNamesById, "item")}.length`;
+  }
+  if (t === "maps_get") {
+    const mapName = sub("MAP") || String(fields.NAME ?? "defaults").trim();
+    const key = sub("KEY").replace(/^"|"$/g, "") || String(fields.KEY ?? "").trim();
+    return key ? `${mapName}.${key}` : mapName;
+  }
+  if (t === "decision_table" || t === "decision_table_eval") {
+    const dtName = String(fields.NAME ?? "").trim();
+    const dtOut = String(fields.OUTPUT ?? "").trim();
+    if (dtName && dtOut) return `${dtName}.${dtOut}`;
+    return dtName || "decision_table";
+  }
+  if (t === "sheet_lookup") {
+    const sheet = sub("SHEET").replace(/^"|"$/g, "") || String(fields.NAME ?? "Sheet").trim();
+    const col = sub("MATCH_COL").replace(/^"|"$/g, "");
+    const val = sub("MATCH_VAL");
+    if (col && val) return `lookup(${sheet}, ${col}=${val})`;
+    if (val) return `lookup(${sheet}, ${val})`;
+    return `lookup(${sheet})`;
+  }
+  if (t.startsWith("sheet_get_")) {
+    const sheet = sub("SHEET").replace(/^"|"$/g, "") || String(fields.NAME ?? "Sheet").trim();
+    const arg = sub("A1") || sub("X") || sub("Y");
+    return arg ? `${sheet}[${arg}]` : `${sheet}[]`;
+  }
+  if (t === "procedures_callreturn") {
+    const fnName = String(block.extraState?.name ?? fields.NAME ?? "fn").trim() || "fn";
+    const args: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const a = sub(`ARG${i}`);
+      if (a) args.push(a);
+      else if (!inputs[`ARG${i}`]) break;
+    }
+    const extraCount = Object.keys(inputs).filter((k) => /^ARG\d+$/.test(k)).length;
+    const suffix = extraCount > args.length ? ", …" : "";
+    return `${fnName}(${args.join(", ")}${suffix})`;
+  }
+  if (t === "math_arithmetic") {
+    const sym = MATH_OP_SYMBOL[String(fields.OP ?? "ADD")] ?? "+";
+    const a = sub("A") || "?";
+    const b = sub("B") || "?";
+    return depth > 0 ? `(${a} ${sym} ${b})` : `${a} ${sym} ${b}`;
+  }
+  if (t === "math_round") {
+    const op = String(fields.OP ?? "ROUND").toLowerCase();
+    const fn = op === "roundup" ? "ceil" : op === "rounddown" ? "floor" : "round";
+    return `${fn}(${sub("NUM") || "?"})`;
+  }
+  if (t === "math_modulo") {
+    return `${sub("DIVIDEND") || "?"} % ${sub("DIVISOR") || "?"}`;
+  }
+  if (t === "math_constrain") {
+    return `clamp(${sub("VALUE") || "?"}, ${sub("LOW") || "?"}, ${sub("HIGH") || "?"})`;
+  }
+  if (t === "logic_compare") {
+    const sym = COMPARE_OP_SYMBOL[String(fields.OP ?? "EQ")] ?? "==";
+    return `${sub("A") || "?"} ${sym} ${sub("B") || "?"}`;
+  }
+  if (t === "logic_operation") {
+    const sym = String(fields.OP ?? "AND").toUpperCase() === "OR" ? "||" : "&&";
+    return `${sub("A") || "?"} ${sym} ${sub("B") || "?"}`;
+  }
+  if (t === "logic_negate") {
+    return `!${sub("BOOL") || "?"}`;
+  }
+  if (t === "logic_ternary") {
+    return `${sub("IF") || "?"} ? ${sub("THEN") || "?"} : ${sub("ELSE") || "?"}`;
+  }
+  if (t === "text_join") {
+    const parts: string[] = [];
+    const keys = Object.keys(inputs)
+      .filter((k) => /^ADD\d+$/.test(k))
+      .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
+    for (const k of keys.slice(0, 3)) {
+      const p = sub(k);
+      if (p) parts.push(p);
+    }
+    const more = keys.length > 3 ? ", …" : "";
+    return `join(${parts.join(", ")}${more})`;
+  }
+  if (t === "text_trim") {
+    return `trim(${sub("TEXT") || "?"})`;
+  }
+  if (t === "text_changeCase") {
+    const mode = String(fields.CASE ?? "LOWERCASE").toLowerCase();
+    const fn = mode.startsWith("upper") ? "upper" : mode.startsWith("title") ? "title" : "lower";
+    return `${fn}(${sub("TEXT") || "?"})`;
+  }
+  if (t === "text_regex_replace") {
+    const pat = clipExpr(String(fields.PATTERN ?? ""), 16);
+    return `replace(${sub("TEXT") || "?"}, /${pat}/)`;
+  }
+  if (t === "text_handlebars") {
+    const script = sub("SCRIPT");
+    return script ? `hbs(${clipExpr(script, 24)})` : "hbs(…)";
+  }
+  if (t === "lists_create_with") {
+    const items: string[] = [];
+    const keys = Object.keys(inputs)
+      .filter((k) => /^ADD\d+$/.test(k))
+      .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
+    for (const k of keys.slice(0, 3)) {
+      const it = sub(k);
+      if (it) items.push(it);
+    }
+    const more = keys.length > 3 ? ", …" : "";
+    return `[${items.join(", ")}${more}]`;
+  }
+  if (t === "lists_length") {
+    return `len(${sub("VALUE") || "?"})`;
+  }
+  if (t === "lists_getIndex") {
+    const list = sub("VALUE") || "?";
+    const at = sub("AT") || "0";
+    return `${list}[${at}]`;
+  }
+  if (t === "logic_list_restriction") {
+    const op = String(fields.OP ?? "ALL").toLowerCase();
+    const list = sub("LIST") || "?";
+    return `${op}(${list})`;
+  }
+  if (t === "maps_entries") {
+    return `entries(${sub("MAP") || "?"})`;
+  }
+  if (t === "maps_create_with") {
+    const count = Object.keys(inputs).filter((k) => /^VAL\d+$/.test(k)).length;
+    return count > 0 ? `{${count} entries}` : "{}";
+  }
+  return t;
+}
+
+function classifyLogicKind(type: string): LogicKind | undefined {
+  if (
+    type === "decision_table" ||
+    type === "decision_table_eval" ||
+    type === "sheet_lookup" ||
+    type.startsWith("sheet_get_")
+  ) {
+    return "table";
+  }
+  if (type === "procedures_callreturn") {
+    return "function";
+  }
+  if (
+    type === "variables_get" ||
+    type === "logic_current_item" ||
+    type === "logic_loop_index" ||
+    type === "logic_loop_length"
+  ) {
+    return "var";
+  }
+  if (
+    type === "logic_ternary" ||
+    type === "logic_compare" ||
+    type === "logic_operation" ||
+    type === "logic_negate" ||
+    type === "logic_list_restriction" ||
+    type === "math_arithmetic" ||
+    type === "math_round" ||
+    type === "math_modulo" ||
+    type === "math_constrain" ||
+    type === "text_join" ||
+    type === "text_trim" ||
+    type === "text_changeCase" ||
+    type === "text_regex_replace" ||
+    type === "text_handlebars" ||
+    type === "lists_create_with" ||
+    type === "lists_length" ||
+    type === "lists_getIndex" ||
+    type === "maps_entries"
+  ) {
+    return "formula";
+  }
+  return undefined;
+}
+
+function analyzeValueSubtree(
+  block: BlocklyBlockJson | undefined,
+  varNamesById?: ReadonlyMap<string, string>,
+): LeafAnalysis {
   if (!block) return { mapped: false, summary: "", hasAiDraft: false };
 
   const review = readAiReviewFromJson(block);
@@ -405,57 +714,34 @@ function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis 
     return { mapped: true, summary: boolVal, hasAiDraft, aiConfidence, aiNote, aiAuthor };
   }
 
-  if (
-    t === "decision_table" ||
-    t === "decision_table_eval" ||
-    t === "sheet_lookup" ||
-    t.startsWith("sheet_get_") ||
-    t === "variables_get" ||
-    t === "procedures_callreturn" ||
-    t === "logic_ternary" ||
-    t === "logic_compare" ||
-    t === "logic_operation" ||
-    t === "math_arithmetic" ||
-    t === "text_join" ||
-    t === "text_trim" ||
-    t === "text_handlebars" ||
-    t === "logic_list_restriction" ||
-    t === "lists_create_with"
-  ) {
-    let summary: string;
-    if (t === "decision_table") {
-      const dtName = String(fields.NAME ?? "").trim();
-      const dtOut = String(fields.OUTPUT ?? "").trim();
-      summary = dtName && dtOut ? `${dtName}.${dtOut}` : (dtName || "decision_table");
-    } else if (t === "variables_get") {
-      summary = `$${String(fields.VAR ?? "")}`;
-    } else if (t === "procedures_callreturn") {
-      summary = `${String(block.extraState?.name ?? "fn")}()`;
-    } else {
-      summary = t;
-    }
-    // Still check descendants for AI review / author markers.
+  const directLogicKind = classifyLogicKind(t);
+  if (directLogicKind) {
+    const summary = clipExpr(formatBlockExpr(block, varNamesById), 54);
+    let logicKind: LogicKind | undefined = directLogicKind;
+    // Still check descendants for AI review / author markers and stronger logic kinds.
     if (block.inputs) {
       for (const inp of Object.values(block.inputs)) {
-        const sub = analyzeValueSubtree(inp.block);
+        const sub = analyzeValueSubtree(inp.block, varNamesById);
         if (sub.hasAiDraft && !hasAiDraft) {
           hasAiDraft = true;
           aiConfidence = sub.aiConfidence;
           aiNote = sub.aiNote;
         }
         if (sub.aiAuthor && !aiAuthor) aiAuthor = sub.aiAuthor;
+        logicKind = mergeLogicKind(logicKind, sub.logicKind);
       }
     }
-    return { mapped: true, summary, hasAiDraft, aiConfidence, aiNote, aiAuthor };
+    return { mapped: true, summary, logicKind, hasAiDraft, aiConfidence, aiNote, aiAuthor };
   }
 
   // DV_* shell or wrapper: inspect inputs for any mapped child.
   const summaries: string[] = [];
   let anyMapped = false;
+  let logicKind: LogicKind | undefined;
   if (block.inputs) {
     for (const [inputName, inp] of Object.entries(block.inputs)) {
       if (!inp.block) continue;
-      const sub = analyzeValueSubtree(inp.block);
+      const sub = analyzeValueSubtree(inp.block, varNamesById);
       if (sub.hasAiDraft && !hasAiDraft) {
         hasAiDraft = true;
         aiConfidence = sub.aiConfidence;
@@ -466,6 +752,7 @@ function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis 
       if (inputName === "FLD_units" || inputName === "FLD_terminology_id") continue;
       if (sub.mapped) {
         anyMapped = true;
+        logicKind = mergeLogicKind(logicKind, sub.logicKind);
         if (sub.summary) {
           summaries.push(
             inputName === "VALUE" || inputName === "ATTR_value" || inputName === "FLD_value"
@@ -479,6 +766,7 @@ function analyzeValueSubtree(block: BlocklyBlockJson | undefined): LeafAnalysis 
   return {
     mapped: anyMapped,
     summary: summaries.slice(0, 2).join(", "),
+    logicKind,
     hasAiDraft,
     aiConfidence,
     aiNote,
@@ -676,6 +964,7 @@ function applyLeafAnalysisToNode(
   const hasError = matchesValidationError(node, validationErrorIds);
 
   node.mappingSummary = analysis.summary;
+  node.logicKind = analysis.logicKind;
   node.hasAiDraft = hasAiDraft;
   node.aiConfidence = analysis.aiConfidence ?? ownerReview.confidence;
   node.aiNote = analysis.aiNote ?? ownerReview.note;
@@ -838,10 +1127,18 @@ export function indexDocument(
 ): DocumentIndex {
   const nodes = new Map<string, IndexedBlockNode>();
   const roots: string[] = [];
+  const helpers: IndexedHelperNode[] = [];
   let compositionId: string | null = null;
   let instanceRootId: string | null = null;
   let totalBlocks = 0;
   let syntheticCounter = 0;
+
+  const varNamesById = new Map<string, string>();
+  for (const v of docJson?.variables ?? []) {
+    if (v && typeof v.id === "string" && typeof v.name === "string" && v.name.trim()) {
+      varNamesById.set(v.id, v.name.trim());
+    }
+  }
 
   const topBlocks = docJson?.blocks?.blocks ?? [];
 
@@ -866,7 +1163,26 @@ export function indexDocument(
       const archetypeNodeId = String(fields.ARCHETYPE_NODE_ID ?? "");
       const mandatory = String(fields.MANDATORY ?? "") === "1";
       const valueRmType = String(fields.VALUE_RM_TYPE ?? "");
-      const label = deriveLabel(block, rmType);
+      let label = deriveLabel(block, rmType);
+      let controlSummary = "";
+      if (block.type === "for_each_list") {
+        const itemVar = resolveVarFieldName(fields.VAR, varNamesById, "item");
+        const listExpr = formatBlockExpr(
+          block.inputs?.LIST?.block ?? block.inputs?.LIST?.shadow,
+          varNamesById,
+        );
+        label = listExpr ? `for each ${itemVar} in ${clipExpr(listExpr, 44)}` : `for each ${itemVar}`;
+        controlSummary = listExpr ? `for each ${itemVar} in ${listExpr}` : label;
+        handledPrimitiveInputs = new Set(["LIST"]);
+      } else if (block.type === "include_when") {
+        const condExpr = formatBlockExpr(
+          block.inputs?.WHEN?.block ?? block.inputs?.WHEN?.shadow,
+          varNamesById,
+        );
+        label = condExpr ? `when ${clipExpr(condExpr, 48)}` : "when …";
+        controlSummary = condExpr ? `when ${condExpr}` : label;
+        handledPrimitiveInputs = new Set(["WHEN"]);
+      }
       const subtreeBlockCount = countSubtreeBlocks(block);
       const ownerAiAuthor = readAiAuthorFromJson(block);
 
@@ -885,7 +1201,7 @@ export function indexDocument(
         subtreeBlockCount,
         status: "unmapped",
         counts: emptyCounts(),
-        mappingSummary: "",
+        mappingSummary: controlSummary,
         hasAiDraft: false,
         aiAuthor: ownerAiAuthor,
         collapsed: Boolean(block.collapsed),
@@ -905,7 +1221,7 @@ export function indexDocument(
 
       if (block.type === "element") {
         isLeafBlock = true;
-        const analysis = analyzeValueSubtree(block.inputs?.VALUE?.block);
+        const analysis = analyzeValueSubtree(block.inputs?.VALUE?.block, varNamesById);
         applyLeafAnalysisToNode(
           node,
           analysis,
@@ -917,7 +1233,7 @@ export function indexDocument(
         isLeafBlock = true;
         const analysis: LeafAnalysis = block.type === "json_null"
           ? { mapped: true, summary: "null", hasAiDraft: false }
-          : analyzeValueSubtree(block.inputs?.VALUE?.block);
+          : analyzeValueSubtree(block.inputs?.VALUE?.block, varNamesById);
         applyLeafAnalysisToNode(
           node,
           analysis,
@@ -946,7 +1262,7 @@ export function indexDocument(
           const connected = inp.block;
           if (!connected || isStructuralNode(connected)) continue;
 
-          const analysis = analyzeValueSubtree(connected);
+          const analysis = analyzeValueSubtree(connected, varNamesById);
           const attrSlotId = deriveRmAttrSlotId(slotId, block.type, inputName);
           const attrId = `${id}${SYNTHETIC_FIELD_SEP}${inputName}`;
           const candidateNode: IndexedBlockNode = {
@@ -1027,7 +1343,7 @@ export function indexDocument(
             collapsed: false,
             path: [...path, { kind: "input", inputName: entry.inputName, slot: "block" }],
           };
-          const analysis = analyzeValueSubtree(connected);
+          const analysis = analyzeValueSubtree(connected, varNamesById);
           applyLeafAnalysisToNode(
             fieldNode,
             analysis,
@@ -1045,7 +1361,7 @@ export function indexDocument(
         if (!hasChildContainers) {
           // Leaf xml_element with inline VALUE expression.
           isLeafBlock = true;
-          const analysis = analyzeValueSubtree(block.inputs.VALUE.block);
+          const analysis = analyzeValueSubtree(block.inputs.VALUE.block, varNamesById);
           applyLeafAnalysisToNode(
             node,
             analysis,
@@ -1078,7 +1394,7 @@ export function indexDocument(
           };
           applyLeafAnalysisToNode(
             fieldNode,
-            analyzeValueSubtree(block.inputs.VALUE.block),
+            analyzeValueSubtree(block.inputs.VALUE.block, varNamesById),
             readAiReviewFromJson(block),
             validationErrorIds,
             ownerAiAuthor,
@@ -1125,6 +1441,41 @@ export function indexDocument(
   for (let i = 0; i < topBlocks.length; i++) {
     const top = topBlocks[i];
     totalBlocks += countBlocksWithNext(top);
+    if (top.type === "procedures_defreturn" || top.type === "procedures_defnoreturn") {
+      const fnId = top.id || `__helper_${++syntheticCounter}`;
+      const fnName = String(top.fields?.NAME ?? "function").trim() || "function";
+      const rawParams = Array.isArray(top.extraState?.params) ? top.extraState.params : [];
+      const params = rawParams
+        .map((p) =>
+          typeof p === "string"
+            ? p
+            : p && typeof p === "object" && typeof (p as Record<string, unknown>).name === "string"
+            ? String((p as Record<string, unknown>).name)
+            : ""
+        )
+        .filter(Boolean);
+      helpers.push({
+        id: fnId,
+        kind: "function",
+        name: fnName,
+        blockType: top.type,
+        params,
+        hasReturn: top.type === "procedures_defreturn",
+        subtreeBlockCount: countSubtreeBlocks(top),
+      });
+      continue;
+    }
+    if (top.type === "default_context_map" || top.type === "defaults_map") {
+      const defId = top.id || `__helper_${++syntheticCounter}`;
+      helpers.push({
+        id: defId,
+        kind: "defaults",
+        name: "Defaults",
+        blockType: top.type,
+        subtreeBlockCount: countSubtreeBlocks(top),
+      });
+      continue;
+    }
     walkBlock(top, [{ kind: "top", index: i }], null, null);
   }
 
@@ -1217,7 +1568,7 @@ export function indexDocument(
   }
 
   const primaryRootId = compositionId ?? instanceRootId ?? roots[0] ?? null;
-  return { nodes, roots, totalBlocks, compositionId, primaryRootId };
+  return { nodes, roots, helpers, totalBlocks, compositionId, primaryRootId };
 }
 
 /**
@@ -1228,6 +1579,8 @@ export function indexDocument(
  *   If that `ENTRY` exceeds `threshold` blocks (default 70), scope down to the
  *   containing `CLUSTER` (or structural container) along the path to `nodeId`
  *   that fits within `threshold`.
+ * - For control-flow wrappers (`for_each_list`, `include_when`): slice the
+ *   wrapper itself so the loop/guard header and body stay editable together.
  * - For JSON/XML Schema: synthetic `schema_field` leaves resolve to their
  *   owning `schema_*` block; oversized containers adaptively descend to the
  *   first structural sub-container within `threshold`.
@@ -1242,6 +1595,11 @@ export function computeAdaptiveSliceTarget(
   const resolvedId = synth ? synth.parentId : nodeId;
   const start = index.nodes.get(resolvedId);
   if (!start) return resolvedId;
+
+  // Directly slice control-flow wrappers so loops/conditions are never cut off.
+  if (start.type === "for_each_list" || start.type === "include_when") {
+    return start.id;
+  }
 
   // Build ancestor chain from root down to `start`.
   const chain: IndexedBlockNode[] = [];

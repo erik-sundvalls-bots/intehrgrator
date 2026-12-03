@@ -9,6 +9,7 @@ import {
   type DocumentIndex,
   type IndexedBlockNode,
   isLeafNodeType,
+  type LogicKind,
   type StatusCounts,
   type TileStatus,
 } from "../core/slice_engine.ts";
@@ -20,7 +21,8 @@ export type TreemapStatusFilter =
   | "unmapped"
   | "ai-draft"
   | "mapped"
-  | "validation-error";
+  | "validation-error"
+  | "logic";
 
 export interface TreemapDatum {
   id: string;
@@ -33,6 +35,8 @@ export interface TreemapDatum {
   status: TileStatus;
   counts: StatusCounts;
   mappingSummary: string;
+  logicKind?: LogicKind;
+  isControlFlow?: boolean;
   hasAiDraft: boolean;
   aiConfidence?: number;
   aiNote?: string;
@@ -59,7 +63,7 @@ export interface BuildTreemapOptions {
   filter?: TreemapFilterOptions;
 }
 
-/** Structural wrappers collapsed visually so SECTION -> ENTRY -> CLUSTER -> ELEMENT stays clean. */
+/** Structural RM plumbing wrappers collapsed visually so SECTION -> ENTRY -> CLUSTER -> ELEMENT stays clean. */
 const TRANSPARENT_WRAPPERS = new Set([
   "HISTORY",
   "POINT_EVENT",
@@ -69,10 +73,12 @@ const TRANSPARENT_WRAPPERS = new Set([
   "ITEM_LIST",
   "ITEM_SINGLE",
   "ITEM_TABLE",
-  "INCLUDE_WHEN",
-  "FOR_EACH_LIST",
   "ACTIVITY",
 ]);
+
+export function isControlFlowRmType(rmType: string): boolean {
+  return rmType === "FOR_EACH_LIST" || rmType === "INCLUDE_WHEN";
+}
 
 function emptyCounts(): StatusCounts {
   return {
@@ -97,21 +103,15 @@ function nodeToDatum(
     childData.push(...nodeToDatum(index, cid));
   }
 
-  // Flatten transparent RM wrappers (HISTORY, POINT_EVENT, ITEM_TREE, include_when, for_each_list)
-  // so clinical hierarchy stays SECTION -> ENTRY -> CLUSTER -> ELEMENT, while propagating
-  // loop (↻) and conditional (?) badges onto lifted children.
+  // Flatten transparent openEHR RM plumbing wrappers (HISTORY, POINT_EVENT, ITEM_TREE, …)
+  // so clinical hierarchy stays SECTION -> ENTRY -> CLUSTER -> ELEMENT.
+  // Control-flow wrappers (FOR_EACH_LIST, INCLUDE_WHEN) stay visible as thin dashed ribbons.
   if (TRANSPARENT_WRAPPERS.has(node.rmType) && childData.length > 0) {
-    if (node.rmType === "FOR_EACH_LIST" || node.rmType === "INCLUDE_WHEN") {
-      return childData.map((c) => ({
-        ...c,
-        ...(node.rmType === "FOR_EACH_LIST" ? { hasLoop: true } : {}),
-        ...(node.rmType === "INCLUDE_WHEN" ? { hasCondition: true } : {}),
-      }));
-    }
     return childData;
   }
 
-  const isLeaf = isLeafNodeType(node.type) || childData.length === 0;
+  const isControlFlow = isControlFlowRmType(node.rmType);
+  const isLeaf = !isControlFlow && (isLeafNodeType(node.type) || childData.length === 0);
   return [
     {
       id: node.id,
@@ -124,6 +124,10 @@ function nodeToDatum(
       status: node.status,
       counts: { ...node.counts },
       mappingSummary: node.mappingSummary,
+      logicKind: node.logicKind,
+      ...(isControlFlow ? { isControlFlow: true } : {}),
+      ...(node.rmType === "FOR_EACH_LIST" ? { hasLoop: true } : {}),
+      ...(node.rmType === "INCLUDE_WHEN" ? { hasCondition: true } : {}),
       hasAiDraft: node.hasAiDraft,
       aiConfidence: node.aiConfidence,
       aiNote: node.aiNote,
@@ -215,6 +219,7 @@ function matchesQuery(datum: TreemapDatum, q: string): boolean {
 
 function matchesStatus(datum: TreemapDatum, filter: TreemapStatusFilter): boolean {
   if (filter === "all") return true;
+  if (filter === "logic") return Boolean(datum.isControlFlow || datum.logicKind);
   if (datum.isLeaf) return datum.status === filter;
   if (filter === "mandatory-missing") return datum.counts.mandatoryMissingLeaves > 0;
   if (filter === "unmapped") return datum.counts.unmappedLeaves > 0;
@@ -237,14 +242,20 @@ export function filterTreemapTree(
   if (!q && statusFilter === "all") return root;
 
   function prune(node: TreemapDatum, isRoot: boolean): TreemapDatum | null {
+    const selfMatchesQuery = matchesQuery(node, q);
+    const selfMatchesStatus = matchesStatus(node, statusFilter);
+
+    // When filtering by `ƒx Logic` with no text query, keep a matched loop/guard
+    // ribbon together with its body so users see what the control-flow wraps.
+    if (!isRoot && statusFilter === "logic" && !q && node.isControlFlow) {
+      return node;
+    }
+
     const filteredChildren: TreemapDatum[] = [];
     for (const child of node.children) {
       const kept = prune(child, false);
       if (kept) filteredChildren.push(kept);
     }
-
-    const selfMatchesQuery = matchesQuery(node, q);
-    const selfMatchesStatus = matchesStatus(node, statusFilter);
 
     if (isRoot) {
       return { ...node, children: filteredChildren };
@@ -349,7 +360,12 @@ export function buildBreadcrumbTrail(
   let cur: IndexedBlockNode | undefined = nodeId ? index.nodes.get(nodeId) : undefined;
   while (cur) {
     if (!TRANSPARENT_WRAPPERS.has(cur.rmType)) {
-      trail.unshift({ id: cur.id, label: cur.label, rmType: cur.rmType });
+      const label = cur.rmType === "FOR_EACH_LIST"
+        ? `↻ ${cur.label}`
+        : cur.rmType === "INCLUDE_WHEN"
+        ? `? ${cur.label}`
+        : cur.label;
+      trail.unshift({ id: cur.id, label, rmType: cur.rmType });
     }
     cur = cur.parentId ? index.nodes.get(cur.parentId) : undefined;
   }
@@ -419,6 +435,8 @@ const HDR_PX: Record<string, number> = {
   EVENT_CONTEXT: 10.5,
   CLUSTER: 10,
   ELEMENT: 10,
+  FOR_EACH_LIST: 10,
+  INCLUDE_WHEN: 10,
 };
 
 const OPENEHR_RM_TYPES = new Set([
@@ -690,7 +708,8 @@ export function computeCascadedTreemapLayout(
 
     if (!hasKids) {
       const sub = datum.mappingSummary;
-      const labelW = estimateTextWidth(datum.label, 10, true) + 30 + orderExtra;
+      const logicExtra = datum.logicKind ? 18 : 0;
+      const labelW = estimateTextWidth(datum.label, 10, true) + 30 + orderExtra + logicExtra;
       const subW = sub ? estimateTextWidth(sub, 9.5, false) + 16 : 0;
       const w = Math.min(leafMax, Math.min(maxAvailW, Math.max(52, labelW, subW)));
       const h = sub ? 29 : 19;
@@ -703,7 +722,7 @@ export function computeCascadedTreemapLayout(
         ry: 0,
         x: 0,
         y: 0,
-        isLeaf: true,
+        isLeaf: !datum.isControlFlow,
         isBlob: false,
         siblingIndex,
         siblingCount,
@@ -778,10 +797,9 @@ export function computeCascadedTreemapLayout(
     const statExtra = datum.counts.totalLeaves > 0 ? 38 : 0;
     // Header action buttons (Blockly ↗, −) reveal on hover, so they don't consume permanent title width.
     const actionExtra = datum.isGhost ? 0 : 12;
-    const labW = Math.min(
-      maxAvailW,
-      estimateTextWidth(datum.label, hpx, true) + 28 + orderExtra + statExtra + actionExtra,
-    );
+    const rawLabW = estimateTextWidth(datum.label, hpx, true) + 28 + orderExtra + statExtra + actionExtra;
+    const labCap = datum.isControlFlow ? Math.min(maxAvailW, 260) : maxAvailW;
+    const labW = Math.min(labCap, rawLabW);
     const maxChildW = kids.reduce((m, k) => Math.max(m, k.w), 0);
     const minW = Math.max(maxChildW, Math.max(0, labW - P));
     const targetAspect = depth === 1 ? 1.8 : 2.1;
