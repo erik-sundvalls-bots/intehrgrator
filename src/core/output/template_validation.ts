@@ -489,7 +489,11 @@ function webTemplateFromTarget(
     if (cached) return cached;
   }
   try {
-    const wt = wtJson ? parseWebTemplate(wtJson) : buildWebTemplate(opt);
+    // Keep the normalised template-id FLAT root; ehrtslib 0.21's default
+    // cdrProfile "ehrbase" switched to composition-name (`treeRootId: "name"`).
+    const wt = wtJson
+      ? parseWebTemplate(wtJson)
+      : buildWebTemplate(opt, { treeRootId: "template" });
     if (cacheKey) {
       if (webTemplateCache.size > 16) webTemplateCache.clear();
       webTemplateCache.set(cacheKey, wt);

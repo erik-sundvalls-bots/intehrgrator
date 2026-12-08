@@ -217,6 +217,9 @@ export function generateSkeletonFromWebTemplate(
 function webTemplateJsonFromOperational(opt: AmObject, language: string, languages: string[]): string | undefined {
   try {
     return JSON.stringify(buildWebTemplate(opt, {
+      // Keep the normalised template-id FLAT root; ehrtslib 0.21's default
+      // cdrProfile "ehrbase" switched to composition-name (`treeRootId: "name"`).
+      treeRootId: "template",
       languages: [language, ...languages.filter((l) => l !== language)],
       idLanguage: "original",
     }));

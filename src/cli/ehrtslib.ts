@@ -9,6 +9,7 @@
  *   ehrtslib flatten <file> --models-dir <dir> [-o out.opt]
  */
 import { join } from "@std/path";
+import type { OPERATIONAL_TEMPLATE } from "ehrtslib/am/openehr_am.ts";
 import {
   ClinicalModelWorkspace,
   isClinicalModelPath,
@@ -137,7 +138,9 @@ async function cmdInfo(path: string): Promise<number> {
 
 async function cmdWebTemplate(path: string, out?: string): Promise<number> {
   const opt = await operationalFromFile(path);
-  const wt = buildWebTemplate(opt);
+  // Keep the normalised template-id FLAT root; ehrtslib 0.21's default
+  // cdrProfile "ehrbase" switched to composition-name (`treeRootId: "name"`).
+  const wt = buildWebTemplate(opt, { treeRootId: "template" });
   return await writeJson(wt, out);
 }
 
@@ -171,7 +174,7 @@ async function cmdFlatten(
   return await writeText(xml, out);
 }
 
-async function operationalFromFile(path: string): Promise<unknown> {
+async function operationalFromFile(path: string): Promise<OPERATIONAL_TEMPLATE> {
   const text = await Deno.readTextFile(path);
   const parsed = parseTemplateInput(text);
   if (!parsed.operationalTemplate) {

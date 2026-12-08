@@ -105,9 +105,16 @@ export function webTemplateWithIdLanguage(
   const want = normalizeIdLanguage(idLanguage, primary);
   const others = choices.filter((l) => l !== want);
   try {
+    // Keep the normalised template-id FLAT root; ehrtslib 0.21's default
+    // cdrProfile "ehrbase" switched to composition-name (`treeRootId: "name"`).
     const ids = want === PRIMARY_ID_LANGUAGE
-      ? buildWebTemplate(opt, { languages: choices, idLanguage: "original" })
+      ? buildWebTemplate(opt, {
+        treeRootId: "template",
+        languages: choices,
+        idLanguage: "original",
+      })
       : buildWebTemplate(opt, {
+        treeRootId: "template",
         languages: [want, ...others],
         idLanguage: "primary",
       });

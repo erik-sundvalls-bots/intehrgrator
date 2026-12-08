@@ -153,6 +153,9 @@ function scaffoldWorkspace(
     : new OptXmlSerializer().serialize(opt);
   const ontologyLanguage = resolveOptLanguage(opt, preferredLanguage);
   const webTemplate = buildWebTemplate(opt, {
+    // Keep the normalised template-id FLAT root; ehrtslib 0.21's default
+    // cdrProfile "ehrbase" switched to composition-name (`treeRootId: "name"`).
+    treeRootId: "template",
     languages: [ontologyLanguage, ...availableOptLanguages(opt).filter((l) => l !== ontologyLanguage)],
     // Ids (Simplified FLAT paths) from the primary language (ehrtslib: `original_language`),
     // whatever 💬 shows; #289's Ids dropdown re-ids them (core/target/id_language.ts).
