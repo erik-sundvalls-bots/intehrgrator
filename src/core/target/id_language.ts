@@ -14,8 +14,13 @@
 import { parseTemplateInput } from "ehrtslib/parser/mod.ts";
 import { buildWebTemplate } from "ehrtslib/serialization/simplified/web_template_builder.ts";
 import { operationalFromFileset } from "../clinical_model/github_template.ts";
+import {
+  DEFAULT_OPENEHR_FLAT_DIALECT,
+  webTemplateOptionsForFlatDialect,
+} from "../output/flat_dialect.ts";
 import { availableOptLanguages } from "../skeleton/template_terms.ts";
 import { normalizeLangCode, targetOriginalLanguage } from "../languages.ts";
+import type { OpenEhrFlatDialect } from "../../types/mod.ts";
 import type { TargetDefinition } from "./format_handler.ts";
 
 export const PRIMARY_ID_LANGUAGE = "primary";
@@ -96,6 +101,7 @@ function copyIds(into: AmObject, from: AmObject): void {
 export function webTemplateWithIdLanguage(
   target: TargetDefinition,
   idLanguage: string,
+  flatDialect: OpenEhrFlatDialect = DEFAULT_OPENEHR_FLAT_DIALECT,
 ): string | undefined {
   if (!target.webTemplateJson) return undefined;
   const opt = operationalOf(target);
@@ -105,19 +111,21 @@ export function webTemplateWithIdLanguage(
   const want = normalizeIdLanguage(idLanguage, primary);
   const others = choices.filter((l) => l !== want);
   try {
-    // Keep the normalised template-id FLAT root; ehrtslib 0.21's default
-    // cdrProfile "ehrbase" switched to composition-name (`treeRootId: "name"`).
     const ids = want === PRIMARY_ID_LANGUAGE
-      ? buildWebTemplate(opt, {
-        treeRootId: "template",
-        languages: choices,
-        idLanguage: "original",
-      })
-      : buildWebTemplate(opt, {
-        treeRootId: "template",
-        languages: [want, ...others],
-        idLanguage: "primary",
-      });
+      ? buildWebTemplate(
+        opt,
+        webTemplateOptionsForFlatDialect(flatDialect, {
+          languages: choices,
+          idLanguage: "original",
+        }),
+      )
+      : buildWebTemplate(
+        opt,
+        webTemplateOptionsForFlatDialect(flatDialect, {
+          languages: [want, ...others],
+          idLanguage: "primary",
+        }),
+      );
     const base = JSON.parse(target.webTemplateJson);
     copyIds(base.tree, (ids as AmObject).tree);
     return JSON.stringify(base);

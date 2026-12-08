@@ -7,6 +7,7 @@ import {
   generateSkeleton,
   generateSkeletonFromWebTemplate,
 } from "@intehrgrator/core/skeleton/generate_skeleton.ts";
+import { webTemplateOptionsForFlatDialect } from "@intehrgrator/core/output/flat_dialect.ts";
 import { getTargetFormatHandler } from "@intehrgrator/core/target/mod.ts";
 import { loadGitHubClinicalModel } from "@intehrgrator/core/clinical_model/github_template.ts";
 import { mockGithubFetch } from "./github_mock.ts";
@@ -59,7 +60,10 @@ function stubHost(): HostAdapter {
 
 Deno.test("Web Template target scaffolds openEHR blocks, not target_structure", () => {
   const parsed = parseTemplateInput(fixture);
-  const wt = buildWebTemplate(parsed.operationalTemplate!, { treeRootId: "template" });
+  const wt = buildWebTemplate(
+    parsed.operationalTemplate!,
+    webTemplateOptionsForFlatDialect("better"),
+  );
   const loaded = getTargetFormatHandler("openehr-template").load(
     "bp.wt.json",
     JSON.stringify(wt),
@@ -81,7 +85,7 @@ Deno.test("OPT, Web Template, and GitHub OPT share composition/observation/eleme
   const fromOpt = generateSkeleton(fixture);
   const parsed = parseTemplateInput(fixture);
   const wtJson = JSON.stringify(
-    buildWebTemplate(parsed.operationalTemplate!, { treeRootId: "template" }),
+    buildWebTemplate(parsed.operationalTemplate!, webTemplateOptionsForFlatDialect("better")),
   );
   const fromWt = generateSkeletonFromWebTemplate(wtJson);
   const github = await loadGitHubClinicalModel(

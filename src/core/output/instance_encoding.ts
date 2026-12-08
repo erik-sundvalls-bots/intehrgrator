@@ -11,12 +11,16 @@ import {
   serializeToStructuredJson,
   type WebTemplate,
 } from "ehrtslib/serialization/simplified/mod.ts";
-import type { InstanceEncoding, OpenEhrInstanceShape } from "../../types/mod.ts";
+import type { InstanceEncoding, OpenEhrFlatDialect, OpenEhrInstanceShape } from "../../types/mod.ts";
 import {
   DEFAULT_INSTANCE_ENCODING,
   isInstanceEncoding,
   isJsonFamilyEncoding,
 } from "../../types/mod.ts";
+import {
+  DEFAULT_OPENEHR_FLAT_DIALECT,
+  flatSerializeOptionsForFlatDialect,
+} from "./flat_dialect.ts";
 import { jsonDeserializationConfigForMode } from "./json_deserialize_config.ts";
 
 export const INSTANCE_ENCODING_FIELD = "INSTANCE_ENCODING";
@@ -63,6 +67,8 @@ export interface SerializeInstanceOptions {
   prettyPrint?: boolean;
   webTemplate?: WebTemplate;
   webTemplateJson?: string;
+  /** Simplified FLAT dialect (default Better). Roots still come from the Web Template. */
+  flatDialect?: OpenEhrFlatDialect;
 }
 
 function asRmInstance(value: unknown): unknown {
@@ -121,7 +127,13 @@ export function serializeInstance(
     );
   }
   if (encoding === "flat-json") {
-    return serializeToFlatJson(rmInstance, webTemplate, { prettyPrint: options.prettyPrint });
+    return serializeToFlatJson(
+      rmInstance,
+      webTemplate,
+      flatSerializeOptionsForFlatDialect(options.flatDialect ?? DEFAULT_OPENEHR_FLAT_DIALECT, {
+        prettyPrint: options.prettyPrint,
+      }),
+    );
   }
   return serializeToStructuredJson(rmInstance, webTemplate, { prettyPrint: options.prettyPrint });
 }

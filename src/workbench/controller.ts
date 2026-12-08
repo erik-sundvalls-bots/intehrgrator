@@ -11,6 +11,7 @@ import type {
   TargetSignatureNode,
   OpenEhrInstanceShape,
   InstanceEncoding,
+  OpenEhrFlatDialect,
   OpenEhrJsonDeserializeMode,
   OutputMode,
   OutputValidation,
@@ -481,7 +482,11 @@ export class WorkbenchController {
 
   /** Load an existing clinical-model closure from local project files. */
   loadTargetFileset(fileset: ClinicalModelFileset): string[] {
-    const loaded = scaffoldClinicalModelFileset(fileset, this.settings.display?.targetLabelLang);
+    const loaded = scaffoldClinicalModelFileset(
+      fileset,
+      this.settings.display?.targetLabelLang,
+      this.settings.openEhrFlatDialect,
+    );
     this.applyLoadedTarget(this.inDisplayLanguage({
       format: "openehr-template",
       filename: fileset.rootPath,
@@ -516,6 +521,7 @@ export class WorkbenchController {
     const preferredLanguage = this.settings.display?.targetLabelLang;
     const target = getTargetFormatHandler(format).load(filename, content, {
       language: preferredLanguage,
+      flatDialect: this.settings.openEhrFlatDialect,
     });
     return this.applyLoadedTarget(this.inDisplayLanguage(target), mode);
   }
@@ -2196,6 +2202,29 @@ export class WorkbenchController {
     }
   }
 
+  setOpenEhrFlatDialect(dialect: OpenEhrFlatDialect): void {
+    if (this.settings.openEhrFlatDialect === dialect) return;
+    this.settings.openEhrFlatDialect = dialect;
+    // Rebuild OPT/OPT2-derived Web Templates so FLAT path roots follow the dialect.
+    // A loaded Web Template JSON keeps its own tree.id until the author reloads an OPT.
+    const content = this.target?.content?.trim() ?? "";
+    const fromOpt = this.target?.format === "openehr-template" && content !== "" &&
+      !content.startsWith("{");
+    if (fromOpt && this.target) {
+      const filename = this.templateFilename || this.target.filename;
+      this.loadTargetContent(
+        filename,
+        this.target.content,
+        this.target.format,
+        "refresh",
+        this.scaffoldMode,
+      );
+      return;
+    }
+    if (this.examples.hasExamples()) this.runAllTests();
+    else this.notifyChange();
+  }
+
   setHandlebarsTemplate(template: string): void {
     this.handlebarsTemplate = "";
     this.blocklyState = seedHandlebarsProductOnCanvas(
@@ -2516,7 +2545,11 @@ export class WorkbenchController {
     );
     if (want === (target.idLanguage ?? PRIMARY_ID_LANGUAGE)) return;
     if (want !== PRIMARY_ID_LANGUAGE && !choices.includes(want)) return;
-    const webTemplateJson = webTemplateWithIdLanguage(target, want);
+    const webTemplateJson = webTemplateWithIdLanguage(
+      target,
+      want,
+      this.settings.openEhrFlatDialect,
+    );
     if (!webTemplateJson) return;
     this.target = {
       ...target,
@@ -2735,6 +2768,7 @@ export class WorkbenchController {
       blocklyState: this.getBlocklyState?.() ?? this.blocklyState,
       sheets: cloneSheets(this.sheets),
       openEhrJsonDeserializeMode: this.settings.openEhrJsonDeserializeMode,
+      openEhrFlatDialect: this.settings.openEhrFlatDialect,
       instanceShape: this.model.instanceEncodings?.length
         ? instanceShapeForEncoding(preferredInstanceEncoding(this.model))
         : this.settings.openEhrInstanceShape,

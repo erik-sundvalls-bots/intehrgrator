@@ -5,6 +5,11 @@ import {
 } from "ehrtslib/serialization/simplified/mod.ts";
 import { buildWebTemplate } from "ehrtslib/serialization/simplified/web_template_builder.ts";
 import {
+  DEFAULT_OPENEHR_FLAT_DIALECT,
+  webTemplateOptionsForFlatDialect,
+} from "../output/flat_dialect.ts";
+import type { OpenEhrFlatDialect } from "../../types/mod.ts";
+import {
   createTemplateLabelResolver,
   fixedNameConstraint,
   type TemplateLabelResolver,
@@ -74,6 +79,8 @@ export interface GenerateSkeletonOptions {
    * are labels in this language only.
    */
   primaryLanguage?: string;
+  /** Simplified FLAT dialect for Web Templates built from this OPT (default Better). */
+  flatDialect?: OpenEhrFlatDialect;
 }
 
 /**
@@ -127,7 +134,12 @@ export function generateSkeleton(
   return {
     ...generated,
     warnings: [...parsed.warnings, ...generated.warnings],
-    webTemplateJson: webTemplateJsonFromOperational(opt, generated.language, generated.languages),
+    webTemplateJson: webTemplateJsonFromOperational(
+      opt,
+      generated.language,
+      generated.languages,
+      options?.flatDialect ?? DEFAULT_OPENEHR_FLAT_DIALECT,
+    ),
   };
 }
 
@@ -214,15 +226,20 @@ export function generateSkeletonFromWebTemplate(
  * 💬 shows. The Ids dropdown on the COMPOSITION root picks another (#289,
  * `core/target/id_language.ts`).
  */
-function webTemplateJsonFromOperational(opt: AmObject, language: string, languages: string[]): string | undefined {
+function webTemplateJsonFromOperational(
+  opt: AmObject,
+  language: string,
+  languages: string[],
+  flatDialect: OpenEhrFlatDialect = DEFAULT_OPENEHR_FLAT_DIALECT,
+): string | undefined {
   try {
-    return JSON.stringify(buildWebTemplate(opt, {
-      // Keep the normalised template-id FLAT root; ehrtslib 0.21's default
-      // cdrProfile "ehrbase" switched to composition-name (`treeRootId: "name"`).
-      treeRootId: "template",
-      languages: [language, ...languages.filter((l) => l !== language)],
-      idLanguage: "original",
-    }));
+    return JSON.stringify(buildWebTemplate(
+      opt,
+      webTemplateOptionsForFlatDialect(flatDialect, {
+        languages: [language, ...languages.filter((l) => l !== language)],
+        idLanguage: "original",
+      }),
+    ));
   } catch {
     return undefined;
   }

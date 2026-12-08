@@ -441,6 +441,13 @@ export type OpenEhrJsonDeserializeMode =
   | "hybrid"
   | "terse";
 
+/**
+ * Simplified FLAT dialect for Web Template ids / FLAT path roots and FLAT read.
+ * `better` is the pre-ehrtslib-0.21 intEHRgrator default (template-id roots).
+ * See `core/output/flat_dialect.ts`.
+ */
+export type OpenEhrFlatDialect = "better" | "ehrbase";
+
 export interface ProjectSettings {
   /** Session Output mode. Not restored from a Project Bundle. */
   exportTarget: OutputMode;
@@ -452,6 +459,11 @@ export interface ProjectSettings {
   theme: "karolinska";
   /** ehrtslib JSON deserializer preset when validating openEHR Conversion Test Run output. */
   openEhrJsonDeserializeMode: OpenEhrJsonDeserializeMode;
+  /**
+   * Simplified FLAT dialect (Better / EHRbase). Affects Web Templates built from
+   * OPT/OPT2 and FLAT serialize/validate. Default `better`.
+   */
+  openEhrFlatDialect: OpenEhrFlatDialect;
   autoscroll: boolean;
   autoplay: boolean;
   /** Ontology / localizedNames language the target is currently shown in. */
@@ -664,6 +676,7 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
   exportTarget: "preview",
   theme: "karolinska",
   openEhrJsonDeserializeMode: "canonical-strict",
+  openEhrFlatDialect: "better",
   openEhrInstanceShape: "json",
   autoscroll: true,
   /** Auto-run Conversion Test Run(s) for all test files after edits (#246). Pause is opt-in. */

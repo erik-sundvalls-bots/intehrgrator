@@ -18,6 +18,7 @@ import {
 import { OptXmlSerializer } from "ehrtslib/generation/opt_xml_serializer.ts";
 import { buildWebTemplate } from "ehrtslib/serialization/simplified/mod.ts";
 import { readTemplateId } from "ehrtslib/am/util/ontology_merge.ts";
+import { webTemplateOptionsForFlatDialect } from "../core/output/flat_dialect.ts";
 
 const USAGE = `ehrtslib — local openEHR clinical-model tool (no network)
 
@@ -138,9 +139,8 @@ async function cmdInfo(path: string): Promise<number> {
 
 async function cmdWebTemplate(path: string, out?: string): Promise<number> {
   const opt = await operationalFromFile(path);
-  // Keep the normalised template-id FLAT root; ehrtslib 0.21's default
-  // cdrProfile "ehrbase" switched to composition-name (`treeRootId: "name"`).
-  const wt = buildWebTemplate(opt, { treeRootId: "template" });
+  // Default Better dialect: template-id FLAT roots (pre-ehrtslib-0.21).
+  const wt = buildWebTemplate(opt, webTemplateOptionsForFlatDialect("better"));
   return await writeJson(wt, out);
 }
 
