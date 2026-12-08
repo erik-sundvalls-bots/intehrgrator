@@ -7,6 +7,7 @@
 import { docText, parseXsd, type XsdModel, type XsdNode } from "../xsd/xsd_model.ts";
 import type {
   ClinicalModelFileset,
+  OpenEhrFlatDialect,
   SchemaTreeNode,
   SkeletonNode,
   TargetFormatId,
@@ -53,6 +54,8 @@ export interface TargetDefinition {
 export interface TargetLoadOptions {
   /** Preferred ontology / documentation language. */
   language?: string;
+  /** Simplified FLAT dialect for Web Templates built from OPT/OPT2 (default Better). */
+  flatDialect?: OpenEhrFlatDialect;
 }
 
 export interface TargetRenderRequest {
@@ -193,7 +196,10 @@ registerTargetFormatHandler({
           languages: generated.languages,
         };
       }
-      const generated = generateSkeleton(content, { language: options?.language });
+      const generated = generateSkeleton(content, {
+        language: options?.language,
+        flatDialect: options?.flatDialect,
+      });
       return {
         format: "openehr-template" as const,
         filename,
@@ -205,7 +211,10 @@ registerTargetFormatHandler({
         webTemplateJson: generated.webTemplateJson ?? content,
       };
     }
-    const generated = generateSkeleton(content, { language: options?.language });
+    const generated = generateSkeleton(content, {
+      language: options?.language,
+      flatDialect: options?.flatDialect,
+    });
     return {
       format: "openehr-template",
       filename,

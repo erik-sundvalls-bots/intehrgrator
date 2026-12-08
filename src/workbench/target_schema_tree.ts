@@ -113,6 +113,28 @@ export interface TargetSchemaTreeOptions {
   rmOptionalToggleLabel?: SchemaTreeRenderOptions["rmOptionalToggleLabel"];
 }
 
+const LARGE_TARGET_TREE_THRESHOLD = 400;
+const targetTreeBranches = new WeakMap<
+  HTMLElement,
+  { key: string; expanded: Set<string> }
+>();
+
+function countTargetTreeNodes(nodes: readonly (TargetTreeNode | SchemaTreeNode)[]): number {
+  let total = 0;
+  for (const n of nodes) {
+    total += 1 + countTargetTreeNodes(n.children);
+  }
+  return total;
+}
+
+function targetBranchExpansion(container: HTMLElement, key: string): Set<string> {
+  const existing = targetTreeBranches.get(container);
+  if (existing && existing.key === key) return existing.expanded;
+  const expanded = new Set<string>();
+  targetTreeBranches.set(container, { key, expanded });
+  return expanded;
+}
+
 export function renderTargetSchemaTree(
   container: HTMLElement,
   nodes: TargetTreeNode[],
@@ -122,9 +144,15 @@ export function renderTargetSchemaTree(
 ): void {
   container.classList.add("target-schema-tree");
   const disclose = options.discloseOptionalRm === true;
+  const treeKey = `target\0${nodes[0]?.path ?? ""}\0${nodes.length}`;
   const expanded = disclose
-    ? rmExpansionPaths(container, `target\0${nodes[0]?.path ?? ""}\0${nodes.length}`)
+    ? rmExpansionPaths(container, treeKey)
     : new Set<string>();
+  const totalNodes = countTargetTreeNodes(nodes);
+  const lazyCollapse = totalNodes > LARGE_TARGET_TREE_THRESHOLD;
+  const branchExpanded = lazyCollapse
+    ? targetBranchExpansion(container, `${treeKey}\0${totalNodes}`)
+    : null;
   const rerender = () => renderTargetSchemaTree(container, nodes, onSelect, emptyLabel, options);
   container.innerHTML = "";
   if (!nodes.length) {
@@ -132,7 +160,19 @@ export function renderTargetSchemaTree(
     return;
   }
   for (const node of nodes) {
-    container.appendChild(buildTargetNode(node, onSelect, 0, disclose, expanded, options, rerender, ""));
+    container.appendChild(
+      buildTargetNode(
+        node,
+        onSelect,
+        0,
+        disclose,
+        expanded,
+        branchExpanded,
+        options,
+        rerender,
+        "",
+      ),
+    );
   }
 }
 
@@ -142,6 +182,7 @@ function buildTargetNode(
   depth: number,
   disclose: boolean,
   expanded: Set<string>,
+  branchExpanded: Set<string> | null,
   options: TargetSchemaTreeOptions,
   rerender: () => void,
   parentRmType: string,
@@ -154,6 +195,33 @@ function buildTargetNode(
   row.style.paddingLeft = `${depth * 12}px`;
   row.dataset.path = node.path;
   if (!synthetic) row.dataset.slotId = node.path;
+
+  const hasChildren = node.children.length > 0;
+  const isCollapsible = Boolean(branchExpanded && hasChildren && depth >= 1);
+  const isBranchOpen = !isCollapsible || Boolean(branchExpanded?.has(node.path));
+
+  if (branchExpanded) {
+    if (isCollapsible) {
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "target-tree-toggle";
+      toggle.setAttribute("aria-expanded", String(isBranchOpen));
+      toggle.setAttribute("aria-label", isBranchOpen ? `Collapse ${node.name}` : `Expand ${node.name}`);
+      toggle.textContent = isBranchOpen ? "▾" : "▸";
+      toggle.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (branchExpanded.has(node.path)) branchExpanded.delete(node.path);
+        else branchExpanded.add(node.path);
+        rerender();
+      });
+      row.appendChild(toggle);
+    } else if (depth >= 1) {
+      const spacer = document.createElement("span");
+      spacer.className = "target-tree-spacer";
+      spacer.setAttribute("aria-hidden", "true");
+      row.appendChild(spacer);
+    }
+  }
 
   const label = document.createElement("span");
   label.className = "tree-label tree-label-schema";
@@ -196,15 +264,37 @@ function buildTargetNode(
   const childRm = node.type;
   const wrap = document.createElement("div");
   wrap.appendChild(row);
-  for (const child of node.children) {
-    wrap.appendChild(
-      buildTargetNode(child, onSelect, depth + 1, disclose, expanded, options, rerender, childRm),
-    );
+  if (isBranchOpen) {
+    for (const child of node.children) {
+      wrap.appendChild(
+        buildTargetNode(
+          child,
+          onSelect,
+          depth + 1,
+          disclose,
+          expanded,
+          branchExpanded,
+          options,
+          rerender,
+          childRm,
+        ),
+      );
+    }
   }
   if (disclose && expanded.has(node.path)) {
     for (const child of gaps) {
       wrap.appendChild(
-        buildTargetNode(child, onSelect, depth + 1, disclose, expanded, options, rerender, childRm),
+        buildTargetNode(
+          child,
+          onSelect,
+          depth + 1,
+          disclose,
+          expanded,
+          branchExpanded,
+          options,
+          rerender,
+          childRm,
+        ),
       );
     }
   }

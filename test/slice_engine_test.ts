@@ -581,4 +581,226 @@ Deno.test("Phase B (#36): indexDocument surfaces RM-attribute AI reviews, aiAuth
   assertEquals(vIdx.nodes.get("comp_v")?.counts.validationErrorLeaves, 1);
 });
 
+Deno.test("Issue #42: readable formulas, logicKind, control-flow headers, helpers, and wrapper slicing", () => {
+  const doc: BlocklyWorkspaceJson = {
+    variables: [{ id: "var_total", name: "total" }],
+    blocks: {
+      languageVersion: 0,
+      blocks: [
+        {
+          type: "default_context_map",
+          id: "defaults_1",
+          extraState: { itemCount: 0, targets: [] },
+          fields: {},
+        },
+        {
+          type: "procedures_defreturn",
+          id: "fn_clean",
+          fields: { NAME: "clean_text" },
+          extraState: { params: [{ name: "raw", id: "p1" }] },
+          inputs: {
+            STACK: {
+              block: {
+                type: "for_each_list",
+                id: "fn_internal_loop",
+                fields: { VAR: "x" },
+              },
+            },
+          },
+        },
+        {
+          type: "composition",
+          id: "comp_42",
+          fields: { NAME: "Clinical Visit" },
+          inputs: {
+            ATTR_content: {
+              block: {
+                type: "section",
+                id: "sec_42",
+                fields: { NAME: "General" },
+                inputs: {
+                  ATTR_items: {
+                    block: {
+                      type: "for_each_list",
+                      id: "loop_42",
+                      fields: { VAR: "med" },
+                      inputs: {
+                        LIST: {
+                          block: {
+                            type: "source_query_node",
+                            id: "sq_meds",
+                            fields: { EXPRESSION: "$.medications" },
+                          },
+                        },
+                        DO: {
+                          block: {
+                            type: "observation",
+                            id: "obs_42",
+                            fields: { NAME: "Medication" },
+                            inputs: {
+                              ATTR_data: {
+                                block: {
+                                  type: "include_when",
+                                  id: "cond_42",
+                                  inputs: {
+                                    WHEN: {
+                                      block: {
+                                        type: "logic_compare",
+                                        id: "cmp_42",
+                                        fields: { OP: "NEQ" },
+                                        inputs: {
+                                          A: { block: { type: "source_query", fields: { EXPRESSION: "$.smoking" } } },
+                                          B: { block: { type: "text", fields: { TEXT: "never" } } },
+                                        },
+                                      },
+                                    },
+                                    DO: {
+                                      block: {
+                                        type: "element",
+                                        id: "el_formula",
+                                        fields: { NAME: "Body weight", VALUE_RM_TYPE: "DV_QUANTITY" },
+                                        inputs: {
+                                          VALUE: {
+                                            block: {
+                                              type: "dv_quantity",
+                                              id: "dvq_42",
+                                              inputs: {
+                                                FLD_magnitude: {
+                                                  block: {
+                                                    type: "math_arithmetic",
+                                                    id: "math_42",
+                                                    fields: { OP: "MULTIPLY" },
+                                                    inputs: {
+                                                      A: { block: { type: "source_query_number", fields: { EXPRESSION: "$.weight_g" } } },
+                                                      B: { block: { type: "math_number", fields: { NUM: 0.001 } } },
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                        next: {
+                                          block: {
+                                            type: "element",
+                                            id: "el_table",
+                                            fields: { NAME: "Risk score", VALUE_RM_TYPE: "DV_TEXT" },
+                                            inputs: {
+                                              VALUE: {
+                                                block: {
+                                                  type: "decision_table",
+                                                  id: "dt_42",
+                                                  fields: { NAME: "ObstetricRisk", OUTPUT: "level" },
+                                                },
+                                              },
+                                            },
+                                            next: {
+                                              block: {
+                                                type: "element",
+                                                id: "el_fn",
+                                                fields: { NAME: "Care note", VALUE_RM_TYPE: "DV_TEXT" },
+                                                inputs: {
+                                                  VALUE: {
+                                                    block: {
+                                                      type: "procedures_callreturn",
+                                                      id: "call_42",
+                                                      extraState: { name: "clean_text" },
+                                                      inputs: {
+                                                        ARG0: { block: { type: "source_query", fields: { EXPRESSION: "$.note" } } },
+                                                      },
+                                                    },
+                                                  },
+                                                },
+                                                next: {
+                                                  block: {
+                                                    type: "element",
+                                                    id: "el_var",
+                                                    fields: { NAME: "Total", VALUE_RM_TYPE: "DV_COUNT" },
+                                                    inputs: {
+                                                      VALUE: {
+                                                        block: {
+                                                          type: "variables_get",
+                                                          id: "vg_42",
+                                                          fields: { VAR: { id: "var_total" } },
+                                                        },
+                                                      },
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    },
+  };
+
+  const idx = indexDocument(doc);
+  assertEquals(idx.roots, ["comp_42"], "function-internal loops must not leak into DocumentIndex.roots");
+  assertEquals(idx.helpers.length, 2, "expected default_context_map and clean_text in helpers");
+  assertEquals(idx.helpers[0].kind, "defaults");
+  assertEquals(idx.helpers[0].id, "defaults_1");
+  assertEquals(idx.helpers[1].kind, "function");
+  assertEquals(idx.helpers[1].name, "clean_text");
+  assertEquals(idx.helpers[1].params, ["raw"]);
+
+  // Control-flow labels + wrapper-preserving adaptive slicing.
+  assertEquals(idx.nodes.get("loop_42")?.label, "for each med in $.medications");
+  assertEquals(idx.nodes.get("cond_42")?.label, 'when $.smoking != "never"');
+  assertEquals(computeAdaptiveSliceTarget(idx, "loop_42"), "loop_42");
+  assertEquals(computeAdaptiveSliceTarget(idx, "cond_42"), "cond_42");
+
+  // Readable leaf summaries + logicKind classification.
+  const formulaNode = idx.nodes.get("el_formula")!;
+  assertEquals(formulaNode.logicKind, "formula");
+  assertEquals(formulaNode.mappingSummary, "magnitude=$.weight_g * 0.001");
+
+  const tableNode = idx.nodes.get("el_table")!;
+  assertEquals(tableNode.logicKind, "table");
+  assertEquals(tableNode.mappingSummary, "ObstetricRisk.level");
+
+  const fnNode = idx.nodes.get("el_fn")!;
+  assertEquals(fnNode.logicKind, "function");
+  assertEquals(fnNode.mappingSummary, "clean_text($.note)");
+
+  const varNode = idx.nodes.get("el_var")!;
+  assertEquals(varNode.logicKind, "var");
+  assertEquals(varNode.mappingSummary, "$total");
+
+  // Real clinical oncology fixture with for_each_list + procedures_defreturn.
+  const oncoPath = new URL(
+    "./fixtures/ordinerad-medicinsk-onkologisk-behandling/mapping/mapping.blockly.json",
+    import.meta.url,
+  );
+  const oncoDoc = JSON.parse(Deno.readTextFileSync(oncoPath)) as BlocklyWorkspaceJson;
+  const oncoIdx = indexDocument(oncoDoc);
+  assert(
+    oncoIdx.helpers.some((h) => h.kind === "function" && h.name === "coded_text_from_sheet"),
+    "expected coded_text_from_sheet Function indexed in helpers",
+  );
+  const loopNodes = [...oncoIdx.nodes.values()].filter((n) => n.rmType === "FOR_EACH_LIST");
+  assert(loopNodes.length >= 1, "expected for_each_list nodes in oncology fixture");
+  assert(
+    loopNodes.some((n) => n.label.includes("for each dag in $.KurDagar")),
+    `expected readable loop label, got: ${loopNodes.map((n) => n.label).join(", ")}`,
+  );
+});
+
+
 

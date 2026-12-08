@@ -102,6 +102,15 @@ const RM_COLOR: Record<string, string> = {
   JSON_ARRAY: "#c46b1a",
   SCHEMA_OBJECT: "#475569",
   SCHEMA_FIELD: "#5c675f",
+  FOR_EACH_LIST: "#0d9488",
+  INCLUDE_WHEN: "#d97706",
+};
+
+const LOGIC_KIND_LABEL: Record<string, string> = {
+  formula: "ƒx Formula",
+  table: "⊞ Table / Sheet",
+  function: "λ Function",
+  var: "$ Variable",
 };
 
 export interface TreemapRenderer {
@@ -113,12 +122,24 @@ export interface TreemapRenderer {
 /** Concise single-line node summary for the footer status bar (omits long slot paths). */
 export function formatHoverStatus(tile: ComputedTreemapTile): string {
   const d = tile.datum;
+  const isLoop = d.rmType === "FOR_EACH_LIST";
+  const isCond = d.rmType === "INCLUDE_WHEN";
+  if (isLoop || isCond) {
+    const prefix = isLoop ? "↻" : "?";
+    const full = d.mappingSummary || d.label;
+    const mapped = d.counts.mappedLeaves + d.counts.aiDraftLeaves;
+    const countStr = d.counts.totalLeaves > 0 ? ` · ${mapped}/${d.counts.totalLeaves} mapped` : "";
+    return `${prefix} ${full} (${isLoop ? "Loop" : "Condition"})${countStr}`;
+  }
   const typeTag = d.valueRmType || d.rmType;
   const parts: string[] = [`${d.label} (${typeTag})`];
   if (!d.isGhost && tile.siblingCount > 1) {
     parts.push(`#${tile.siblingIndex}/${tile.siblingCount}`);
   }
   parts.push(`${STATUS_GLYPH[d.status]} ${STATUS_LABEL[d.status]}`);
+  if (d.logicKind && LOGIC_KIND_LABEL[d.logicKind]) {
+    parts.push(LOGIC_KIND_LABEL[d.logicKind]);
+  }
   if (!d.isGhost) {
     parts.push(d.mandatory ? "Mandatory" : "Optional");
   }
@@ -369,8 +390,12 @@ export function createTreemapRenderer(
     maxDepth: number,
   ): HTMLElement {
     const d = tile.datum;
+    const isLoopRibbon = d.rmType === "FOR_EACH_LIST";
+    const isCondRibbon = d.rmType === "INCLUDE_WHEN";
+    const isRibbon = isLoopRibbon || isCondRibbon;
     const rmAccent = RM_COLOR[d.rmType] ?? "#5c675f";
-    const showOrder = !d.isGhost && tile.siblingCount > 1 && (!openEhrTree || tile.depth === 1);
+    const showOrder = !d.isGhost && !isRibbon && tile.siblingCount > 1 &&
+      (!openEhrTree || tile.depth === 1);
     const aiAuthor = !d.isGhost ? resolveAiAuthor(d, state.aiAuthorBySlot) : undefined;
     const activeLease = !d.isGhost ? resolveTileLease(d, state.leases) : undefined;
 
@@ -382,6 +407,9 @@ export function createTreemapRenderer(
         : tile.isContainer
         ? "tm-tile--container"
         : "tm-tile--leaf",
+      isRibbon ? "tm-tile--ribbon" : "",
+      isLoopRibbon ? "tm-tile--loop" : "",
+      isCondRibbon ? "tm-tile--cond" : "",
       `tm-status--${d.status}`,
       `tm-depth--${Math.min(tile.depth, 4)}`,
       state.selectedBlockId === d.id ? "tm-tile--selected" : "",
@@ -390,7 +418,9 @@ export function createTreemapRenderer(
     el.dataset.blockId = d.id;
     el.dataset.rmType = d.rmType;
     el.dataset.status = d.status;
+    el.dataset.label = d.label;
     if (d.slotId) el.dataset.slotId = d.slotId;
+    if (d.logicKind) el.dataset.logicKind = d.logicKind;
     if (aiAuthor) el.dataset.aiAuthor = aiAuthor;
     if (activeLease) el.dataset.leasedBy = activeLease.displayName;
     if (showOrder) {
@@ -436,28 +466,57 @@ export function createTreemapRenderer(
     }
 
     const glyph = document.createElement("span");
-    glyph.className = "tm-status-glyph";
+    glyph.className = isRibbon ? "tm-ribbon-glyph" : "tm-status-glyph";
     glyph.setAttribute("aria-hidden", "true");
-    glyph.textContent = STATUS_GLYPH[d.status];
+    glyph.textContent = isLoopRibbon ? "↻" : isCondRibbon ? "?" : STATUS_GLYPH[d.status];
 
     const title = document.createElement("span");
     title.className = "tm-title";
     title.textContent = d.label;
+    if (isRibbon && d.mappingSummary) {
+      title.title = d.mappingSummary;
+    }
 
     const appendBadges = (target: HTMLElement) => {
-      if (d.hasLoop) {
+      if (!isRibbon && d.hasLoop) {
         const b = document.createElement("span");
         b.className = "tm-logic-badge tm-logic-badge--loop";
         b.textContent = "↻";
         b.title = "Wrapped in a For each list loop";
         target.append(b);
       }
-      if (d.hasCondition) {
+      if (!isRibbon && d.hasCondition) {
         const b = document.createElement("span");
         b.className = "tm-logic-badge tm-logic-badge--cond";
         b.textContent = "?";
         b.title = "Guarded by an Include when condition";
         target.append(b);
+      }
+      if (!isRibbon && d.logicKind) {
+        const badgeMeta: Record<string, { text: string; cls: string; label: string; clickable: boolean }> = {
+          formula: { text: "ƒx", cls: "tm-logic-badge--fx", label: "Formula", clickable: true },
+          table: { text: "⊞", cls: "tm-logic-badge--table", label: "Decision table / sheet", clickable: true },
+          function: { text: "λ", cls: "tm-logic-badge--fn", label: "Function call", clickable: true },
+          var: { text: "$", cls: "tm-logic-badge--var", label: "Variable / loop item", clickable: false },
+        };
+        const meta = badgeMeta[d.logicKind];
+        if (meta) {
+          const b = document.createElement(meta.clickable ? "button" : "span");
+          if (b instanceof HTMLButtonElement) b.type = "button";
+          b.className = `tm-logic-badge ${meta.cls}`;
+          b.textContent = meta.text;
+          const exprPart = d.mappingSummary ? `: ${d.mappingSummary}` : "";
+          b.title = meta.clickable
+            ? `${meta.label}${exprPart} — Click to edit in Scoped Blockly`
+            : `${meta.label}${exprPart}`;
+          if (meta.clickable) {
+            b.addEventListener("click", (e) => {
+              e.stopPropagation();
+              callbacks.onOpenInBlockly(d.id);
+            });
+          }
+          target.append(b);
+        }
       }
       if (aiAuthor) {
         const b = document.createElement("span");
@@ -526,18 +585,20 @@ export function createTreemapRenderer(
         });
         actions.append(openBtn);
 
-        const collapseBtn = document.createElement("button");
-        collapseBtn.type = "button";
-        collapseBtn.className = "tm-collapse-btn";
-        collapseBtn.title = `Collapse ${d.label} to blob`;
-        collapseBtn.setAttribute("aria-label", `Collapse ${d.label}`);
-        collapseBtn.textContent = "−";
-        collapseBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          collapsedIds.add(d.id);
-          if (lastState) paint(lastState);
-        });
-        actions.append(collapseBtn);
+        if (d.children.length > 0) {
+          const collapseBtn = document.createElement("button");
+          collapseBtn.type = "button";
+          collapseBtn.className = "tm-collapse-btn";
+          collapseBtn.title = `Collapse ${d.label} to blob`;
+          collapseBtn.setAttribute("aria-label", `Collapse ${d.label}`);
+          collapseBtn.textContent = "−";
+          collapseBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            collapsedIds.add(d.id);
+            if (lastState) paint(lastState);
+          });
+          actions.append(collapseBtn);
+        }
 
         header.append(actions);
       }
@@ -590,7 +651,11 @@ export function createTreemapRenderer(
     } else if (tile.isContainer) {
       el.addEventListener("click", (e) => {
         e.stopPropagation();
-        callbacks.onZoomChange?.(d.id, el.getBoundingClientRect());
+        if (isRibbon && d.children.length === 0) {
+          callbacks.onOpenInBlockly(d.id);
+        } else {
+          callbacks.onZoomChange?.(d.id, el.getBoundingClientRect());
+        }
       });
       el.addEventListener("dblclick", (e) => {
         e.stopPropagation();

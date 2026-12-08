@@ -32,20 +32,20 @@ Try it with the Example Set **Obstetric MHV1 generic entry (Simplified FLAT, Web
 
 - **Search** (*Search label, archetype, path…*) keeps the tiles whose label, archetype or path matches, and their parents. Every nesting level is expanded by default so matching leaves are immediately clickable.
 - The **filter chips** keep tiles by status: **All**, **⚠ Mandatory Missing**, **○ Unmapped**, **✦ AI Draft** and **✓ Mapped**. **⚠ Mandatory Missing** flags genuinely required slots (unconditionally mandatory paths and mandatory fields inside sections you have started mapping) rather than unmapped optional sections.
-- **Columns** (the default) lists the outermost tiles top to bottom in columns, in output order; scroll sideways for more. **Pack** fills the available space instead, which shows more at once but loses the reading order.
+- **Columns** (the default) lists the outermost tiles top to bottom in columns, in output order; scroll sideways for more. **Pack** fills the available space instead, which shows more at once but loses the reading order. On deep unfiltered templates (> 3 levels), a compact **Depth** slider lets you temporarily fold deeper containers for a compact overview (default: **All**).
 
 <img src="../assets/tutorial/treemap-filter.png" width="760" alt="The same overview filtered with Mandatory Missing: only tiles with a warning triangle remain" />
 
 ## Zoom in and out
 
-Click a container header to zoom into it. The breadcrumb under the controls shows where you are (`MHV1- Encounter.v1 › Social summary`); click a part of it to go back up. **−** collapses a container in place; click the blob to open it again.
+Click a container header to zoom into it. The breadcrumb under the controls shows where you are (`MHV1- Encounter.v1 › Social summary`); click a part of it to go back up. **−** collapses a container in place; click the blob to open it again. When zoomed into a section (or editing in Scoped Blockly), the bottom Mapping Spec automatically scopes to that section with a one-click toggle to show the full spec.
 
 ## Map a leaf in place
 
 Click a leaf tile. An inline editor opens next to it, pre-filled with any existing mapping (and any existing AI-suggested expression), and the Mapping Spec scrolls to the same slot. If the template defines allowed codes or units for that slot, one-click chips appear at the top of the card. Two assist buttons sit above the form:
 
 - **🔍 Lexical search** searches the loaded Source Schema / Example fields by name, clinical context and data type, showing a scrollable list of candidate suggestions with likelihood percentages; click any candidate to apply it in one click.
-- **✦ Ask AI** opens the AI chat pane, attaches this target slot as a context chip, and pre-fills a mapping help starter prompt (including any current mapping and top lexical candidates).
+- **✦ Ask AI** opens the AI chat pane, attaches this target slot as a context chip, and pre-fills a mapping help starter prompt (including any current mapping and top lexical candidates). You can also right-click any container or leaf tile in Treemap Overview and choose **Add to AI chat** to scope an AI prompt to a single clinical section.
 
 The card has two tabs:
 
@@ -74,4 +74,4 @@ The breadcrumb above the canvas starts with **← Treemap**. Click it, or **Tree
 
 ## Sparse templates
 
-**Load target & default context map** offers **Template scaffolding**: **Full template (default)** puts every path on the canvas, **Sparse (mandatory only)** only the mandatory ones. In Treemap Overview the optional paths of a sparse template show as faint **+** tiles. Clicking one tells you to add it from the **Target schema** tab: drag it onto the canvas, as in [Optional RM fields](optional-rm.md).
+**Load target & default context map** offers **Template scaffolding**: **Full template (default)** puts every path on the canvas, **Sparse (mandatory only)** only the mandatory ones. In Treemap Overview the optional paths of a sparse template show as faint **+** tiles. Click any **+** ghost tile to add that optional section directly into the mapping in one click (with Undo), without leaving Treemap Overview. You can also drag paths from the **Target schema** tab onto the Blockly canvas, as in [Optional RM fields](optional-rm.md).

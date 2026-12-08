@@ -3,8 +3,10 @@ export {
   buildTreemapHierarchy,
   CASCADE_OFFSET,
   computeCascadedTreemapLayout,
+  computeTreeDepth,
   computeTreemapLayout,
   filterTreemapTree,
+  isControlFlowRmType,
   isOpenEhrRmType,
   type BuildTreemapOptions,
   type CascadedLayoutOptions,
@@ -27,6 +29,7 @@ export {
   createTreemapInlinePopover,
   type InlinePopoverCallbacks,
   type InlinePopoverController,
+  type InlinePopoverLabels,
   type SourceFieldOption,
 } from "./inline_popover.ts";
 export {

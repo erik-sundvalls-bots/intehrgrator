@@ -184,7 +184,9 @@ Deno.test("#374 relabelBlocklyJsonFromSkeleton preserves human labels over bare 
   const mhv1Saved = JSON.parse(await Deno.readTextFile(MHV1_MAPPING_URL)) as BlocklyWorkspaceJson;
   const wtRelabeled = relabelBlocklyJsonFromSkeleton(mhv1Saved, wtDef.skeleton);
   const wtRoot = buildTreemapHierarchy(indexDocument(wtRelabeled))!;
-  assertEquals(wtRoot.children[0].children[0].label, "Body weight during registration");
+  const firstGeneral = wtRoot.children[0].children[0];
+  assertEquals(firstGeneral.rmType, "INCLUDE_WHEN");
+  assertEquals(firstGeneral.children[0].label, "Body weight during registration");
   assertEquals(wtRoot.children[1].children[0].label, "Living arrangement");
   assertEquals(wtRoot.children[1].children[1].label, "Occupation details");
   assertEquals(wtRoot.children[2].children[0].label, "Problem/Diagnosis screening questionnaire");
@@ -322,14 +324,106 @@ Deno.test("Phase B (#36): buildTreemapHierarchy propagates hasLoop / hasConditio
 
   const root = buildTreemapHierarchy(indexDocument(doc))!;
   assertEquals(root.children.length, 1);
-  assertEquals(root.children[0].id, "obs_loop");
-  assertEquals(root.children[0].hasLoop, true, "FOR_EACH_LIST must mark lifted child with hasLoop");
-  assertEquals(root.children[0].children[0].id, "el_cond");
+  const loopRibbon = root.children[0];
+  assertEquals(loopRibbon.id, "loop_1", "FOR_EACH_LIST must render as a Control-Flow Ribbon container");
+  assertEquals(loopRibbon.rmType, "FOR_EACH_LIST");
+  assertEquals(loopRibbon.isControlFlow, true);
+  assertEquals(loopRibbon.hasLoop, true);
+  assertEquals(loopRibbon.children[0].id, "obs_loop");
+  const condRibbon = loopRibbon.children[0].children[0];
+  assertEquals(condRibbon.id, "cond_1", "INCLUDE_WHEN must render as a Control-Flow Ribbon container");
+  assertEquals(condRibbon.rmType, "INCLUDE_WHEN");
+  assertEquals(condRibbon.isControlFlow, true);
+  assertEquals(condRibbon.hasCondition, true);
+  assertEquals(condRibbon.children[0].id, "el_cond");
+
+  // Breadcrumb trail includes control-flow ribbons with ↻ / ? glyphs.
+  const idx = indexDocument(doc);
+  const trail = buildBreadcrumbTrail(idx, "el_cond");
+  assert(trail.some((c) => c.id === "loop_1" && c.label.startsWith("↻ ")));
+  assert(trail.some((c) => c.id === "cond_1" && c.label.startsWith("? ")));
+
+  // Logic status filter retains ribbons (with their body) and logicKind leaves while hiding plain leaves.
+  const logicDoc: BlocklyWorkspaceJson = {
+    blocks: {
+      languageVersion: 0,
+      blocks: [
+        {
+          type: "composition",
+          id: "c_log",
+          fields: { NAME: "Visit" },
+          inputs: {
+            ATTR_content: {
+              block: {
+                type: "section",
+                id: "s_log",
+                fields: { NAME: "Sec" },
+                inputs: {
+                  ATTR_items: {
+                    block: {
+                      type: "element",
+                      id: "e_plain",
+                      fields: { NAME: "Plain" },
+                      inputs: { VALUE: { block: { type: "source_query", fields: { EXPRESSION: "$.plain" } } } },
+                      next: {
+                        block: {
+                          type: "element",
+                          id: "e_fx",
+                          fields: { NAME: "Calculated" },
+                          inputs: {
+                            VALUE: {
+                              block: {
+                                type: "math_arithmetic",
+                                fields: { OP: "ADD" },
+                                inputs: {
+                                  A: { block: { type: "source_query_number", fields: { EXPRESSION: "$.a" } } },
+                                  B: { block: { type: "math_number", fields: { NUM: 1 } } },
+                                },
+                              },
+                            },
+                          },
+                          next: {
+                            block: {
+                              type: "for_each_list",
+                              id: "loop_log",
+                              fields: { VAR: "row" },
+                              inputs: {
+                                LIST: { block: { type: "source_query_node", fields: { EXPRESSION: "$.rows" } } },
+                                DO: {
+                                  block: {
+                                    type: "element",
+                                    id: "e_in_loop",
+                                    fields: { NAME: "Row Name" },
+                                    inputs: { VALUE: { block: { type: "source_query", fields: { EXPRESSION: "$.name" } } } },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    },
+  };
+  const logicFiltered = buildTreemapHierarchy(indexDocument(logicDoc), {
+    filter: { statusFilter: "logic" },
+  })!;
+  const secChildren = logicFiltered.children[0].children;
   assertEquals(
-    root.children[0].children[0].hasCondition,
-    true,
-    "INCLUDE_WHEN must mark lifted child with hasCondition",
+    secChildren.map((c) => c.id),
+    ["e_fx", "loop_log"],
+    "ƒx Logic filter must hide plain source-only leaves while keeping formula leaves and loop ribbons",
   );
+  assertEquals(secChildren[0].logicKind, "formula");
+  assertEquals(secChildren[0].mappingSummary, "$.a + 1");
+  assertEquals(secChildren[1].children.map((c) => c.id), ["e_in_loop"]);
 
   // Lexical search: Swedish diacritics + datatype compatibility + parent context.
   const candidates = scoreLexicalCandidates(
@@ -358,6 +452,45 @@ Deno.test("Phase B (#36): buildTreemapHierarchy propagates hasLoop / hasConditio
   );
   assertEquals(candidates[0].origin, "lexical");
 });
+
+Deno.test("Phase C (#37): computeTreeDepth and Sparse 1-click instantiateSparseSkeletonNodeInJson add optional sections cleanly", async () => {
+  const { computeTreeDepth } = await import("@intehrgrator/treemap/mod.ts");
+  const { instantiateSparseSkeletonNodeInJson } = await import(
+    "@intehrgrator/workbench/blockly_sync.ts"
+  );
+
+  const wt = await Deno.readTextFile(MHV1_WT_URL);
+  const { skeleton, templateId } = generateSkeletonFromWebTemplate(wt);
+  const sparse = scaffoldBlocklyFromSkeleton(skeleton, createEmptyModel(templateId), {
+    scaffoldMode: "sparse",
+  });
+  const idxBefore = indexDocument(sparse.blocklyState as BlocklyWorkspaceJson);
+  const treeBefore = buildTreemapHierarchy(idxBefore, { sparseFullSkeleton: skeleton })!;
+  assert(computeTreeDepth(treeBefore) >= 4, "expected deep MHV1 tree (>3 levels)");
+
+  const ghostSections = treeBefore.children.filter((c) => c.isGhost && c.rmType === "SECTION");
+  assert(ghostSections.length >= 10, "expected >=10 unscaffolded optional SECTIONs in MHV1 Sparse mode");
+  const targetGhost = ghostSections[0];
+
+  const added = instantiateSparseSkeletonNodeInJson(
+    sparse.blocklyState,
+    skeleton,
+    targetGhost.slotId,
+  );
+  assertEquals(added.added, true, "instantiateSparseSkeletonNodeInJson must add the clicked ghost section");
+
+  const idxAfter = indexDocument(added.blocklyState as BlocklyWorkspaceJson);
+  const treeAfter = buildTreemapHierarchy(idxAfter, { sparseFullSkeleton: skeleton })!;
+  assert(
+    treeAfter.children.some((c) => !c.isGhost && c.slotId === targetGhost.slotId),
+    `instantiated section "${targetGhost.label}" must now be a real non-ghost container`,
+  );
+  assert(
+    !treeAfter.children.some((c) => c.isGhost && c.slotId === targetGhost.slotId),
+    `instantiated section "${targetGhost.label}" must no longer appear as a ghost tile`,
+  );
+});
+
 
 
 

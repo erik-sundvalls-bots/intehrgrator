@@ -15,12 +15,16 @@ import { collectTemplateJsonExternalRefsFromText } from "ehrtslib/parser/templat
 import { buildWebTemplate } from "ehrtslib/serialization/simplified/web_template_builder.ts";
 import { generateSkeletonFromOperational } from "../skeleton/generate_skeleton.ts";
 import {
+  DEFAULT_OPENEHR_FLAT_DIALECT,
+  webTemplateOptionsForFlatDialect,
+} from "../output/flat_dialect.ts";
+import {
   availableOptLanguages,
   availableWebTemplateLanguages,
   orderLanguages,
   resolveOptLanguage,
 } from "../skeleton/template_terms.ts";
-import type { ClinicalModelFileset, SkeletonNode } from "../../types/mod.ts";
+import type { ClinicalModelFileset, OpenEhrFlatDialect, SkeletonNode } from "../../types/mod.ts";
 
 const CLINICAL_MODEL_URL_SUFFIX = /\.(t\.json|adl|adls|opt|oet)$/i;
 
@@ -32,6 +36,8 @@ export interface GitHubClinicalModelLoadOptions {
   githubToken?: string;
   maxFiles?: number;
   onProgress?: (event: GitHubTemplateLoadProgress) => void;
+  /** Simplified FLAT dialect for the built Web Template (default Better). */
+  flatDialect?: OpenEhrFlatDialect;
 }
 
 export interface GitHubClinicalModelLoadResult {
@@ -76,7 +82,12 @@ export async function loadGitHubClinicalModel(
     path: file.path,
     content: file.content,
   }));
-  const scaffolded = scaffoldWorkspace(workspace, closure.rootPath, options?.language);
+  const scaffolded = scaffoldWorkspace(
+    workspace,
+    closure.rootPath,
+    options?.language,
+    options?.flatDialect,
+  );
   const storedName = (closure.rootPath.split("/").pop() ?? closure.rootPath);
   return {
     sourceUrl,
@@ -97,6 +108,7 @@ export async function loadGitHubClinicalModel(
 export function scaffoldClinicalModelFileset(
   fileset: ClinicalModelFileset,
   language?: string,
+  flatDialect: OpenEhrFlatDialect = DEFAULT_OPENEHR_FLAT_DIALECT,
 ): Pick<
   GitHubClinicalModelLoadResult,
   "templateId" | "optXml" | "webTemplateJson" | "skeleton" | "language" | "languages" | "warnings"
@@ -107,7 +119,7 @@ export function scaffoldClinicalModelFileset(
     workspace.setGenerationRootPath(fileset.rootPath);
     workspace.setActivePath(fileset.rootPath);
   }
-  const scaffolded = scaffoldWorkspace(workspace, fileset.rootPath, language);
+  const scaffolded = scaffoldWorkspace(workspace, fileset.rootPath, language, flatDialect);
   const missing: string[] = [];
   for (const file of workspace.listFiles()) {
     const archetype = file.loadResult?.archetypeId
@@ -141,6 +153,7 @@ function scaffoldWorkspace(
   workspace: ClinicalModelWorkspace,
   rootPath: string,
   preferredLanguage?: string,
+  flatDialect: OpenEhrFlatDialect = DEFAULT_OPENEHR_FLAT_DIALECT,
 ): Pick<
   GitHubClinicalModelLoadResult,
   "templateId" | "optXml" | "webTemplateJson" | "skeleton" | "language" | "languages" | "warnings"
@@ -152,12 +165,15 @@ function scaffoldWorkspace(
     ? rootFile.content
     : new OptXmlSerializer().serialize(opt);
   const ontologyLanguage = resolveOptLanguage(opt, preferredLanguage);
-  const webTemplate = buildWebTemplate(opt, {
-    languages: [ontologyLanguage, ...availableOptLanguages(opt).filter((l) => l !== ontologyLanguage)],
-    // Ids (Simplified FLAT paths) from the primary language (ehrtslib: `original_language`),
-    // whatever 💬 shows; #289's Ids dropdown re-ids them (core/target/id_language.ts).
-    idLanguage: "original",
-  });
+  const webTemplate = buildWebTemplate(
+    opt,
+    webTemplateOptionsForFlatDialect(flatDialect, {
+      languages: [ontologyLanguage, ...availableOptLanguages(opt).filter((l) => l !== ontologyLanguage)],
+      // Ids (Simplified FLAT paths) from the primary language (ehrtslib: `original_language`),
+      // whatever 💬 shows; #289's Ids dropdown re-ids them (core/target/id_language.ts).
+      idLanguage: "original",
+    }),
+  );
   const generated = generateSkeletonFromOperational(opt, undefined, { language: ontologyLanguage });
   const templateId = generated.templateId !== "unknown"
     ? generated.templateId

@@ -34,7 +34,8 @@ export const OPENEHR_JSON_DESERIALIZE_MODE_OPTIONS: OpenEhrDeserializeModeOption
   {
     id: "canonical-strict",
     label: "Canonical strict",
-    title: "ITS-JSON strict mode — every node needs _type (canonical deserializer)",
+    title:
+      "ITS-JSON strict mode — omitted _type uses the declared concrete type; abstract slots still need _type",
   },
   {
     id: "terse",

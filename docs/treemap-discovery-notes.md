@@ -6,7 +6,7 @@ Grounded audit of `intehrgrator` conducted prior to implementing the 3-PR rollou
 
 - **Toolchain:** Deno 2.9.x (`deno.json`), TypeScript strict mode (`strict: true`), static browser bundle built via `scripts/build.ts` (`esbuild` + `@luca/esbuild-deno-loader`) outputting `dist/bundle.js`, `dist/better_form_viewer.js`, and `dist/extension.mjs`.
 - **Static hosting:** GitHub Pages + desktop WebView (`stage-desktop-www.ts`). No backend endpoints, no `SharedArrayBuffer`, no COOP/COEP headers required.
-- **UI library:** Blockly `^11.2.2`, CodeMirror 6, Shoelace `@shoelace-style/shoelace@2.20.1` (Karolinska `--sl-color-primary-*` tokens), `fontoxpath`, `ehrtslib@v0.15`.
+- **UI library:** Blockly `^11.2.2`, CodeMirror 6, Shoelace `@shoelace-style/shoelace@2.20.1` (Karolinska `--sl-color-primary-*` tokens), `fontoxpath`, `ehrtslib@v0.21`.
 - **D3 availability:** `d3` / `d3-hierarchy` is not yet in `deno.json`; PR 2 will add only `npm:d3-hierarchy@^3.1.2` (pure layout engine, zero DOM or server dependencies).
 - **CI gates (`.github/workflows/ci.yml`):** `deno task vendor`, `deno task test`, `deno task project:run examples/file-project/intehrgrator.json --check`, `deno task build`, `deno run -A scripts/package-extension.ts --no-build`, `deno task test:ui` (Playwright Chromium).
 

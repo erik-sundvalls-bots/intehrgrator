@@ -253,10 +253,10 @@
       <div class="pane-header">
         <div class="pane-header-title-group">
           <h2 data-i18n="mappingEditors">Mapping Editors</h2>
-          <div id="editor-mode-switch" class="editor-mode-switch editor-mode-switch--on-dark" role="tablist" aria-label="Editor mode" hidden>
-            <button id="btn-mode-treemap" class="editor-mode-btn" type="button" role="tab" aria-selected="false">Treemap Overview</button>
-            <button id="btn-mode-scoped" class="editor-mode-btn" type="button" role="tab" aria-selected="false" hidden>Scoped Blockly</button>
-            <button id="btn-mode-full" class="editor-mode-btn active" type="button" role="tab" aria-selected="true" title="Mount the entire template on the Blockly canvas (may take a few seconds on large templates)">Total Blockly ⏳</button>
+          <div id="editor-mode-switch" class="editor-mode-switch editor-mode-switch--on-dark" role="tablist" aria-label="Editor mode" data-i18n-aria="editorModeAria" hidden>
+            <button id="btn-mode-treemap" class="editor-mode-btn" type="button" role="tab" aria-selected="false" data-i18n="treemapOverview">Treemap Overview</button>
+            <button id="btn-mode-scoped" class="editor-mode-btn" type="button" role="tab" aria-selected="false" data-i18n="scopedBlockly" hidden>Scoped Blockly</button>
+            <button id="btn-mode-full" class="editor-mode-btn active" type="button" role="tab" aria-selected="true" title="Mount the entire template on the Blockly canvas (may take a few seconds on large templates)" data-i18n="totalBlockly" data-i18n-title="totalBlocklyTitle">Total Blockly ⏳</button>
           </div>
         </div>
         <div class="pane-header-actions">
@@ -298,23 +298,30 @@
         <div id="mapping-top-stage" class="mapping-top-stage">
           <div id="editor-mode-bar" class="editor-mode-bar" hidden>
             <div id="treemap-controls" class="treemap-controls" hidden>
-              <input id="treemap-search" class="treemap-search" type="search" placeholder="Search label, archetype, path…" aria-label="Search template nodes" />
+              <input id="treemap-search" class="treemap-search" type="search" placeholder="Search label, archetype, path…" aria-label="Search template nodes" data-i18n-placeholder="treemapSearchPlaceholder" data-i18n-aria="treemapSearchAria" />
               <div class="treemap-filters" role="group" aria-label="Filter by mapping status">
-                <button type="button" class="tm-filter-chip active" data-tm-filter="all">All</button>
-                <button type="button" class="tm-filter-chip" data-tm-filter="mandatory-missing">⚠ Mandatory Missing</button>
-                <button type="button" class="tm-filter-chip" data-tm-filter="unmapped">○ Unmapped</button>
-                <button type="button" class="tm-filter-chip" data-tm-filter="ai-draft">✦ AI Draft</button>
-                <button type="button" class="tm-filter-chip" data-tm-filter="mapped">✓ Mapped</button>
+                <button type="button" class="tm-filter-chip active" data-tm-filter="all" data-i18n="treemapFilterAll">All</button>
+                <button type="button" class="tm-filter-chip" data-tm-filter="mandatory-missing" data-i18n="treemapFilterMandatory">⚠ Mandatory Missing</button>
+                <button type="button" class="tm-filter-chip" data-tm-filter="unmapped" data-i18n="treemapFilterUnmapped">○ Unmapped</button>
+                <button type="button" class="tm-filter-chip" data-tm-filter="ai-draft" data-i18n="treemapFilterAiDraft">✦ AI Draft</button>
+                <button type="button" class="tm-filter-chip" data-tm-filter="mapped" data-i18n="treemapFilterMapped">✓ Mapped</button>
+                <button type="button" class="tm-filter-chip" data-tm-filter="logic" data-i18n="treemapFilterLogic">ƒx Logic</button>
               </div>
               <div id="treemap-layout-switch" class="tm-layout-switch" role="group" aria-label="Outermost layer layout">
-                <button type="button" class="tm-layout-btn active" data-tm-layout="columns" aria-pressed="true" title="List outermost blocks top-to-bottom in left-aligned columns (scroll sideways)">Columns</button>
-                <button type="button" class="tm-layout-btn" data-tm-layout="pack" aria-pressed="false" title="Pack outermost blocks to fill available space">Pack</button>
+                <button type="button" class="tm-layout-btn active" data-tm-layout="columns" aria-pressed="true" title="List outermost blocks top-to-bottom in left-aligned columns (scroll sideways)" data-i18n="treemapColumns" data-i18n-title="treemapColumnsTitle">Columns</button>
+                <button type="button" class="tm-layout-btn" data-tm-layout="pack" aria-pressed="false" title="Pack outermost blocks to fill available space" data-i18n="treemapPack" data-i18n-title="treemapPackTitle">Pack</button>
               </div>
+              <label id="treemap-depth-wrap" class="tm-depth-wrap" hidden>
+                <span data-i18n="treemapDepth">Depth</span>
+                <input id="treemap-depth" class="tm-depth-slider" type="range" min="2" max="8" value="8" />
+                <span id="treemap-depth-val" class="tm-depth-val" data-i18n="treemapDepthAll">All</span>
+              </label>
               <span
                 class="tm-order-legend"
                 title="Numbers (1, 2, 3…) show each sibling's fixed output order (same top-to-bottom sequence as Blockly). Hover any number to highlight siblings and show output arrows."
-              ><span class="tm-order tm-order--sample" aria-hidden="true">1</span>→N output order</span>
+              ><span class="tm-order tm-order--sample" aria-hidden="true">1</span><span data-i18n="treemapOrderLegend">→N output order</span></span>
             </div>
+            <div id="treemap-helpers" class="treemap-helpers" hidden aria-label="Functions, tables and defaults"></div>
             <nav id="treemap-breadcrumb" class="treemap-breadcrumb" aria-label="Template path" hidden></nav>
           </div>
           <div id="treemap-host" class="treemap-host" hidden></div>
@@ -369,6 +376,12 @@
             </button>
             <div id="sheets-actions" class="sheets-actions" hidden></div>
             <div id="mapping-spec-bulk-bar" class="mapping-spec-bulk-bar">
+              <button
+                id="btn-spec-scope-toggle"
+                class="pane-btn mapping-spec-scope-btn"
+                type="button"
+                hidden
+              ></button>
               <button
                 id="btn-spec-mark-warned"
                 class="pane-btn mapping-spec-bulk-btn"
