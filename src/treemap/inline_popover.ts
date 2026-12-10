@@ -30,17 +30,22 @@ import {
 } from "../core/json_patch_helpers.ts";
 import type { TreemapDatum } from "./hierarchy.ts";
 import { type CandidateSuggestion, scoreLexicalCandidates } from "./lexical_match.ts";
+import { blendHybridCandidates, type EmbeddingProgress, type SemanticSearchHit } from "../core/semantic/vector_index.ts";
 
 export interface SourceFieldOption {
   path: string;
   label: string;
   type?: string;
+  description?: string;
+  parentLabels?: string[];
+  sampleValues?: string[];
 }
 
 export interface InlinePopoverLabels {
   accept: string;
   reject: string;
   lexicalSearch: string;
+  semanticSearch: string;
   askAi: string;
   candidatesHeading: (n: number) => string;
   tabSource: string;
@@ -57,6 +62,7 @@ const DEFAULT_POPOVER_LABELS: InlinePopoverLabels = {
   accept: "✓ Accept",
   reject: "✕ Reject",
   lexicalSearch: "🔍 Lexical search",
+  semanticSearch: "🧠 Semantic",
   askAi: "✦ Ask AI",
   candidatesHeading: (n) => `Candidate suggestions (${n})`,
   tabSource: "Source",
@@ -73,10 +79,16 @@ export interface InlinePopoverCallbacks {
   getCanonicalState: () => BlocklyWorkspaceJson;
   getSourceFields: () => SourceFieldOption[];
   getValueSetHint?: (slotId: string) => ValueSetHint | undefined;
-  /** Optional parent clinical labels for better lexical matching & AI help prompts. */
+  /** Optional parent clinical labels for better lexical/semantic matching & AI help prompts. */
   getParentLabels?: (datum: TreemapDatum) => string[];
   /** Optional already-known AI/candidate mapping suggestions for this slot. */
   getAiSuggestions?: (datum: TreemapDatum) => CandidateSuggestion[];
+  /** Optional local in-browser EmbeddingGemma semantic search over source fields (#399). */
+  onSemanticSearch?: (
+    datum: TreemapDatum,
+    fields: readonly SourceFieldOption[],
+    onProgress: (p: EmbeddingProgress) => void,
+  ) => Promise<SemanticSearchHit[]>;
   /** Optional localized UI labels. */
   getLabels?: () => Partial<InlinePopoverLabels>;
   /** Send a mapping-help starter prompt + target Context Chip to the AI chat pane. */
@@ -123,6 +135,12 @@ export function createTreemapInlinePopover(
   let currentUnitsInput: HTMLInputElement | null = null;
   let lexicalResults: CandidateSuggestion[] | null = null;
   let lexicalRan = false;
+  let semanticHits: SemanticSearchHit[] | null = null;
+  let semanticRan = false;
+  let semanticBusy = false;
+  let semanticStatusText: string | null = null;
+  let semanticErrorText: string | null = null;
+  let semanticReqToken = 0;
 
   const onDocKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && !el.hidden) {
@@ -139,6 +157,12 @@ export function createTreemapInlinePopover(
     currentUnitsInput = null;
     lexicalResults = null;
     lexicalRan = false;
+    semanticHits = null;
+    semanticRan = false;
+    semanticBusy = false;
+    semanticStatusText = null;
+    semanticErrorText = null;
+    semanticReqToken++;
   }
 
   function clampPosition(): void {
@@ -202,8 +226,14 @@ export function createTreemapInlinePopover(
       }
     }
 
-    // 2. Lexical search results (when user clicked Lexical search).
-    if (lexicalResults) {
+    // 2. Semantic and/or Lexical search results (hybrid-blended when both ran).
+    if (semanticHits && semanticHits.length > 0) {
+      const combined = blendHybridCandidates(semanticHits, lexicalResults ?? [], 20);
+      for (const c of combined) {
+        if (merged.some((m) => m.sourcePath === c.sourcePath)) continue;
+        push(c);
+      }
+    } else if (lexicalResults) {
       for (const c of lexicalResults) {
         if (merged.some((m) => m.sourcePath === c.sourcePath)) continue;
         push(c);
@@ -332,7 +362,7 @@ export function createTreemapInlinePopover(
       el.append(banner);
     }
 
-    // Assist actions row: Lexical search in Source tree + Send mapping help starter to AI chat
+    // Assist actions row: Lexical search + Semantic search (EmbeddingGemma) + Ask AI
     const assistBar = document.createElement("div");
     assistBar.className = "tm-pop-assist-bar";
 
@@ -356,6 +386,67 @@ export function createTreemapInlinePopover(
     });
     assistBar.append(lexBtn);
 
+    if (callbacks.onSemanticSearch) {
+      const semBtn = document.createElement("button");
+      semBtn.type = "button";
+      semBtn.className = `tm-pop-btn tm-pop-assist-btn tm-pop-assist-btn--semantic${semanticRan ? " active" : ""}`;
+      semBtn.dataset.tmPopAction = "semantic-search";
+      semBtn.disabled = semanticBusy;
+      semBtn.title = "Local in-browser multilingual semantic search using EmbeddingGemma (no data leaves browser)";
+      semBtn.textContent = semanticBusy ? "⏳…" : labels.semanticSearch;
+      semBtn.addEventListener("click", () => {
+        const fields = callbacks.getSourceFields();
+        const myToken = ++semanticReqToken;
+        semanticBusy = true;
+        semanticErrorText = null;
+        semanticStatusText = fields.length === 0
+          ? "No source fields loaded."
+          : "Loading EmbeddingGemma…";
+        renderContent();
+        clampPosition();
+        if (fields.length === 0) {
+          semanticBusy = false;
+          semanticRan = true;
+          semanticHits = [];
+          renderContent();
+          clampPosition();
+          return;
+        }
+        // Also run lexical in parallel so hybrid blending works seamlessly when both match.
+        if (!lexicalRan) {
+          const contextLabels = callbacks.getParentLabels?.(datum) ?? [];
+          lexicalResults = scoreLexicalCandidates(
+            { label: datum.label, contextLabels, rmType, slotId: datum.slotId },
+            fields,
+            20,
+          );
+        }
+        void callbacks.onSemanticSearch!(datum, fields, (p) => {
+          if (myToken !== semanticReqToken || !activeDatum) return;
+          semanticStatusText = p.message;
+          const statusEl = el.querySelector<HTMLElement>("[data-tm-semantic-status]");
+          if (statusEl) statusEl.textContent = p.message;
+        }).then((hits) => {
+          if (myToken !== semanticReqToken || !activeDatum) return;
+          semanticHits = hits;
+          semanticRan = true;
+          semanticBusy = false;
+          semanticStatusText = null;
+          renderContent();
+          clampPosition();
+        }).catch((err) => {
+          if (myToken !== semanticReqToken || !activeDatum) return;
+          semanticBusy = false;
+          semanticRan = true;
+          semanticStatusText = null;
+          semanticErrorText = err instanceof Error ? err.message : String(err);
+          renderContent();
+          clampPosition();
+        });
+      });
+      assistBar.append(semBtn);
+    }
+
     if (callbacks.onAskAiChat) {
       const askAiBtn = document.createElement("button");
       askAiBtn.type = "button";
@@ -372,19 +463,27 @@ export function createTreemapInlinePopover(
     }
     el.append(assistBar);
 
-    // Unified scrollable Candidate Suggestions list (AI suggestions + Lexical search + future providers)
-    if (candidates.length > 0 || lexicalRan) {
+    // Unified scrollable Candidate Suggestions list (AI + Semantic/Hybrid + Lexical)
+    if (candidates.length > 0 || lexicalRan || semanticRan || semanticBusy || semanticErrorText) {
       const candWrap = document.createElement("div");
       candWrap.className = "tm-pop-candidates";
       candWrap.dataset.tmCandidates = "1";
 
       const candHdr = document.createElement("div");
       candHdr.className = "tm-pop-candidates-hdr";
-      candHdr.textContent = candidates.length > 0
-        ? labels.candidatesHeading(candidates.length)
-        : sourceFields.length === 0
-        ? "No source fields loaded — load a Source Schema or Example first."
-        : `No lexical matches found for "${datum.label}".`;
+      if (semanticBusy && semanticStatusText) {
+        candHdr.dataset.tmSemanticStatus = "1";
+        candHdr.textContent = semanticStatusText;
+      } else if (semanticErrorText) {
+        candHdr.classList.add("tm-pop-candidates-hdr--err");
+        candHdr.textContent = `Semantic search failed: ${semanticErrorText}`;
+      } else {
+        candHdr.textContent = candidates.length > 0
+          ? labels.candidatesHeading(candidates.length)
+          : sourceFields.length === 0
+          ? "No source fields loaded — load a Source Schema or Example first."
+          : `No matches found for "${datum.label}".`;
+      }
       candWrap.append(candHdr);
 
       if (candidates.length > 0) {
@@ -416,6 +515,10 @@ export function createTreemapInlinePopover(
           originTag.className = `tm-pop-cand-origin tm-pop-cand-origin--${cand.origin}`;
           originTag.textContent = cand.origin === "ai"
             ? "✦ AI"
+            : cand.origin === "semantic"
+            ? "🧠 Sem"
+            : cand.origin === "hybrid"
+            ? "🧠 Hyb"
             : cand.origin === "hint"
             ? "Hint"
             : "Lex";
@@ -763,6 +866,12 @@ export function createTreemapInlinePopover(
       confirmOverwrite = false;
       lexicalResults = null;
       lexicalRan = false;
+      semanticHits = null;
+      semanticRan = false;
+      semanticBusy = false;
+      semanticStatusText = null;
+      semanticErrorText = null;
+      semanticReqToken++;
       const existing = readLeafMappingFromJson(callbacks.getCanonicalState(), datum.id);
       const hint = datum.slotId ? callbacks.getValueSetHint?.(datum.slotId) : undefined;
       if (existing.kind === "literal" || existing.kind === "terminology") {

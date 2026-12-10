@@ -53,6 +53,7 @@ function isAppShellAsset(url) {
   return (
     path.endsWith("/bundle.js") ||
     path.endsWith("/bundle.js.map") ||
+    path.endsWith("/semantic_worker.js") ||
     path.endsWith("/styles.css") ||
     path.endsWith("/sw.js") ||
     path.endsWith("/manifest.webmanifest")

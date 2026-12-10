@@ -3270,7 +3270,96 @@ button.tm-logic-badge:hover {
 }
 .tm-pop-cand-origin--ai { background: #fff1e0; color: #9a3412; border: 1px solid #f0b882; }
 .tm-pop-cand-origin--lexical { background: #e6f2f0; color: #005c53; border: 1px solid #b5d6d1; }
+.tm-pop-cand-origin--semantic { background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; }
+.tm-pop-cand-origin--hybrid { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
 .tm-pop-cand-origin--hint { background: #f3e8ff; color: #6a1b9a; border: 1px solid #d5b3ea; }
+.tm-search-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.tm-search-mode {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #c5cdc9;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #fff;
+  flex: none;
+}
+.tm-search-mode-btn {
+  border: none;
+  border-right: 1px solid #dde3e0;
+  background: transparent;
+  color: #3f4e4b;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tm-search-mode-btn:last-child { border-right: none; }
+.tm-search-mode-btn:hover { background: #eef4f3; }
+.tm-search-mode-btn.active {
+  background: var(--primary, #005c53);
+  color: #fff;
+}
+.tm-search-mode-btn[data-tm-search-mode="semantic"].active,
+.tm-search-mode-btn[data-tm-search-mode="hybrid"].active {
+  background: #6b21a8;
+  color: #fff;
+}
+.tm-semantic-status {
+  font-size: 11px;
+  color: #6b21a8;
+  background: #f5f0ff;
+  border: 1px solid #ddd6fe;
+  border-radius: 999px;
+  padding: 1px 8px;
+  white-space: nowrap;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tm-semantic-status--err {
+  color: #991b1b;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.tm-semantic-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f3e8ff;
+  color: #6b21a8;
+  border: 1px solid #d8b4fe;
+  line-height: 15px;
+  flex: none;
+}
+.tm-pop-assist-btn--semantic {
+  border-color: #d8b4fe;
+  color: #6b21a8;
+  background: #faf5ff;
+}
+.tm-pop-assist-btn--semantic:hover:not(:disabled) {
+  background: #f3e8ff;
+}
+.tm-pop-assist-btn--semantic.active {
+  background: #6b21a8;
+  border-color: #6b21a8;
+  color: #fff;
+}
+.tm-pop-candidates-hdr--err {
+  color: #991b1b;
+}
+.pane-find-option--semantic {
+  color: #6b21a8;
+  font-weight: 600;
+}
 .tm-depth-wrap {
   display: inline-flex;
   align-items: center;

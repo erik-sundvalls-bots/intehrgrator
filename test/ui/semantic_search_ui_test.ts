@@ -1,0 +1,177 @@
+import { assert, assertEquals } from "@std/assert";
+// deno-lint-ignore no-import-prefix
+import { chromium } from "npm:playwright@1.51.0";
+import { baseUrl, fixtureText, waitForTestApi } from "./helpers.ts";
+import type { IntehrgratorTestApi } from "../../src/ui_test/test_api.ts";
+
+Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate ranking, and Source/Target pane find) matches across Swedish and English (#399)", async () => {
+  const bpOpt = await fixtureText("test/fixtures/blood_pressure.opt");
+  const swedishSourceSchema = JSON.stringify({
+    type: "object",
+    properties: {
+      kroppsvikt: { type: "number", description: "Patientens kroppsvikt i kg" },
+      overtryck_mmhg: { type: "number", description: "Systoliskt artärtryck i mmHg" },
+      undertryck_mmhg: { type: "number", description: "Diastoliskt artärtryck i mmHg" },
+      fri_anteckning: { type: "string", description: "Klinisk kommentar och fritext" },
+    },
+  });
+
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--disable-dev-shm-usage"],
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.setDefaultTimeout(15_000);
+    await page.goto(`${baseUrl}/?testMode=1`, { waitUntil: "domcontentloaded" });
+    await waitForTestApi(page);
+
+    // Inject a deterministic multilingual mock EmbeddingProvider so CI tests
+    // exercise the real SemanticVectorIndex + UI pipeline without downloading
+    // ~200 MB ONNX weights.
+    await page.evaluate(({ opt, schema }) => {
+      const w = globalThis as unknown as {
+        intehrgratorTestApi: IntehrgratorTestApi;
+        __intehrgratorSetSemanticProvider?: (p: {
+          modelId: string;
+          dims: number;
+          embed: (texts: readonly string[]) => Promise<Float32Array[]>;
+        }) => void;
+      };
+      const axes = [
+        /(systolic|systolisk|overtryck|övertryck)/i,
+        /(diastolic|diastolisk|undertryck)/i,
+        /(weight|vikt|kroppsvikt)/i,
+        /(comment|kommentar|note|anteckning|fritext)/i,
+      ];
+      w.__intehrgratorSetSemanticProvider?.({
+        modelId: "mock/embeddinggemma-ui-test",
+        dims: 8,
+        embed(texts) {
+          const out = texts.map((t) => {
+            const v = new Float32Array(8);
+            for (let i = 0; i < axes.length; i++) {
+              if (axes[i]!.test(t)) v[i] = 1;
+            }
+            let sum = 0;
+            for (let i = 0; i < v.length; i++) sum += v[i]! * v[i]!;
+            if (sum === 0) {
+              v[7] = 1;
+              sum = 1;
+            }
+            const inv = 1 / Math.sqrt(sum);
+            for (let i = 0; i < v.length; i++) v[i] = v[i]! * inv;
+            return v;
+          });
+          return Promise.resolve(out);
+        },
+      });
+      w.intehrgratorTestApi.loadTemplate("blood_pressure.opt", opt);
+      w.intehrgratorTestApi.loadSchema("swedish-vitals.schema.json", schema);
+    }, { opt: bpOpt, schema: swedishSourceSchema });
+
+    await page.waitForTimeout(300);
+
+    // Switch to Treemap Overview.
+    await page.locator("#btn-mode-treemap").click();
+    await page.locator("#treemap-host .tm-tile--leaf").first().waitFor({ state: "visible" });
+
+    // 1. Treemap search: Swedish "övertryck" yields 0 hits in Lexical mode,
+    //    then surfaces English "Systolic" with a 🧠 XX% badge in Semantic mode.
+    await page.fill("#treemap-search", "övertryck");
+    await page.waitForTimeout(100);
+    assertEquals(
+      await page.locator("#treemap-host .tm-tile--leaf").count(),
+      0,
+      "Lexical mode should not match Swedish 'övertryck' against English template labels",
+    );
+
+    await page.click('#treemap-search-mode .tm-search-mode-btn[data-tm-search-mode="semantic"]');
+    const systolicTile = page.locator(
+      '#treemap-host .tm-tile--leaf[aria-label*="Systolic"]',
+    ).first();
+    await systolicTile.waitFor({ state: "visible" });
+    const badgeText = await systolicTile.locator(".tm-semantic-badge").innerText();
+    assert(
+      badgeText.includes("🧠") && badgeText.includes("%"),
+      `expected semantic score badge, got "${badgeText}"`,
+    );
+    const statusText = await page.locator("#treemap-semantic-status").innerText();
+    assert(statusText.includes("🧠"), `expected semantic match status pill, got "${statusText}"`);
+
+    // 2. Inline Mapping Popover: click English "Systolic" leaf and run 🧠 Semantic
+    //    candidate ranking over the Swedish source schema -> ranks $.overtryck_mmhg #1, click to bind.
+    await systolicTile.click();
+    const popover = page.locator(".tm-inline-popover");
+    await popover.waitFor({ state: "visible" });
+    await popover.locator('button[data-tm-pop-action="semantic-search"]').click();
+
+    const firstCand = popover.locator(".tm-pop-cand-row").first();
+    await firstCand.waitFor({ state: "visible" });
+    const candPath = await firstCand.getAttribute("data-tm-cand-path");
+    assertEquals(
+      candPath,
+      "$.overtryck_mmhg",
+      "Semantic candidate ranking should rank Swedish $.overtryck_mmhg #1 for English Systolic",
+    );
+    const originBadge = await firstCand.locator(".tm-pop-cand-origin").innerText();
+    assert(
+      originBadge.includes("🧠"),
+      `expected semantic/hybrid origin badge on top candidate, got "${originBadge}"`,
+    );
+
+    await firstCand.click();
+    await popover.waitFor({ state: "hidden" });
+
+    const boundJson = await page.evaluate(() => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+        .intehrgratorTestApi;
+      return api.getBlocklyStateJson();
+    });
+    assert(
+      boundJson.includes("overtryck_mmhg"),
+      "Clicking semantic candidate must bind $.overtryck_mmhg in canonical Blockly JSON",
+    );
+
+    // 3. Source Schema pane find bar: toggle 🧠 Semantic and search English "weight"
+    //    to jump straight to Swedish $.kroppsvikt.
+    await page.locator('button[data-pane-find="source-schema"]').click();
+    const schemaFind = page.locator('.pane-find-panel[data-pane-find="source-schema"]');
+    await schemaFind.waitFor({ state: "visible" });
+    await schemaFind.locator('input[data-find-option="semantic"]').check();
+    await schemaFind.locator(".pane-find-input").fill("weight");
+
+    await page.waitForFunction(() => {
+      const row = document.querySelector("#schema-tree .pane-find-row-current");
+      return row?.getAttribute("data-path") === "$.kroppsvikt";
+    }, { timeout: 10_000 });
+
+    const srcCountText = await schemaFind.locator(".pane-find-count").innerText();
+    assert(
+      srcCountText.includes("🧠") && srcCountText.includes("%"),
+      `expected semantic match score in Source Schema pane find count, got "${srcCountText}"`,
+    );
+    await schemaFind.locator(".pane-find-input").press("Escape");
+
+    // 4. Target Schema pane find bar: toggle 🧠 Semantic and search Swedish "kommentar"
+    //    to jump straight to English Comment row.
+    await page.locator('button[data-pane-find="target-schema"]').click();
+    const targetFind = page.locator('.pane-find-panel[data-pane-find="target-schema"]');
+    await targetFind.waitFor({ state: "visible" });
+    await targetFind.locator('input[data-find-option="semantic"]').check();
+    await targetFind.locator(".pane-find-input").fill("kommentar");
+
+    await page.waitForFunction(() => {
+      const row = document.querySelector("#target-schema-tree .pane-find-row-current");
+      return Boolean(row?.textContent?.includes("Comment"));
+    }, { timeout: 10_000 });
+
+    const tgtCountText = await targetFind.locator(".pane-find-count").innerText();
+    assert(
+      tgtCountText.includes("🧠") && tgtCountText.includes("%"),
+      `expected semantic match score in Target Schema pane find count, got "${tgtCountText}"`,
+    );
+  } finally {
+    await browser.close();
+  }
+});

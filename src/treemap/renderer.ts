@@ -64,6 +64,10 @@ export interface TreemapRenderState {
   aiAuthorBySlot?: ReadonlyMap<string, string>;
   /** Active MCP agent slot leases to highlight on Treemap tiles (S-15). */
   leases?: readonly SlotLease[];
+  /** Search strategy when `query` is non-empty (default `"lexical"`, #399). */
+  searchMode?: "lexical" | "semantic" | "hybrid";
+  /** Map of node id / slotId → semantic similarity % from EmbeddingGemma (#399). */
+  semanticScores?: ReadonlyMap<string, number>;
 }
 
 const STATUS_GLYPH: Record<TileStatus, string> = {
@@ -478,6 +482,14 @@ export function createTreemapRenderer(
     }
 
     const appendBadges = (target: HTMLElement) => {
+      if (typeof d.semanticScorePct === "number") {
+        const b = document.createElement("span");
+        b.className = "tm-semantic-badge";
+        b.dataset.tmSemanticScore = String(d.semanticScorePct);
+        b.textContent = `🧠 ${d.semanticScorePct}%`;
+        b.title = `Semantic similarity ${d.semanticScorePct}% (local EmbeddingGemma)`;
+        target.append(b);
+      }
       if (!isRibbon && d.hasLoop) {
         const b = document.createElement("span");
         b.className = "tm-logic-badge tm-logic-badge--loop";
@@ -693,6 +705,8 @@ export function createTreemapRenderer(
       filter: {
         query: state.query,
         statusFilter: state.statusFilter,
+        searchMode: state.searchMode,
+        semanticScores: state.semanticScores,
       },
     });
 

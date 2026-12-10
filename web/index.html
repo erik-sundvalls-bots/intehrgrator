@@ -298,7 +298,15 @@
         <div id="mapping-top-stage" class="mapping-top-stage">
           <div id="editor-mode-bar" class="editor-mode-bar" hidden>
             <div id="treemap-controls" class="treemap-controls" hidden>
-              <input id="treemap-search" class="treemap-search" type="search" placeholder="Search label, archetype, path…" aria-label="Search template nodes" data-i18n-placeholder="treemapSearchPlaceholder" data-i18n-aria="treemapSearchAria" />
+              <div class="tm-search-wrap">
+                <input id="treemap-search" class="treemap-search" type="search" placeholder="Search label, archetype, path…" aria-label="Search template nodes" data-i18n-placeholder="treemapSearchPlaceholder" data-i18n-aria="treemapSearchAria" />
+                <div id="treemap-search-mode" class="tm-search-mode" role="group" aria-label="Search mode">
+                  <button type="button" class="tm-search-mode-btn active" data-tm-search-mode="lexical" aria-pressed="true" title="Exact &amp; substring lexical search" data-i18n="treemapSearchLexical">Lex</button>
+                  <button type="button" class="tm-search-mode-btn" data-tm-search-mode="semantic" aria-pressed="false" title="Local in-browser multilingual semantic search via EmbeddingGemma (no data leaves browser)" data-i18n="treemapSearchSemantic">🧠 Sem</button>
+                  <button type="button" class="tm-search-mode-btn" data-tm-search-mode="hybrid" aria-pressed="false" title="Combine lexical + local EmbeddingGemma semantic search" data-i18n="treemapSearchHybrid">🧠 Hybrid</button>
+                </div>
+                <span id="treemap-semantic-status" class="tm-semantic-status" hidden role="status" aria-live="polite"></span>
+              </div>
               <div class="treemap-filters" role="group" aria-label="Filter by mapping status">
                 <button type="button" class="tm-filter-chip active" data-tm-filter="all" data-i18n="treemapFilterAll">All</button>
                 <button type="button" class="tm-filter-chip" data-tm-filter="mandatory-missing" data-i18n="treemapFilterMandatory">⚠ Mandatory Missing</button>
