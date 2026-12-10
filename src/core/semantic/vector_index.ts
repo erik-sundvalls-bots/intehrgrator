@@ -1,0 +1,380 @@
+/**
+ * Client-side vector index, Matryoshka L2 normalization, cosine similarity,
+ * and hybrid lexical + semantic candidate ranking (#399).
+ */
+import type { CandidateSuggestion } from "../../treemap/lexical_match.ts";
+import {
+  type CachedEmbeddingCorpus,
+  type EmbeddingCacheStore,
+  MemoryEmbeddingCache,
+} from "./idb_cache.ts";
+import {
+  formatQueryForEmbedding,
+  hashSemanticCorpus,
+  type SemanticNodeInput,
+  serializeNodeForEmbedding,
+} from "./node_text.ts";
+
+export type SemanticSearchMode = "lexical" | "semantic" | "hybrid";
+
+export interface EmbeddingProgress {
+  phase: "loading-runtime" | "downloading-model" | "embedding" | "ready" | "error";
+  message: string;
+  progressPct?: number;
+  device?: "webgpu" | "wasm";
+  cached?: boolean;
+}
+
+export interface EmbeddingProvider {
+  readonly modelId: string;
+  readonly dims: number;
+  embed(
+    texts: readonly string[],
+    onProgress?: (p: EmbeddingProgress) => void,
+  ): Promise<Float32Array[]>;
+}
+
+export interface SemanticSearchHit {
+  id: string;
+  path: string;
+  label: string;
+  rmType?: string;
+  /** Raw cosine similarity in [-1, 1]. */
+  score: number;
+  /** Mapped 0–99 likelihood percentage for UI display and hybrid blending. */
+  likelihoodPct: number;
+}
+
+interface IndexedScope {
+  hash: string;
+  dims: number;
+  nodes: readonly SemanticNodeInput[];
+  /** Packed L2-normalized Float32Array of length `nodes.length * dims`. */
+  vectors: Float32Array;
+}
+
+/**
+ * Optionally MRL-truncate to `truncateDims` and L2-normalize a vector.
+ * EmbeddingGemma supports Matryoshka truncation to 512, 256, or 128 dims.
+ */
+export function l2Normalize(vec: Float32Array, truncateDims?: number): Float32Array {
+  const len = truncateDims && truncateDims > 0 && truncateDims < vec.length
+    ? truncateDims
+    : vec.length;
+  const out = new Float32Array(len);
+  let sumSq = 0;
+  for (let i = 0; i < len; i++) {
+    const v = vec[i]!;
+    sumSq += v * v;
+  }
+  const norm = Math.sqrt(sumSq);
+  if (norm > 0) {
+    const inv = 1 / norm;
+    for (let i = 0; i < len; i++) out[i] = vec[i]! * inv;
+  }
+  return out;
+}
+
+/** Dot product of two L2-normalized vectors (or full cosine if not pre-normalized). */
+export function cosineSimilarity(a: Float32Array, b: Float32Array): number {
+  const len = Math.min(a.length, b.length);
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < len; i++) {
+    const x = a[i]!;
+    const y = b[i]!;
+    dot += x * y;
+    normA += x * x;
+    normB += y * y;
+  }
+  const denom = Math.sqrt(normA * normB);
+  return denom > 0 ? dot / denom : 0;
+}
+
+/** Dot product against row `rowIndex` of a packed L2-normalized matrix. */
+function dotPackedRow(
+  query: Float32Array,
+  matrix: Float32Array,
+  rowIndex: number,
+  dims: number,
+): number {
+  const offset = rowIndex * dims;
+  let sum = 0;
+  for (let i = 0; i < dims; i++) {
+    sum += query[i]! * matrix[offset + i]!;
+  }
+  return sum;
+}
+
+/**
+ * Map cosine similarity onto an intuitive 0–99% confidence scale.
+ * EmbeddingGemma retrieval cosine scores typically fall in ~[0.15, 0.85].
+ */
+export function similarityToLikelihoodPct(score: number): number {
+  if (!Number.isFinite(score) || score <= 0.1) return 0;
+  const scaled = (score - 0.15) / 0.7;
+  return Math.max(1, Math.min(99, Math.round(scaled * 99)));
+}
+
+/**
+ * Blend semantic hits and lexical candidates into a single deduplicated,
+ * confidence-ranked `CandidateSuggestion[]` list.
+ */
+export function blendHybridCandidates(
+  semanticHits: readonly SemanticSearchHit[],
+  lexicalCandidates: readonly CandidateSuggestion[],
+  limit = 20,
+): CandidateSuggestion[] {
+  const byPath = new Map<
+    string,
+    {
+      sem?: SemanticSearchHit;
+      lex?: CandidateSuggestion;
+    }
+  >();
+
+  for (const hit of semanticHits) {
+    if (!hit.path.trim()) continue;
+    const prev = byPath.get(hit.path);
+    if (!prev || !prev.sem || hit.score > prev.sem.score) {
+      byPath.set(hit.path, { ...prev, sem: hit });
+    }
+  }
+  for (const cand of lexicalCandidates) {
+    if (!cand.sourcePath.trim()) continue;
+    const prev = byPath.get(cand.sourcePath);
+    if (!prev || !prev.lex || cand.likelihoodPct > prev.lex.likelihoodPct) {
+      byPath.set(cand.sourcePath, { ...prev, lex: cand });
+    }
+  }
+
+  const out: CandidateSuggestion[] = [];
+  for (const [path, { sem, lex }] of byPath.entries()) {
+    if (sem && lex) {
+      // Weighted hybrid blend with a small agreement bonus when both signals agree.
+      const blended = Math.min(
+        99,
+        Math.round(sem.likelihoodPct * 0.62 + lex.likelihoodPct * 0.38 + 4),
+      );
+      out.push({
+        sourcePath: path,
+        label: lex.label || sem.label,
+        likelihoodPct: blended,
+        origin: "hybrid",
+        reason: `semantic ${sem.likelihoodPct}% + lexical ${lex.likelihoodPct}%`,
+        type: lex.type || sem.rmType,
+      });
+    } else if (sem) {
+      out.push({
+        sourcePath: path,
+        label: sem.label,
+        likelihoodPct: sem.likelihoodPct,
+        origin: "semantic",
+        reason: `semantic match (cos ${sem.score.toFixed(2)})`,
+        type: sem.rmType,
+      });
+    } else if (lex) {
+      out.push(lex);
+    }
+  }
+
+  out.sort((a, b) =>
+    b.likelihoodPct - a.likelihoodPct || a.sourcePath.localeCompare(b.sourcePath)
+  );
+  return out.slice(0, limit);
+}
+
+const DEFAULT_EMBED_BATCH_SIZE = 16;
+
+export class SemanticVectorIndex {
+  private readonly scopes = new Map<string, IndexedScope>();
+  private readonly queryCache = new Map<string, Float32Array>();
+  private readonly pendingIndex = new Map<string, Promise<{ cached: boolean; count: number }>>();
+
+  constructor(
+    private provider: EmbeddingProvider,
+    private readonly cache: EmbeddingCacheStore = new MemoryEmbeddingCache(),
+    private readonly batchSize = DEFAULT_EMBED_BATCH_SIZE,
+  ) {}
+
+  setProvider(next: EmbeddingProvider): void {
+    this.provider = next;
+    this.scopes.clear();
+    this.queryCache.clear();
+    this.pendingIndex.clear();
+  }
+
+  get modelId(): string {
+    return this.provider.modelId;
+  }
+
+  get dims(): number {
+    return this.provider.dims;
+  }
+
+  /**
+   * Ensure all `nodes` under `scopeKey` (e.g. `"target"` or `"source"`) are
+   * embedded and cached. Hits IndexedDB / memory cache when unchanged.
+   */
+  async ensureIndexed(
+    scopeKey: string,
+    nodes: readonly SemanticNodeInput[],
+    languagePriority?: readonly string[],
+    onProgress?: (p: EmbeddingProgress) => void,
+  ): Promise<{ cached: boolean; count: number }> {
+    if (nodes.length === 0) {
+      this.scopes.delete(scopeKey);
+      return { cached: true, count: 0 };
+    }
+
+    const serialized = nodes.map((n) => ({
+      id: n.id,
+      documentPrompt: serializeNodeForEmbedding(n, languagePriority).documentPrompt,
+    }));
+    const hash = hashSemanticCorpus(this.provider.modelId, this.provider.dims, serialized);
+
+    const existing = this.scopes.get(scopeKey);
+    if (existing && existing.hash === hash) {
+      onProgress?.({
+        phase: "ready",
+        message: `Indexed ${nodes.length} nodes (cached)`,
+        progressPct: 100,
+        cached: true,
+      });
+      return { cached: true, count: nodes.length };
+    }
+
+    const inflightKey = `${scopeKey}:${hash}`;
+    const inflight = this.pendingIndex.get(inflightKey);
+    if (inflight) return inflight;
+
+    const job = (async (): Promise<{ cached: boolean; count: number }> => {
+      try {
+        const stored = await this.cache.get(hash);
+        if (stored && stored.ids.length === nodes.length && stored.dims === this.provider.dims) {
+          this.scopes.set(scopeKey, {
+            hash,
+            dims: stored.dims,
+            nodes: [...nodes],
+            vectors: stored.vectors,
+          });
+          onProgress?.({
+            phase: "ready",
+            message: `Loaded ${nodes.length} cached embeddings`,
+            progressPct: 100,
+            cached: true,
+          });
+          return { cached: true, count: nodes.length };
+        }
+
+        const dims = this.provider.dims;
+        const packed = new Float32Array(nodes.length * dims);
+        const total = serialized.length;
+
+        for (let start = 0; start < total; start += this.batchSize) {
+          const end = Math.min(total, start + this.batchSize);
+          const batchTexts = serialized.slice(start, end).map((s) => s.documentPrompt);
+          onProgress?.({
+            phase: "embedding",
+            message: `Embedding ${start}/${total} nodes…`,
+            progressPct: Math.round((start / total) * 100),
+          });
+          const vecs = await this.provider.embed(batchTexts, onProgress);
+          for (let i = 0; i < vecs.length; i++) {
+            const normalized = l2Normalize(vecs[i]!, dims);
+            packed.set(normalized, (start + i) * dims);
+          }
+        }
+
+        const entry: CachedEmbeddingCorpus = {
+          hash,
+          modelId: this.provider.modelId,
+          dims,
+          ids: nodes.map((n) => n.id),
+          vectors: packed,
+          updatedAt: Date.now(),
+        };
+        await this.cache.put(entry);
+        this.scopes.set(scopeKey, {
+          hash,
+          dims,
+          nodes: [...nodes],
+          vectors: packed,
+        });
+        onProgress?.({
+          phase: "ready",
+          message: `Indexed ${nodes.length} nodes`,
+          progressPct: 100,
+          cached: false,
+        });
+        return { cached: false, count: nodes.length };
+      } finally {
+        this.pendingIndex.delete(inflightKey);
+      }
+    })();
+
+    this.pendingIndex.set(inflightKey, job);
+    return await job;
+  }
+
+  private async embedQuery(
+    formattedQuery: string,
+    onProgress?: (p: EmbeddingProgress) => void,
+  ): Promise<Float32Array> {
+    const cached = this.queryCache.get(formattedQuery);
+    if (cached) return cached;
+    const [raw] = await this.provider.embed([formattedQuery], onProgress);
+    const normalized = l2Normalize(raw!, this.provider.dims);
+    if (this.queryCache.size > 128) {
+      const firstKey = this.queryCache.keys().next().value;
+      if (firstKey !== undefined) this.queryCache.delete(firstKey);
+    }
+    this.queryCache.set(formattedQuery, normalized);
+    return normalized;
+  }
+
+  /**
+   * Rank indexed nodes under `scopeKey` by cosine similarity to `query`.
+   * If `query` already starts with `"task:"` it is used verbatim; otherwise the
+   * official EmbeddingGemma retrieval query prefix is prepended.
+   */
+  async search(
+    scopeKey: string,
+    query: string,
+    options?: {
+      limit?: number;
+      minScore?: number;
+      onProgress?: (p: EmbeddingProgress) => void;
+    },
+  ): Promise<SemanticSearchHit[]> {
+    const scope = this.scopes.get(scopeKey);
+    const trimmed = query.trim();
+    if (!scope || !trimmed) return [];
+    const formatted = trimmed.startsWith("task:")
+      ? trimmed
+      : formatQueryForEmbedding(trimmed);
+    const qVec = await this.embedQuery(formatted, options?.onProgress);
+
+    const limit = options?.limit ?? 25;
+    const minScore = options?.minScore ?? 0.22;
+    const hits: SemanticSearchHit[] = [];
+
+    for (let i = 0; i < scope.nodes.length; i++) {
+      const score = dotPackedRow(qVec, scope.vectors, i, scope.dims);
+      if (score < minScore) continue;
+      const node = scope.nodes[i]!;
+      hits.push({
+        id: node.id,
+        path: node.path,
+        label: node.label,
+        rmType: node.rmType,
+        score,
+        likelihoodPct: similarityToLikelihoodPct(score),
+      });
+    }
+
+    hits.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
+    return hits.slice(0, limit);
+  }
+}

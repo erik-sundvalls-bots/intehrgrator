@@ -43,6 +43,8 @@ export interface TreemapDatum {
   aiAuthor?: string;
   hasLoop?: boolean;
   hasCondition?: boolean;
+  /** Similarity percentage (0–99) when matched by in-browser Semantic/Hybrid search (#399). */
+  semanticScorePct?: number;
   subtreeBlockCount: number;
   isLeaf: boolean;
   isGhost: boolean;
@@ -52,6 +54,10 @@ export interface TreemapDatum {
 export interface TreemapFilterOptions {
   query?: string;
   statusFilter?: TreemapStatusFilter;
+  /** Search strategy when `query` is non-empty (default `"lexical"`). */
+  searchMode?: "lexical" | "semantic" | "hybrid";
+  /** Map of node id (or slotId) → similarity % from EmbeddingGemma semantic search (#399). */
+  semanticScores?: ReadonlyMap<string, number>;
 }
 
 export interface BuildTreemapOptions {
@@ -239,10 +245,27 @@ export function filterTreemapTree(
 ): TreemapDatum | null {
   const q = (options?.query ?? "").trim().toLowerCase();
   const statusFilter = options?.statusFilter ?? "all";
+  const searchMode = options?.searchMode ?? "lexical";
+  const semanticScores = options?.semanticScores;
+  const hasSemanticMap = Boolean(semanticScores && semanticScores.size > 0);
   if (!q && statusFilter === "all") return root;
 
+  const semanticScoreOf = (node: TreemapDatum): number | undefined => {
+    if (!semanticScores) return undefined;
+    return semanticScores.get(node.id) ?? (node.slotId ? semanticScores.get(node.slotId) : undefined);
+  };
+
   function prune(node: TreemapDatum, isRoot: boolean): TreemapDatum | null {
-    const selfMatchesQuery = matchesQuery(node, q);
+    const semScore = q ? semanticScoreOf(node) : undefined;
+    const lexMatch = matchesQuery(node, q);
+    const semMatch = typeof semScore === "number";
+    const selfMatchesQuery = !q
+      ? true
+      : searchMode === "semantic"
+      ? (hasSemanticMap ? semMatch : lexMatch)
+      : searchMode === "hybrid"
+      ? (lexMatch || semMatch)
+      : lexMatch;
     const selfMatchesStatus = matchesStatus(node, statusFilter);
 
     // When filtering by `ƒx Logic` with no text query, keep a matched loop/guard
@@ -257,14 +280,18 @@ export function filterTreemapTree(
       if (kept) filteredChildren.push(kept);
     }
 
+    const decorated = typeof semScore === "number"
+      ? { ...node, semanticScorePct: semScore }
+      : node;
+
     if (isRoot) {
-      return { ...node, children: filteredChildren };
+      return { ...decorated, children: filteredChildren };
     }
     if (filteredChildren.length > 0) {
-      return { ...node, children: filteredChildren };
+      return { ...decorated, children: filteredChildren };
     }
     if (selfMatchesQuery && selfMatchesStatus) {
-      return { ...node, children: [] };
+      return { ...decorated, children: [] };
     }
     return null;
   }

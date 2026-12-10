@@ -15,7 +15,7 @@ export interface CandidateSuggestion {
   label?: string;
   /** 0–100 likelihood / confidence percentage. */
   likelihoodPct: number;
-  origin: "ai" | "lexical" | "hint";
+  origin: "ai" | "lexical" | "semantic" | "hybrid" | "hint";
   reason?: string;
   type?: string;
 }
