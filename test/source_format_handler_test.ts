@@ -53,7 +53,7 @@ Deno.test("an operational template loads as an openEHR source schema", () => {
   );
   const handler = getSourceFormatHandler("openehr-operational-template");
   const tree = handler.loadSchema(opt, "generic");
-  assertEquals(tree.name, "generic-obstetrix-mhv1-v1");
+  assertEquals(tree.name, "mhv1");
   const names: string[] = [];
   const walk = (node: { name: string; children: typeof tree.children }) => {
     names.push(node.name);
