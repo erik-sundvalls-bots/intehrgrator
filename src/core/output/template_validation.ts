@@ -31,11 +31,17 @@ import {
   type ValidationMessage,
 } from "ehrtslib/validation/mod.ts";
 import type {
+  OpenEhrFlatDialect,
   OpenEhrJsonDeserializeMode,
   OutputValidation,
   OutputValidationMessage,
 } from "../../types/mod.ts";
 import type { TargetDefinition } from "../target/mod.ts";
+import {
+  DEFAULT_OPENEHR_FLAT_DIALECT,
+  flatDeserializeOptionsForFlatDialect,
+  webTemplateOptionsForFlatDialect,
+} from "./flat_dialect.ts";
 import { jsonDeserializationConfigForMode } from "./json_deserialize_config.ts";
 import {
   lineNumberForDeserializeError,
@@ -68,6 +74,8 @@ await validator.initialize();
 
 export interface ValidateConvertedOutputOptions {
   deserializeMode?: OpenEhrJsonDeserializeMode;
+  /** Simplified FLAT dialect when building a WT from OPT or reading FLAT (default Better). */
+  flatDialect?: OpenEhrFlatDialect;
 }
 
 export function notApplicableOutputValidation(): OutputValidation {
@@ -142,6 +150,7 @@ export function validateConvertedOutput(
   const jsonText = rawJsonSource ?? JSON.stringify(output, null, 2);
   const jsonSource = isXmlOutput ? undefined : jsonText;
   const deserializeMode = options.deserializeMode ?? "canonical-strict";
+  const flatDialect = options.flatDialect ?? DEFAULT_OPENEHR_FLAT_DIALECT;
   try {
     const opt = operationalTemplateFromTarget(target);
     if (!opt) {
@@ -155,8 +164,8 @@ export function validateConvertedOutput(
         }],
       };
     }
-    const webTemplate = webTemplateFromTarget(target, opt);
-    const flat = rmFromFlatDocument(output, webTemplate, jsonSource);
+    const webTemplate = webTemplateFromTarget(target, opt, flatDialect);
+    const flat = rmFromFlatDocument(output, webTemplate, jsonSource, flatDialect);
     const rmInstance = flat?.composition ?? asRmInstance(output, jsonText, deserializeMode);
     const sourceFormat: ValidationSourceFormat = flat?.sourceFormat ?? "canonical-json";
     const includeMissingHints = !isXmlOutput;
@@ -307,6 +316,7 @@ function rmFromFlatDocument(
   output: unknown,
   webTemplate: WebTemplate | undefined,
   jsonSource: string | undefined,
+  flatDialect: OpenEhrFlatDialect = DEFAULT_OPENEHR_FLAT_DIALECT,
 ): {
   composition: unknown;
   messages: OutputValidationMessage[];
@@ -320,7 +330,11 @@ function rmFromFlatDocument(
   try {
     ensureRmTypeRegistry();
     const { composition, issues } = flatPayload
-      ? deserializeFromFlatWithIssues(flatPayload, webTemplate)
+      ? deserializeFromFlatWithIssues(
+        flatPayload,
+        webTemplate,
+        flatDeserializeOptionsForFlatDialect(flatDialect),
+      )
       : deserializeFromStructuredWithIssues(
         structuredPayload as Parameters<typeof deserializeFromStructuredWithIssues>[0],
         webTemplate,
@@ -480,16 +494,19 @@ const webTemplateCache = new Map<string, WebTemplate>();
 function webTemplateFromTarget(
   target: TargetDefinition,
   opt: OPERATIONAL_TEMPLATE,
+  flatDialect: OpenEhrFlatDialect = DEFAULT_OPENEHR_FLAT_DIALECT,
 ): WebTemplate | undefined {
   const wtJson = target.webTemplateJson?.trim() ||
     (target.content?.trim().startsWith("{") ? target.content.trim() : "");
-  const cacheKey = wtJson || target.content?.trim() || "";
+  const cacheKey = `${flatDialect}\n${wtJson || target.content?.trim() || ""}`;
   if (cacheKey) {
     const cached = webTemplateCache.get(cacheKey);
     if (cached) return cached;
   }
   try {
-    const wt = wtJson ? parseWebTemplate(wtJson) : buildWebTemplate(opt);
+    const wt = wtJson
+      ? parseWebTemplate(wtJson)
+      : buildWebTemplate(opt, webTemplateOptionsForFlatDialect(flatDialect));
     if (cacheKey) {
       if (webTemplateCache.size > 16) webTemplateCache.clear();
       webTemplateCache.set(cacheKey, wt);

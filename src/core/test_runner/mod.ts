@@ -1,6 +1,7 @@
 import type {
   MappingLoop,
   MappingModel,
+  OpenEhrFlatDialect,
   OpenEhrInstanceShape,
   OpenEhrJsonDeserializeMode,
   OutputMode,
@@ -75,6 +76,8 @@ export interface RunTestOptions {
   sheets?: import("../sheets/types.ts").SheetDocument[];
   /** ehrtslib JSON deserializer preset for openEHR template validation. */
   openEhrJsonDeserializeMode?: OpenEhrJsonDeserializeMode;
+  /** Simplified FLAT dialect (Better / EHRbase) for serialize and validate. */
+  openEhrFlatDialect?: OpenEhrFlatDialect;
   /** openEHR JSON vs XML instance shape for XQuery generate-and-run. */
   instanceShape?: OpenEhrInstanceShape;
 }
@@ -152,6 +155,7 @@ function runTestBody(
       const outputValidation = annotateUnmatchedCodedValues(
         validateConvertedOutput(output, target, {
           deserializeMode: options.openEhrJsonDeserializeMode,
+          flatDialect: options.openEhrFlatDialect,
         }),
         model,
         target?.skeleton,
@@ -188,6 +192,7 @@ function runTestBody(
       const output = typeof raw === "string" ? raw : serializedConversionOutput(raw);
       const outputValidation = validateConvertedOutput(output, target, {
         deserializeMode: options.openEhrJsonDeserializeMode,
+          flatDialect: options.openEhrFlatDialect,
       });
       return {
         ok: warnings.length === 0,
@@ -207,6 +212,7 @@ function runTestBody(
       if (xmlCanvas != null) {
         const outputValidation = validateConvertedOutput(xmlCanvas, target, {
           deserializeMode: options.openEhrJsonDeserializeMode,
+          flatDialect: options.openEhrFlatDialect,
         });
         return {
           ok: warnings.length === 0,
@@ -219,6 +225,7 @@ function runTestBody(
       if (canvasOutput) {
         const outputValidation = validateConvertedOutput(canvasOutput, target, {
           deserializeMode: options.openEhrJsonDeserializeMode,
+          flatDialect: options.openEhrFlatDialect,
         });
         return {
           ok: warnings.length === 0,
@@ -252,6 +259,7 @@ function runTestBody(
       });
       const outputValidation = validateConvertedOutput(output, target, {
         deserializeMode: options.openEhrJsonDeserializeMode,
+          flatDialect: options.openEhrFlatDialect,
       });
       return {
         ok: warnings.length === 0,
@@ -292,6 +300,7 @@ function runTestBody(
         const output = executeGoTemplate(code, envelope, { sheets: options.sheets ?? [] });
         const outputValidation = validateConvertedOutput(output, target, {
           deserializeMode: options.openEhrJsonDeserializeMode,
+          flatDialect: options.openEhrFlatDialect,
         });
         return { ok: true, output, warnings, outputValidation };
       } catch (e) {
@@ -351,10 +360,17 @@ function runTestBody(
       };
     }
 
-    output = applyInstanceEncodingToPreview(output, model, target, warnings);
+    output = applyInstanceEncodingToPreview(
+      output,
+      model,
+      target,
+      warnings,
+      options.openEhrFlatDialect,
+    );
     const outputValidation = annotateUnmatchedCodedValues(
       validateConvertedOutput(output, target, {
         deserializeMode: options.openEhrJsonDeserializeMode,
+          flatDialect: options.openEhrFlatDialect,
       }),
       model,
       target?.skeleton,
@@ -384,6 +400,7 @@ function applyInstanceEncodingToPreview(
   model: MappingModel,
   target: RunTestOptions["target"],
   warnings: string[],
+  flatDialect?: OpenEhrFlatDialect,
 ): unknown {
   if (!target || target.format !== "openehr-template") return output;
   const encoding = preferredInstanceEncoding(model);
@@ -392,6 +409,7 @@ function applyInstanceEncodingToPreview(
     const payload = serializeInstance(output, encoding, {
       prettyPrint: true,
       webTemplateJson: target.webTemplateJson,
+      flatDialect,
     });
     return formatTestRunPayload(payload, encoding, false);
   } catch (e) {
