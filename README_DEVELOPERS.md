@@ -37,7 +37,7 @@ deno task build  # build web app into /dist
 deno task dev`  # start and serve on `http://localhost:5173`
 ```
 
-NOTE: ehrtslib is not cloned. `deno.json` (and `scripts/ehrtslib.compile.json`) import it, unpatched, from the jsDelivr URL for release [v0.21](https://github.com/ErikSundvall/ehrtslib/releases/tag/v0.21). `deno task vendor` only clones the example archetypes. Simplified FLAT defaults to the **Better** dialect (`settings.openEhrFlatDialect`, see `src/core/output/flat_dialect.ts`): template-id path roots and ITS/Better OUTPUT wire form. Set `ehrbase` for EHRbase SDK ids / composition-name roots.
+NOTE: ehrtslib is not cloned. `deno.json` (and `scripts/ehrtslib.compile.json`) import it, unpatched, from the jsDelivr URL for release [v0.22](https://github.com/ErikSundvall/ehrtslib/releases/tag/v0.22). `deno task vendor` only clones the example archetypes. Simplified FLAT defaults to the **Better** dialect (`settings.openEhrFlatDialect`, see `src/core/output/flat_dialect.ts`): template-id path roots and ITS/Better OUTPUT wire form. Set `ehrbase` for EHRbase SDK ids / composition-name roots.
 
 ## Tests
 

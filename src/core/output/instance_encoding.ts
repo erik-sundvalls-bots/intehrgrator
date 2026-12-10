@@ -1,9 +1,8 @@
 /**
  * Serialize a converted openEHR instance with the Instance encoding on that root.
  */
-import * as rm from "ehrtslib/openehr_rm.ts";
 import { JsonCanonicalSerializer, JsonConfigurableDeserializer } from "ehrtslib/serialization/json/mod.ts";
-import { TypeRegistry } from "ehrtslib/serialization/common/type_registry.ts";
+import { registerOpenEhrModelTypes } from "ehrtslib/serialization/common/openehr_model_registry.ts";
 import { XmlSerializer } from "ehrtslib/serialization/xml/mod.ts";
 import {
   parseWebTemplate,
@@ -29,7 +28,7 @@ let rmTypeRegistryReady = false;
 
 function ensureRmTypeRegistry(): void {
   if (rmTypeRegistryReady) return;
-  TypeRegistry.registerModule(rm as Record<string, unknown>);
+  registerOpenEhrModelTypes();
   rmTypeRegistryReady = true;
 }
 
