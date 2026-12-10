@@ -248,7 +248,7 @@ Deno.test("classifyOpenEhrValidationMessage splits Simple-vitals leftover kinds"
 Deno.test("FLAT output: coded text mismatches from ehrtslib v0.8 are output validation errors", async () => {
   const opt = await Deno.readTextFile(bpOptPath);
   const target = getTargetFormatHandler("openehr-template").load("blood_pressure.opt", opt);
-  const cuff = "ehrbase_blood_pressure_simple.de.v0/blood_pressure_training_sample/cuff_size";
+  const cuff = "encounter_training_sample/blood_pressure_training_sample/cuff_size";
   const flat = (value: string) => ({
     "ctx/language": "en",
     "ctx/territory": "SE",
@@ -279,7 +279,7 @@ Deno.test("FLAT output: coded text mismatches from ehrtslib v0.8 are output vali
 Deno.test("FLAT output: validation errors carry exact line numbers and FLAT targetPath (#373)", async () => {
   const opt = await Deno.readTextFile(bpOptPath);
   const target = getTargetFormatHandler("openehr-template").load("blood_pressure.opt", opt);
-  const root = "ehrbase_blood_pressure_simple.de.v0";
+  const root = "encounter_training_sample";
   const flatPayload = {
     "ctx/language": "en",
     "ctx/territory": "DE",
@@ -322,7 +322,7 @@ Deno.test("FLAT output: validation errors carry exact line numbers and FLAT targ
 Deno.test("FLAT, STRUCTURED, and Canonical JSON: missing content reports ancestor line, targetPath, and expectedExample (#373)", async () => {
   const opt = await Deno.readTextFile(bpOptPath);
   const target = getTargetFormatHandler("openehr-template").load("blood_pressure.opt", opt);
-  const root = "ehrbase_blood_pressure_simple.de.v0";
+  const root = "encounter_training_sample";
 
   // 1. FLAT JSON missing required |unit on second occurrence (line 9)
   const flatMissingUnit = {

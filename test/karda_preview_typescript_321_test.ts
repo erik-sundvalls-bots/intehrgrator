@@ -65,7 +65,7 @@ Deno.test("Karda order: preview emits every substance of a treatment day, as Typ
     }
     for (const flat of [row.preview, row.typescript]) {
       assertEquals(value(flat, "ordination_per_substans:0/detaljer_om_substans/form|terminology"), "Cytodos value set");
-      const expectedCode = row.filename.includes("used_for_mapping") ? "1" : "2";
+      const expectedCode = row.filename.includes("used_for_mapping") ? "1.0000" : "2.0000";
       assertEquals(value(flat, "ordination_per_substans:0/detaljer_om_substans/form|code"), expectedCode);
     }
   }

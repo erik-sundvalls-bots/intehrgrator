@@ -1605,7 +1605,29 @@ function extractFixedFields(
     }
   }
 
+  // ehrtslib v0.21+ (#342) stores OPT 1.4 external-terminology labels in
+  // `term_definitions` keyed `terminology::code`. Fill `value` on single-code
+  // DV_CODED_TEXT when the template carries a rubric for that code.
+  if (
+    String(cObj.rm_type_name ?? "") === "DV_CODED_TEXT" &&
+    fields.code_string &&
+    !fields.value
+  ) {
+    const label = lookupCodeLabel(terms, fields.code_string, fields.terminology_id);
+    if (label) fields.value = label;
+  }
+
   return Object.keys(fields).length ? fields : undefined;
+}
+
+/** Look up a code's rubric, checking `terminology::code` (ehrtslib v0.21 #342) before bare `code`. */
+function lookupCodeLabel(
+  terms: TermBag,
+  code: string,
+  terminologyId?: string,
+): string | undefined {
+  return (terminologyId ? lookupTermText(terms, `${terminologyId}::${code}`) : undefined) ??
+    lookupTermText(terms, code);
 }
 
 function terminologyIdFromAm(cObj: AmObject): string | undefined {
@@ -1648,7 +1670,7 @@ function extractAllowedValues(cObj: AmObject, terms: TermBag): AllowedValue[] {
   if (codes.length > 1) {
     return codes.map((code) => ({
       code,
-      label: lookupTermText(terms, code) ?? code,
+      label: lookupCodeLabel(terms, code, terminology) ?? code,
       terminologyId: terminology,
       ...(assumedCode === code ? { assumed: true as const } : {}),
     }));
@@ -1762,7 +1784,7 @@ function extractAllowedOrdinals(cObj: AmObject, terms: TermBag): AllowedOrdinal[
         sym.defining_code?.terminology_id ??
         terminologyIdFromAm(sym),
     );
-    const label = lookupTermText(terms, code) ?? code;
+    const label = lookupCodeLabel(terms, code, terminologyId) ?? code;
     items.push({
       value,
       code,

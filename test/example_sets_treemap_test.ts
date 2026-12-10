@@ -294,7 +294,7 @@ Deno.test("OBX MHV1 preserves HISTORY labels, MHV1 WT has zero Ad hoc heading/Ru
     assertEquals(badSections, [], `MHV1 WT (${lang}) still had generic section headings: ${badSections.join(", ")}`);
   }
 
-  // 3. Regenerated MHV1 & Partogram .opt2 fixtures resolve >99% of labels with ehrtslib@v0.20
+  // 3. Regenerated MHV1 & Partogram .opt2 fixtures resolve >99% of labels with ehrtslib@v0.22
   //    (with ehrtslib#338 fixed, genuinely unlabelled nodes stay bare instead of stealing
   //    unrelated-archetype fallback labels).
   for (const rel of [
@@ -311,7 +311,7 @@ Deno.test("OBX MHV1 preserves HISTORY labels, MHV1 WT has zero Ad hoc heading/Ru
       }
     };
     count(skel);
-    assert(bare <= 8, `${rel}: expected <= 8 bare at/id-codes with ehrtslib@v0.20, got ${bare}`);
+    assert(bare <= 8, `${rel}: expected <= 8 bare at/id-codes with ehrtslib@v0.22, got ${bare}`);
   }
 });
 
