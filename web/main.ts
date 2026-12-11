@@ -126,7 +126,12 @@ import { setValueSetHintNoteSlots } from "../src/blockly/block_constraints.ts";
 import { collectValueSetHints, countActiveHints } from "../src/core/hints/value_set_hint.ts";
 import { mountHintsPanel } from "../src/ui/hints_panel.ts";
 import { installCollapseChildrenMenu } from "../src/blockly/collapse_children_menu.ts";
-import { installCollapseGlyph } from "../src/blockly/collapse_glyph.ts";
+import {
+  ADD_TO_AI_CHAT_MENU_ID,
+  decorateBlockMenuShortcuts,
+  installBlockMenuShortcuts,
+  registerBlockContextMenuItem,
+} from "../src/blockly/block_menu_shortcuts.ts";
 import { installAiReviewMarkers, refreshAiReviewMarkers } from "../src/blockly/ai_review.ts";
 import { installCodedTextMenu } from "../src/blockly/coded_text_menu.ts";
 import { allowsCodedText } from "../src/core/openehr/coded_text.ts";
@@ -1423,7 +1428,6 @@ async function bootBlockly(): Promise<void> {
     expandChildren: () => uiChrome().expandChildren,
     collapseChildren: () => uiChrome().collapseChildren,
   });
-  installCollapseGlyph(workspace);
   installAiReviewMarkers(workspace, {
     labels: {
       markReviewed: () => uiChrome().aiMarkReviewed,
@@ -1441,6 +1445,7 @@ async function bootBlockly(): Promise<void> {
     save: (name) => functionLibraryUi?.saveNamed(name),
     contribute: (name) => functionLibraryUi?.contributeNamed(name),
   });
+  installBlockMenuShortcuts(workspace, { isActive: () => editorMode !== "treemap" });
   installBlocklyFloatingOverlays();
 
   const localeProject = await projectForLocaleReload();
@@ -6669,22 +6674,62 @@ function chipForBlock(block: Blockly.Block): ContextChip {
   };
 }
 
-const ADD_TO_AI_CHAT_MENU_ID = "intehrgrator_add_to_ai_chat";
-
 function installAddToAiChatMenus(): void {
-  const registry = Blockly.ContextMenuRegistry?.registry;
-  if (registry && !registry.getItem(ADD_TO_AI_CHAT_MENU_ID)) {
-    registry.register({
-      id: ADD_TO_AI_CHAT_MENU_ID,
-      scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
-      weight: 9,
-      displayText: () => uiChrome().addToAiChat,
-      preconditionFn: () => "enabled",
-      callback: (scope: { block?: Blockly.BlockSvg }) => {
-        if (scope.block) aiChat?.addChip(chipForBlock(scope.block));
-      },
-    } as Blockly.ContextMenuRegistry.RegistryItem);
-  }
+  registerBlockContextMenuItem({
+    id: ADD_TO_AI_CHAT_MENU_ID,
+    weight: 9,
+    displayText: () => uiChrome().addToAiChat,
+    preconditionFn: () => "enabled",
+    callback: (scope: { block?: Blockly.BlockSvg }) => {
+      if (scope.block) aiChat?.addChip(chipForBlock(scope.block));
+    },
+  });
+  decorateBlockMenuShortcuts();
+
+  const bindTouchLongPress = (container: HTMLElement | null, selector: string) => {
+    if (!container) return;
+    let timer = 0;
+    let startX = 0;
+    let startY = 0;
+    let activeId: number | null = null;
+    const cancel = () => {
+      if (timer) {
+        globalThis.clearTimeout(timer);
+        timer = 0;
+      }
+      activeId = null;
+    };
+    container.addEventListener("pointerdown", (ev: PointerEvent) => {
+      if (ev.pointerType === "mouse") return;
+      const target = (ev.target as Element | null)?.closest?.(selector);
+      if (!(target instanceof HTMLElement)) return;
+      cancel();
+      activeId = ev.pointerId;
+      startX = ev.clientX;
+      startY = ev.clientY;
+      timer = globalThis.setTimeout(() => {
+        timer = 0;
+        activeId = null;
+        target.dispatchEvent(new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: startX,
+          clientY: startY,
+          button: 2,
+        }));
+      }, 500);
+    });
+    container.addEventListener("pointermove", (ev: PointerEvent) => {
+      if (activeId !== ev.pointerId) return;
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 12) cancel();
+    });
+    container.addEventListener("pointerup", (ev: PointerEvent) => {
+      if (activeId === ev.pointerId) cancel();
+    });
+    container.addEventListener("pointercancel", (ev: PointerEvent) => {
+      if (activeId === ev.pointerId) cancel();
+    });
+  };
 
   const menu = document.createElement("div");
   menu.id = "tree-ai-chat-menu";
@@ -6719,6 +6764,7 @@ function installAddToAiChatMenus(): void {
     [exampleTreeEl, "source-example"],
     [targetSchemaTreeEl, "target"],
   ] as const) {
+    bindTouchLongPress(treeEl, ".tree-row");
     treeEl.addEventListener("contextmenu", (ev) => {
       const row = (ev.target as Element | null)?.closest?.(".tree-row");
       if (!(row instanceof HTMLElement)) return;
@@ -6734,6 +6780,7 @@ function installAddToAiChatMenus(): void {
   }
 
   const treemapHostEl = document.getElementById("treemap-host");
+  bindTouchLongPress(treemapHostEl, ".tm-tile");
   treemapHostEl?.addEventListener("contextmenu", (ev) => {
     const tile = (ev.target as Element | null)?.closest?.(".tm-tile");
     if (!(tile instanceof HTMLElement)) return;
