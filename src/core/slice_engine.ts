@@ -6,6 +6,8 @@
  * serialization JSON (`ProjectBundle.mapping.blocklyState`).
  */
 
+import { termSetById } from "./openehr_term_catalog.ts";
+
 export const SLICE_NODE_THRESHOLD = 70;
 export const TREEMAP_AUTO_THRESHOLD = 400;
 
@@ -1221,7 +1223,25 @@ export function indexDocument(
 
       if (block.type === "element") {
         isLeafBlock = true;
-        const analysis = analyzeValueSubtree(block.inputs?.VALUE?.block, varNamesById);
+        let analysis = analyzeValueSubtree(block.inputs?.VALUE?.block, varNamesById);
+        if (!analysis.mapped && block.inputs?.OPT_null_flavour?.block) {
+          const nfSub = analyzeValueSubtree(block.inputs.OPT_null_flavour.block, varNamesById);
+          if (nfSub.mapped) {
+            const nfCode = nfSub.summary.trim();
+            const rubric = termSetById("openehr:null_flavours")?.codes.find((c) => c.code === nfCode)?.rubric;
+            const nfLabel = rubric ? `∅ ${rubric} (${nfCode})` : `∅ ${nfCode}`;
+            const nrSub = block.inputs?.OPT_null_reason?.block
+              ? analyzeValueSubtree(block.inputs.OPT_null_reason.block, varNamesById)
+              : null;
+            const reasonText = nrSub?.mapped && nrSub.summary
+              ? nrSub.summary.replace(/^"|"$/g, "")
+              : "";
+            analysis = {
+              ...nfSub,
+              summary: reasonText ? `${nfLabel} — ${reasonText}` : nfLabel,
+            };
+          }
+        }
         applyLeafAnalysisToNode(
           node,
           analysis,

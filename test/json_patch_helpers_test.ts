@@ -331,4 +331,91 @@ Deno.test("Phase B (#36): RM-attribute synthetic leaves support readLeafMappingF
   });
 });
 
+Deno.test("json_patch_helpers: openEHR ELEMENT null_flavour supports capability check, set/read, mutual exclusivity, and slice_engine status", async () => {
+  const {
+    canHaveNullFlavour,
+    canHaveNullReason,
+    readLeafMappingFromJson,
+    setNullFlavour,
+  } = await import("@intehrgrator/core/json_patch_helpers.ts");
 
+  const doc: BlocklyWorkspaceJson = {
+    blocks: {
+      languageVersion: 0,
+      blocks: [
+        {
+          type: "element",
+          id: "el_bp",
+          fields: { NAME: "Systolic", SLOT_ID: "bp/systolic", VALUE_RM_TYPE: "DV_QUANTITY", MANDATORY: "1" },
+          inputs: {
+            VALUE: {
+              block: {
+                type: "dv_quantity",
+                id: "dv_qty",
+                fields: { NAME: "Quantity", RM_TYPE: "DV_QUANTITY" },
+                inputs: {
+                  FLD_magnitude: {
+                    block: { type: "source_query_number", id: "sq_1", fields: { EXPRESSION: "$.sys" } },
+                  },
+                  FLD_units: {
+                    block: { type: "text", id: "u_1", fields: { TEXT: "mm[Hg]" } },
+                  },
+                },
+              },
+            },
+          },
+        },
+        {
+          type: "element",
+          id: "el_prohibited",
+          extraState: {
+            prohibited: [{ name: "null_flavour", rm: { min: 0, max: 1 }, effective: { min: 0, max: 0 } }],
+          },
+          fields: { NAME: "Locked", VALUE_RM_TYPE: "DV_TEXT" },
+        },
+        {
+          type: "json_value",
+          id: "jv_1",
+          fields: { NAME: "legacyField" },
+        },
+      ],
+    },
+  };
+
+  assertEquals(canHaveNullFlavour(doc, "el_bp"), true);
+  assertEquals(canHaveNullReason(doc, "el_bp"), true);
+  assertEquals(canHaveNullFlavour(doc, "el_prohibited"), false);
+  assertEquals(canHaveNullReason(doc, "el_prohibited"), false);
+  assertEquals(canHaveNullFlavour(doc, "jv_1"), false);
+
+  // Set null flavour + optional null reason -> clears magnitude binding (keeps DV_QUANTITY units scaffold) and adds OPT_null_flavour/OPT_null_reason.
+  const withNf = setNullFlavour(doc, "el_bp", "253", "Patient declined cuff");
+  const readNf = readLeafMappingFromJson(withNf, "el_bp");
+  assertEquals(readNf, {
+    kind: "null_flavour",
+    nullFlavourCode: "253",
+    nullFlavourRubric: "unknown",
+    nullReason: "Patient declined cuff",
+    units: "mm[Hg]",
+  });
+
+  // slice_engine marks ELEMENT with null_flavour as mapped (not mandatory-missing) with a readable summary.
+  const idxNf = indexDocument(withNf);
+  const elNode = idxNf.nodes.get("el_bp")!;
+  assertEquals(elNode.status, "mapped");
+  assertEquals(elNode.mappingSummary, "∅ unknown (253) — Patient declined cuff");
+
+  // Switching back to a source binding removes OPT_null_flavour and OPT_null_reason (openEHR Inv_null_flavour_indicated).
+  const backToSource = setSourceBinding(withNf, "el_bp", "$.vitals.sys", "DV_QUANTITY");
+  const readBack = readLeafMappingFromJson(backToSource, "el_bp");
+  assertEquals(readBack, { kind: "source", sourcePath: "$.vitals.sys", units: "mm[Hg]" });
+  const rawEl = backToSource.blocks.blocks[0]!;
+  assertEquals(rawEl.inputs?.OPT_null_flavour, undefined);
+  assertEquals(rawEl.inputs?.OPT_null_reason, undefined);
+  assertEquals(rawEl.extraState?.extras, undefined);
+
+  // clearMapping also clears OPT_null_flavour and OPT_null_reason.
+  const cleared = clearMapping(withNf, "el_bp");
+  assertEquals(readLeafMappingFromJson(cleared, "el_bp"), { kind: "empty", units: "mm[Hg]" });
+  assertEquals(indexDocument(cleared).nodes.get("el_bp")?.status, "mandatory-missing");
+});
