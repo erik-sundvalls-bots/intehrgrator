@@ -19,15 +19,19 @@ import type { BlocklyWorkspaceJson } from "../core/slice_engine.ts";
 import type { ValueSetHint } from "../core/hints/value_set_hint.ts";
 import {
   acceptAiSuggestion,
+  canHaveNullFlavour,
+  canHaveNullReason,
   clearMapping,
   isComplexMapping,
   readLeafMappingFromJson,
   rejectAiSuggestion,
   setLiteralValue,
+  setNullFlavour,
   setQuantityUnits,
   setSourceBinding,
   setTerminologyBinding,
 } from "../core/json_patch_helpers.ts";
+import { termSetById } from "../core/openehr_term_catalog.ts";
 import type { TreemapDatum } from "./hierarchy.ts";
 import { type CandidateSuggestion, scoreLexicalCandidates } from "./lexical_match.ts";
 import { blendHybridCandidates, type EmbeddingProgress, type SemanticSearchHit } from "../core/semantic/vector_index.ts";
@@ -51,9 +55,11 @@ export interface InlinePopoverLabels {
   tabSource: string;
   tabConstant: string;
   tabConstantCode: string;
+  tabNullFlavour: string;
   applySource: string;
   applyConstant: string;
   applyTerminology: string;
+  applyNullFlavour: string;
   clear: string;
   editScoped: string;
 }
@@ -68,9 +74,11 @@ const DEFAULT_POPOVER_LABELS: InlinePopoverLabels = {
   tabSource: "Source",
   tabConstant: "Constant",
   tabConstantCode: "Constant / Code",
+  tabNullFlavour: "Null flavour",
   applySource: "Apply Source Binding",
   applyConstant: "Apply Constant",
   applyTerminology: "Apply Terminology Binding",
+  applyNullFlavour: "Apply Null Flavour",
   clear: "Clear",
   editScoped: "Edit in Scoped Blockly →",
 };
@@ -109,7 +117,7 @@ export interface InlinePopoverController {
   destroy(): void;
 }
 
-type PopoverTab = "source" | "constant";
+type PopoverTab = "source" | "constant" | "null_flavour";
 
 function confidenceBandClass(pct: number): string {
   if (pct >= 75) return "tm-pop-cand-pct--high";
@@ -131,6 +139,7 @@ export function createTreemapInlinePopover(
   let activeDatum: TreemapDatum | null = null;
   let activeAnchor: HTMLElement | null = null;
   let activeTab: PopoverTab = "source";
+  let selectedNullFlavourCode = "271";
   let confirmOverwrite = false;
   let currentUnitsInput: HTMLInputElement | null = null;
   let lexicalResults: CandidateSuggestion[] | null = null;
@@ -695,13 +704,18 @@ export function createTreemapInlinePopover(
       el.append(hintsWrap);
     }
 
-    // Two-mode segmented tabs: Source | Constant
+    // Segmented tabs: Source | Constant [| Null flavour when ELEMENT allows null_flavour]
+    const allowNullFlavour = canHaveNullFlavour(doc, datum.id);
+    if (activeTab === "null_flavour" && !allowNullFlavour) {
+      activeTab = "source";
+    }
     const tabBar = document.createElement("div");
     tabBar.className = "tm-pop-tabs";
     tabBar.setAttribute("role", "tablist");
     const tabs: Array<{ id: PopoverTab; label: string }> = [
       { id: "source", label: labels.tabSource },
       { id: "constant", label: upper === "DV_CODED_TEXT" ? labels.tabConstantCode : labels.tabConstant },
+      ...(allowNullFlavour ? [{ id: "null_flavour" as const, label: labels.tabNullFlavour }] : []),
     ];
     for (const t of tabs) {
       const btn = document.createElement("button");
@@ -798,7 +812,7 @@ export function createTreemapInlinePopover(
       });
       form.append(submitBtn);
       body.append(form);
-    } else {
+    } else if (activeTab === "constant") {
       // Constant mode — datatype-aware (terminology for DV_CODED_TEXT, literal otherwise)
       const form = document.createElement("form");
       form.className = "tm-pop-form";
@@ -904,6 +918,99 @@ export function createTreemapInlinePopover(
       }
 
       body.append(form);
+    } else if (activeTab === "null_flavour" && allowNullFlavour) {
+      const form = document.createElement("form");
+      form.className = "tm-pop-form";
+
+      const note = document.createElement("div");
+      note.className = "tm-pop-nf-note";
+      note.textContent = "Sets ELEMENT.null_flavour (clears any mapped value per openEHR RM).";
+      form.append(note);
+
+      const flavours = termSetById("openehr:null_flavours")?.codes ?? [
+        { code: "271", rubric: "no information" },
+        { code: "253", rubric: "unknown" },
+        { code: "272", rubric: "masked" },
+        { code: "273", rubric: "not applicable" },
+      ];
+      if (!flavours.some((f) => f.code === selectedNullFlavourCode)) {
+        selectedNullFlavourCode = flavours[0]?.code ?? "271";
+      }
+
+      const grid = document.createElement("div");
+      grid.className = "tm-pop-nf-grid";
+      grid.setAttribute("role", "radiogroup");
+      grid.setAttribute("aria-label", "openEHR null flavour");
+
+      let reasonInput: HTMLInputElement | null = null;
+      const submitNullFlavour = (code: string) => {
+        const picked = flavours.find((f) => f.code === code);
+        const label = picked ? `${picked.rubric} (${picked.code})` : code;
+        const reasonVal = reasonInput ? reasonInput.value : undefined;
+        applyWithGuard(
+          (d) => setNullFlavour(d, datum.id, code, reasonVal),
+          `Set null flavour ${label} on ${datum.label}`,
+        );
+      };
+
+      const pills: HTMLButtonElement[] = [];
+      for (const f of flavours) {
+        const pill = document.createElement("button");
+        pill.type = "button";
+        pill.className = `tm-pop-nf-pill${selectedNullFlavourCode === f.code ? " active" : ""}`;
+        pill.dataset.tmNfCode = f.code;
+        pill.setAttribute("role", "radio");
+        pill.setAttribute("aria-checked", String(selectedNullFlavourCode === f.code));
+        pill.disabled = blocked;
+        pill.title = `openehr:${f.code} — ${f.rubric} (double-click to apply immediately)`;
+        const labelSpan = document.createElement("span");
+        labelSpan.textContent = f.rubric;
+        const codeSpan = document.createElement("span");
+        codeSpan.className = "tm-pop-nf-code";
+        codeSpan.textContent = f.code;
+        pill.append(labelSpan, codeSpan);
+        pill.addEventListener("click", () => {
+          selectedNullFlavourCode = f.code;
+          for (const p of pills) {
+            const isSel = p.dataset.tmNfCode === f.code;
+            p.classList.toggle("active", isSel);
+            p.setAttribute("aria-checked", String(isSel));
+          }
+        });
+        pill.addEventListener("dblclick", () => {
+          selectedNullFlavourCode = f.code;
+          submitNullFlavour(f.code);
+        });
+        pills.push(pill);
+        grid.append(pill);
+      }
+      form.append(grid);
+
+      if (canHaveNullReason(doc, datum.id)) {
+        const rLabel = document.createElement("label");
+        rLabel.textContent = "Null reason (optional)";
+        reasonInput = document.createElement("input");
+        reasonInput.type = "text";
+        reasonInput.className = "tm-pop-input";
+        reasonInput.name = "nullReason";
+        reasonInput.placeholder = "Optional reason (DV_TEXT)…";
+        reasonInput.value = existing.nullReason ?? "";
+        reasonInput.disabled = blocked;
+        form.append(rLabel, reasonInput);
+      }
+
+      const submitBtn = document.createElement("button");
+      submitBtn.type = "submit";
+      submitBtn.className = "tm-pop-btn tm-pop-btn--primary";
+      submitBtn.textContent = labels.applyNullFlavour;
+      submitBtn.disabled = blocked;
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        submitNullFlavour(selectedNullFlavourCode);
+      });
+      form.append(submitBtn);
+      body.append(form);
     }
 
     el.append(body);
@@ -955,9 +1062,13 @@ export function createTreemapInlinePopover(
       semanticReqToken++;
       userDragged = false;
       dragState = null;
-      const existing = readLeafMappingFromJson(callbacks.getCanonicalState(), datum.id);
+      const doc = callbacks.getCanonicalState();
+      const existing = readLeafMappingFromJson(doc, datum.id);
       const hint = datum.slotId ? callbacks.getValueSetHint?.(datum.slotId) : undefined;
-      if (existing.kind === "literal" || existing.kind === "terminology") {
+      selectedNullFlavourCode = existing.nullFlavourCode || "271";
+      if (existing.kind === "null_flavour" && canHaveNullFlavour(doc, datum.id)) {
+        activeTab = "null_flavour";
+      } else if (existing.kind === "literal" || existing.kind === "terminology") {
         activeTab = "constant";
       } else if (
         existing.kind === "empty" &&

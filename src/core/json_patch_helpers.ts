@@ -11,6 +11,7 @@ import {
   findBlockPathById,
   parseSyntheticFieldId,
 } from "./slice_engine.ts";
+import { TERM_PICK_NONE, termSetById } from "./openehr_term_catalog.ts";
 
 let patchIdSeq = 0;
 
@@ -285,7 +286,6 @@ export function isComplexMapping(
     : (root.type === "element" || root.type === "target_value" || root.type === "json_value" || root.type === "xml_attribute"
       ? root.inputs?.VALUE?.block
       : root);
-  if (!valueBlock) return { complex: false };
 
   function inspect(b: BlocklyBlockJson | undefined, depth: number): { complex: boolean; reason?: string } {
     if (!b) return { complex: false };
@@ -324,17 +324,64 @@ export function isComplexMapping(
     return { complex: false };
   }
 
-  return inspect(valueBlock, 0);
+  const primary = inspect(valueBlock, 0);
+  if (primary.complex) return primary;
+  if (!synth && root.type === "element") {
+    const nf = inspect(root.inputs?.OPT_null_flavour?.block, 0);
+    if (nf.complex) return nf;
+    const nr = inspect(root.inputs?.OPT_null_reason?.block, 0);
+    if (nr.complex) return nr;
+  }
+  return { complex: false };
+}
+
+function isOptionalRmAttrProhibited(block: BlocklyBlockJson, attrName: string): boolean {
+  const raw = block.extraState?.prohibited;
+  if (!Array.isArray(raw)) return false;
+  return raw.some((row) =>
+    Boolean(row && typeof row === "object" && (row as { name?: unknown }).name === attrName)
+  );
+}
+
+/**
+ * True when `targetBlockId` is an openEHR `ELEMENT` whose template does not
+ * prohibit `null_flavour` (`max = 0`). Non-openEHR schema/JSON/XML leaves return false.
+ */
+export function canHaveNullFlavour(
+  docJson: BlocklyWorkspaceJson,
+  targetBlockId: string,
+): boolean {
+  if (parseSyntheticFieldId(targetBlockId)) return false;
+  const found = findBlockPathById(docJson, targetBlockId);
+  if (!found || found.block.type !== "element") return false;
+  return !isOptionalRmAttrProhibited(found.block, "null_flavour");
+}
+
+/**
+ * True when `targetBlockId` is an openEHR `ELEMENT` that can carry `null_reason`
+ * alongside `null_flavour`.
+ */
+export function canHaveNullReason(
+  docJson: BlocklyWorkspaceJson,
+  targetBlockId: string,
+): boolean {
+  if (!canHaveNullFlavour(docJson, targetBlockId)) return false;
+  const found = findBlockPathById(docJson, targetBlockId);
+  if (!found) return false;
+  return !isOptionalRmAttrProhibited(found.block, "null_reason");
 }
 
 export interface LeafMappingState {
-  kind: "empty" | "source" | "literal" | "terminology" | "expression";
+  kind: "empty" | "source" | "literal" | "terminology" | "null_flavour" | "expression";
   sourcePath?: string;
   literalValue?: string;
   units?: string;
   codeSystem?: string;
   code?: string;
   display?: string;
+  nullFlavourCode?: string;
+  nullFlavourRubric?: string;
+  nullReason?: string;
 }
 
 const SOURCE_QUERY_BLOCK_TYPES = new Set([
@@ -350,6 +397,45 @@ function readTextField(block: BlocklyBlockJson | undefined): string {
     return String(block.fields?.TEXT ?? "");
   }
   return "";
+}
+
+function readElementNullFlavour(block: BlocklyBlockJson): {
+  code?: string;
+  rubric?: string;
+  reason?: string;
+} {
+  const nfBlock = block.inputs?.OPT_null_flavour?.block;
+  let code = "";
+  let rubric = "";
+  if (nfBlock?.type === "term_pick") {
+    const raw = String(nfBlock.fields?.CODE ?? nfBlock.fields?.VALUE ?? "").trim();
+    if (raw && raw !== TERM_PICK_NONE) {
+      code = raw;
+      rubric = termSetById("openehr:null_flavours")?.codes.find((c) => c.code === raw)?.rubric ?? "";
+    }
+  } else if (nfBlock?.type === "dv_coded_text") {
+    const defCode = nfBlock.inputs?.FLD_defining_code?.block;
+    if (defCode?.type === "code_phrase") {
+      code = readTextField(defCode.inputs?.FLD_code_string?.block).trim();
+    } else if (defCode?.type === "term_pick") {
+      const raw = String(defCode.fields?.CODE ?? defCode.fields?.VALUE ?? "").trim();
+      if (raw && raw !== TERM_PICK_NONE) code = raw;
+    }
+    rubric = readTextField(nfBlock.inputs?.FLD_value?.block).trim() ||
+      (code ? termSetById("openehr:null_flavours")?.codes.find((c) => c.code === code)?.rubric ?? "" : "");
+  }
+  const nrBlock = block.inputs?.OPT_null_reason?.block;
+  let reason = "";
+  if (nrBlock?.type === "dv_text") {
+    reason = readTextField(nrBlock.inputs?.FLD_value?.block).trim();
+  } else {
+    reason = readTextField(nrBlock).trim();
+  }
+  return {
+    ...(code ? { code } : {}),
+    ...(rubric ? { rubric } : {}),
+    ...(reason ? { reason } : {}),
+  };
 }
 
 /**
@@ -417,7 +503,18 @@ export function readLeafMappingFromJson(
     }
   } else if (root.type === "element") {
     const shell = root.inputs?.VALUE?.block;
-    if (!shell) return { kind: "empty" };
+    if (!shell) {
+      const nf = readElementNullFlavour(root);
+      if (nf.code) {
+        return {
+          kind: "null_flavour",
+          nullFlavourCode: nf.code,
+          ...(nf.rubric ? { nullFlavourRubric: nf.rubric } : {}),
+          ...(nf.reason ? { nullReason: nf.reason } : {}),
+        };
+      }
+      return { kind: "empty" };
+    }
 
     if (shell.type === "dv_quantity") {
       const u = readTextField(shell.inputs?.FLD_units?.block).trim();
@@ -475,6 +572,18 @@ export function readLeafMappingFromJson(
   }
 
   if (!valueBlock) {
+    if (!synth && root.type === "element") {
+      const nf = readElementNullFlavour(root);
+      if (nf.code) {
+        return {
+          kind: "null_flavour",
+          nullFlavourCode: nf.code,
+          ...(nf.rubric ? { nullFlavourRubric: nf.rubric } : {}),
+          ...(nf.reason ? { nullReason: nf.reason } : {}),
+          ...(units ? { units } : {}),
+        };
+      }
+    }
     return units ? { kind: "empty", units } : { kind: "empty" };
   }
 
@@ -538,6 +647,135 @@ function applyUnitsToShell(shell: BlocklyBlockJson, units: string | undefined): 
   }
 }
 
+function clearElementValueInputs(block: BlocklyBlockJson): void {
+  const shell = block.inputs?.VALUE?.block;
+  if (!shell) return;
+  if (shell.type.startsWith("dv_")) {
+    if (shell.inputs) {
+      for (const key of Object.keys(shell.inputs)) {
+        if (
+          key === "FLD_value" ||
+          key === "FLD_magnitude" ||
+          key === "FLD_numerator" ||
+          key === "FLD_id" ||
+          key === "FLD_defining_code"
+        ) {
+          delete shell.inputs[key];
+        }
+      }
+    }
+  } else if (block.inputs) {
+    delete block.inputs.VALUE;
+  }
+}
+
+function clearNullFlavourOnElement(block: BlocklyBlockJson): void {
+  if (block.type !== "element") return;
+  if (block.inputs) {
+    delete block.inputs.OPT_null_flavour;
+    delete block.inputs.OPT_null_reason;
+  }
+  if (block.extraState && Array.isArray(block.extraState.extras)) {
+    const remaining = (block.extraState.extras as unknown[]).filter(
+      (name) => name !== "null_flavour" && name !== "null_reason",
+    );
+    if (remaining.length > 0) {
+      block.extraState.extras = remaining;
+    } else {
+      delete block.extraState.extras;
+    }
+  }
+}
+
+/**
+ * Set an openEHR `ELEMENT.null_flavour` (`openehr:null_flavours` `term_pick`, e.g.
+ * `271` no information, `253` unknown, `272` masked, `273` not applicable) and
+ * optional `null_reason` (`DV_TEXT`). Clears any mapped value inputs so the
+ * `ELEMENT` satisfies openEHR invariant `Inv_null_flavour_indicated` (`value xor null_flavour`).
+ */
+export function setNullFlavour(
+  docJson: BlocklyWorkspaceJson,
+  targetBlockId: string,
+  code: string,
+  nullReason?: string,
+): BlocklyWorkspaceJson {
+  const trimmedCode = code.trim();
+  if (!trimmedCode || trimmedCode === TERM_PICK_NONE) {
+    return clearMapping(docJson, targetBlockId);
+  }
+  const { doc, block } = cloneAndFind(docJson, targetBlockId);
+  if (block.type !== "element") {
+    throw new Error(`json_patch_helpers: null_flavour is only valid on openEHR ELEMENT blocks (got "${block.type}")`);
+  }
+  if (isOptionalRmAttrProhibited(block, "null_flavour")) {
+    throw new Error(`json_patch_helpers: null_flavour is prohibited by the template on "${targetBlockId}"`);
+  }
+
+  clearElementValueInputs(block);
+  clearAiReviewData(block);
+
+  if (!block.inputs) block.inputs = {};
+  if (!block.extraState || typeof block.extraState !== "object") block.extraState = {};
+  const extras = Array.isArray(block.extraState.extras)
+    ? [...(block.extraState.extras as string[])]
+    : [];
+  if (!extras.includes("null_flavour")) extras.push("null_flavour");
+
+  const trimmedReason = (nullReason ?? "").trim();
+  const reasonAllowed = trimmedReason.length > 0 && !isOptionalRmAttrProhibited(block, "null_reason");
+  if (reasonAllowed) {
+    if (!extras.includes("null_reason")) extras.push("null_reason");
+  } else {
+    const idx = extras.indexOf("null_reason");
+    if (idx >= 0) extras.splice(idx, 1);
+  }
+  block.extraState.extras = extras;
+  if (!block.extraState.rmType) block.extraState.rmType = "ELEMENT";
+
+  const slotId = typeof block.fields?.SLOT_ID === "string" ? block.fields.SLOT_ID : "";
+  block.inputs.OPT_null_flavour = {
+    block: {
+      type: "term_pick",
+      id: nextId("nf"),
+      fields: {
+        NAME: "built-in",
+        SET: "openehr:null_flavours",
+        CODE: trimmedCode,
+        SLOT_ID: slotId ? `${slotId}/null_flavour` : "",
+        RM_TYPE: "DV_CODED_TEXT",
+        MANDATORY: "",
+      },
+    },
+  };
+
+  if (reasonAllowed) {
+    block.inputs.OPT_null_reason = {
+      block: {
+        type: "dv_text",
+        id: nextId("nr"),
+        extraState: { fields: [] },
+        fields: {
+          NAME: "Null reason",
+          RM_TYPE: "DV_TEXT",
+        },
+        inputs: {
+          FLD_value: {
+            block: {
+              type: "text",
+              id: nextId("txt"),
+              fields: { TEXT: trimmedReason },
+            },
+          },
+        },
+      },
+    };
+  } else {
+    delete block.inputs.OPT_null_reason;
+  }
+
+  return doc;
+}
+
 /**
  * Bind a 1:1 Source Path (`source_query*`) into `targetBlockId`.
  */
@@ -548,11 +786,12 @@ export function setSourceBinding(
   rmDatatypeOverride?: string,
   units?: string,
 ): BlocklyWorkspaceJson {
-  const { doc, shell, inputName, returnType } = resolveWritableSlot(
+  const { doc, ownerBlock, shell, inputName, returnType } = resolveWritableSlot(
     docJson,
     targetBlockId,
     rmDatatypeOverride,
   );
+  clearNullFlavourOnElement(ownerBlock);
   shell.inputs![inputName] = {
     block: sourceQueryBlockJson(sourcePath.trim(), returnType),
   };
@@ -571,11 +810,12 @@ export function setLiteralValue(
   value: string | number | boolean,
   units?: string,
 ): BlocklyWorkspaceJson {
-  const { doc, shell, inputName, returnType } = resolveWritableSlot(
+  const { doc, ownerBlock, shell, inputName, returnType } = resolveWritableSlot(
     docJson,
     targetBlockId,
     rmDatatype,
   );
+  clearNullFlavourOnElement(ownerBlock);
 
   let literalBlock: BlocklyBlockJson;
   if (returnType === "number") {
@@ -631,6 +871,7 @@ export function setTerminologyBinding(
   display: string,
 ): BlocklyWorkspaceJson {
   const { doc, block } = cloneAndFind(docJson, targetBlockId);
+  clearNullFlavourOnElement(block);
   if (!block.inputs) block.inputs = {};
 
   const codedShell: BlocklyBlockJson = {
@@ -693,11 +934,12 @@ export function setSimpleExpression(
   exprSpec: SimpleExpressionSpec,
   rmDatatypeOverride?: string,
 ): BlocklyWorkspaceJson {
-  const { doc, shell, inputName } = resolveWritableSlot(
+  const { doc, ownerBlock, shell, inputName } = resolveWritableSlot(
     docJson,
     targetBlockId,
     rmDatatypeOverride,
   );
+  clearNullFlavourOnElement(ownerBlock);
 
   let exprBlock: BlocklyBlockJson;
 
@@ -810,20 +1052,8 @@ export function clearMapping(
   }
   const { doc, block } = cloneAndFind(docJson, targetBlockId);
   if (block.type === "element") {
-    const shell = block.inputs?.VALUE?.block;
-    if (shell?.inputs) {
-      for (const key of Object.keys(shell.inputs)) {
-        if (
-          key === "FLD_value" ||
-          key === "FLD_magnitude" ||
-          key === "FLD_numerator" ||
-          key === "FLD_id" ||
-          key === "FLD_defining_code"
-        ) {
-          delete shell.inputs[key];
-        }
-      }
-    }
+    clearElementValueInputs(block);
+    clearNullFlavourOnElement(block);
     clearAiReviewData(block);
   } else if (
     block.type === "target_value" ||

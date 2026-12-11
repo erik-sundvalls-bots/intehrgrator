@@ -45,8 +45,8 @@ Deno.test("UI: Lean 2-mode Treemap Inline Card supports auto-expanded AI drafts,
     await popover.waitFor({ state: "visible" });
     assertEquals(
       await popover.locator(".tm-pop-tab").count(),
-      2,
-      "inline popover must have exactly 2 tabs (Source and Constant)",
+      3,
+      "inline popover on an openEHR ELEMENT must have 3 tabs (Source, Constant, Null flavour)",
     );
     const prefilledPath = await popover.locator('input[name="sourcePath"]').inputValue();
     const prefilledUnits = await popover.locator('input[name="units"]').inputValue();
@@ -104,7 +104,31 @@ Deno.test("UI: Lean 2-mode Treemap Inline Card supports auto-expanded AI drafts,
     await popover.locator('button[type="submit"]').click();
     await popover.waitFor({ state: "hidden" });
 
-    // Verify bottom Mapping Spec & canonical JSON reflect both manual Source and 2-click Click-to-Map edits.
+    // 4b. Apply openEHR Null flavour + optional reason on leaf 2, verify re-open defaults to Null flavour tab.
+    await leafTiles.nth(2).click();
+    await popover.waitFor({ state: "visible" });
+    await popover.locator('.tm-pop-tab[data-tm-pop-tab="null_flavour"]').click();
+    await popover.locator('.tm-pop-nf-pill[data-tm-nf-code="253"]').click();
+    await popover.locator('input[name="nullReason"]').fill("Not recorded in legacy EHR");
+    await popover.locator('button[type="submit"]').click();
+    await popover.waitFor({ state: "hidden" });
+
+    // Re-open leaf 2 -> automatically opens Null flavour tab with code 253 & reason pre-filled.
+    await leafTiles.nth(2).click();
+    await popover.waitFor({ state: "visible" });
+    assertEquals(
+      await popover.locator('.tm-pop-tab[data-tm-pop-tab="null_flavour"]').getAttribute("aria-selected"),
+      "true",
+      "re-opening a null-flavoured ELEMENT must auto-select the Null flavour tab",
+    );
+    assertEquals(
+      await popover.locator('input[name="nullReason"]').inputValue(),
+      "Not recorded in legacy EHR",
+    );
+    await popover.locator(".tm-pop-close").click();
+    await popover.waitFor({ state: "hidden" });
+
+    // Verify bottom Mapping Spec & canonical JSON reflect manual Source, Click-to-Map, and Null flavour edits.
     const afterInline = await page.evaluate(() => {
       const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
         .intehrgratorTestApi;
@@ -115,6 +139,8 @@ Deno.test("UI: Lean 2-mode Treemap Inline Card supports auto-expanded AI drafts,
     });
     assert(afterInline.canonicalJson.includes("$.inline_source_field"), "canonical JSON must have manual source binding");
     assert(afterInline.canonicalJson.includes("clinicalNote"), "canonical JSON must have Click-to-Map source binding");
+    assert(afterInline.canonicalJson.includes("OPT_null_flavour"), "canonical JSON must have OPT_null_flavour");
+    assert(afterInline.canonicalJson.includes("openehr:null_flavours"), "canonical JSON must reference openehr:null_flavours");
     assert(afterInline.specText.includes("$.inline_source_field"), "Mapping Spec must reflect inline source binding");
     assert(afterInline.specText.includes("clinicalNote"), "Mapping Spec must reflect Click-to-Map source binding");
 

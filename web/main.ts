@@ -3222,9 +3222,11 @@ function initTreemapUi(): void {
         tabSource: c.treemapTabSource,
         tabConstant: c.treemapTabConstant,
         tabConstantCode: c.treemapTabConstantCode,
+        tabNullFlavour: c.treemapTabNullFlavour,
         applySource: c.treemapApplySource,
         applyConstant: c.treemapApplyConstant,
         applyTerminology: c.treemapApplyTerminology,
+        applyNullFlavour: c.treemapApplyNullFlavour,
         clear: c.treemapClear,
         editScoped: c.treemapEditScoped,
       };
