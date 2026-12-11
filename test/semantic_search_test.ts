@@ -253,9 +253,14 @@ Deno.test("blendHybridCandidates merges semantic + lexical hits and surfaces cro
   assertEquals(byPath.get("$.systolic_bp")?.origin, "hybrid");
   assert(byPath.get("$.systolic_bp")!.likelihoodPct > 72);
 
-  // Cross-language Swedish field with zero lexical overlap is surfaced as semantic.
+  // Cross-language Swedish field with zero lexical overlap is surfaced as semantic with percentage wording.
   assertEquals(byPath.get("$.blodtryck_systoliskt")?.origin, "semantic");
   assertEquals(byPath.get("$.blodtryck_systoliskt")?.likelihoodPct, 90);
+  assert(
+    byPath.get("$.blodtryck_systoliskt")?.reason?.includes("90%") &&
+      !byPath.get("$.blodtryck_systoliskt")?.reason?.includes("cos "),
+    `expected percentage semantic reason without raw cos, got "${byPath.get("$.blodtryck_systoliskt")?.reason}"`,
+  );
 });
 
 Deno.test("filterTreemapTree supports semantic and hybrid search modes with semanticScorePct", () => {

@@ -172,7 +172,7 @@ export function blendHybridCandidates(
         label: sem.label,
         likelihoodPct: sem.likelihoodPct,
         origin: "semantic",
-        reason: `semantic match (cos ${sem.score.toFixed(2)})`,
+        reason: `semantic similarity ${sem.likelihoodPct}%`,
         type: sem.rmType,
       });
     } else if (lex) {
