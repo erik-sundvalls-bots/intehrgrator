@@ -1343,22 +1343,37 @@ body.sheets-fullscreen::before {
 .tree-name.blockly-slot-attr-name--deprecated {
   text-decoration: line-through;
 }
-.blockly-mount .block-collapse-glyph {
-  cursor: pointer;
+.blockly-mount .blocklySvg {
+  -webkit-touch-callout: none;
 }
-.blockly-mount .block-collapse-glyph-plate {
-  fill: #f7f4ee;
-  stroke: #d5d0c6;
-  stroke-width: 1;
+.blocklyWidgetDiv .blocklyMenu .blocklyMenuItemContent {
+  display: flex;
+  align-items: center;
 }
-.blockly-mount .block-collapse-glyph-mark {
-  font-size: 11px;
-  font-weight: 700;
-  fill: #1c2830;
-  font-family: sans-serif;
+.blockly-menu-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  width: 100%;
+  min-width: 170px;
 }
-.blockly-mount .block-collapse-glyph:focus .block-collapse-glyph-plate {
-  stroke: #1c2830;
+.blockly-menu-label {
+  flex: 1 1 auto;
+}
+.blockly-menu-kbd {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  background: rgba(0, 0, 0, 0.05);
+  color: #4b5563;
+  font: 500 10.5px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.blocklyMenuItemHighlight .blockly-menu-kbd {
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.18);
+  color: inherit;
 }
 .blockly-mount .blockly-slot-deprecated-link {
   cursor: pointer;
@@ -2000,10 +2015,28 @@ body.sheets-fullscreen::before {
   display: none;
 }
 
+.stacked-resize-handle {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .split-handle--row {
+    flex: 0 0 12px;
+    background-size: 5px 8px;
+    background-position: calc(50% - 7px) center, 50% center, calc(50% + 7px) center;
+  }
+  .split-handle--col {
+    flex: 0 0 12px;
+    background-size: 8px 5px;
+    background-position: center calc(50% - 7px), center 50%, center calc(50% + 7px);
+  }
+}
+
 @media (max-width: 1100px) {
-  /* One viewport cannot hold Source, the canvas, and Target. The old rule
-     locked .panes to the screen and gave Mapping 50vh, so the side panes
-     stopped at 140px and their trees had no room. Stack them and scroll. */
+  /* One viewport cannot hold Source, the canvas, and Target side-by-side.
+     Stack them vertically with generous default heights and a touch-friendly
+     bottom resize handle on each pane (height stored via --stacked-pane-h
+     separately from desktop horizontal ratios). */
   html, body {
     height: auto;
     min-height: 100%;
@@ -2027,18 +2060,23 @@ body.sheets-fullscreen::before {
     width: 100%;
     max-width: none;
   }
-  /* A definite height, not a min-height: percentage splits and height:100%
-     tabs only fill a specified height. 340px was empty space above 19px trees. */
-  .panes > .source-pane,
-  .panes > .output-pane {
-    height: 460px !important;
-    min-height: 0 !important;
-    max-height: 460px !important;
+  /* Definite heights so percentage inner splits and height:100% tabs fill
+     cleanly; --stacked-pane-h overrides the default when the user drags a
+     pane's bottom handle. */
+  .panes > .source-pane {
+    height: var(--stacked-pane-h, clamp(520px, 60vh, 640px)) !important;
+    min-height: 220px !important;
+    max-height: none !important;
   }
   .panes > .mapping-pane {
-    height: 520px !important;
-    min-height: 0 !important;
-    max-height: 520px !important;
+    height: var(--stacked-pane-h, clamp(620px, 74vh, 760px)) !important;
+    min-height: 260px !important;
+    max-height: none !important;
+  }
+  .panes > .output-pane {
+    height: var(--stacked-pane-h, clamp(540px, 64vh, 680px)) !important;
+    min-height: 220px !important;
+    max-height: none !important;
   }
   .panes > .source-pane.pane--slid-away,
   .panes > .output-pane.pane--slid-away {
@@ -2049,8 +2087,47 @@ body.sheets-fullscreen::before {
     max-width: none !important;
     min-width: 0 !important;
   }
+  .panes > .pane--slid-away > .stacked-resize-handle {
+    display: none !important;
+  }
+  .stacked-resize-handle {
+    --grip-dot: #667572;
+    --grip-dot-img: radial-gradient(circle, var(--grip-dot) 0 1.5px, transparent 2px);
+    display: flex;
+    flex: 0 0 14px;
+    position: relative;
+    cursor: row-resize;
+    touch-action: none;
+    background-color: var(--surface-alt);
+    border-top: 1px solid var(--border);
+    background-image: var(--grip-dot-img), var(--grip-dot-img), var(--grip-dot-img);
+    background-repeat: no-repeat;
+    background-size: 6px 8px;
+    background-position: calc(50% - 9px) center, 50% center, calc(50% + 9px) center;
+    transition: background-color 0.12s;
+  }
+  .stacked-resize-handle::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -6px;
+    bottom: -6px;
+  }
+  .stacked-resize-handle:hover,
+  .stacked-resize-handle--active,
+  .stacked-resize-handle:focus-visible {
+    --grip-dot: rgba(255, 255, 255, 0.95);
+    background-color: var(--primary);
+    outline: none;
+  }
+  .split-handle--row {
+    flex: 0 0 12px;
+    background-size: 5px 8px;
+    background-position: calc(50% - 7px) center, 50% center, calc(50% + 7px) center;
+  }
   .mapping-pane .blockly-mount {
-    min-height: 180px;
+    min-height: 220px;
   }
   .tree-pane,
   .editor-host {
