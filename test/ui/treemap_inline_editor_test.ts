@@ -402,11 +402,11 @@ Deno.test("UI: Phase C (#37) right-click Add to AI chat, scoped Mapping Spec tog
       `clicking Target Schema expand chevron must grow rows (${expandedTargetRows} > ${initialTargetRows})`,
     );
 
-    // 2. Right-click a Treemap container tile -> "Add to AI chat" attaches a ContextChip into AI chat input.
+    // 2. Right-click a Treemap container tile -> "→ AI chat" in the Treemap context menu attaches a ContextChip into AI chat input.
     const lifestyleTile = page.locator('#treemap-host .tm-tile--container[aria-label*="Lifestyle"]').first();
     await lifestyleTile.waitFor({ state: "visible" });
     await lifestyleTile.locator("> .tm-header").click({ button: "right" });
-    const addMenuItem = page.locator("#tree-add-to-ai-chat");
+    const addMenuItem = page.locator('.tm-context-menu [data-tm-ctx-action="ask-ai"]');
     await addMenuItem.waitFor({ state: "visible" });
     await addMenuItem.click();
     const chatInput = page.locator("#ai-chat-input");

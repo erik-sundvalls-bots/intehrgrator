@@ -4,7 +4,7 @@ import type { BlocklyBlockJson, BlocklyWorkspaceJson } from "../core/slice_engin
 import { archetypeShortName, isGenericRmTypeLabel } from "../core/skeleton/template_terms.ts";
 import { isDataValueType } from "../core/rm_mandatory.ts";
 import { humanizeRmType, isSkeletonTitleField } from "./field_skeleton_title.ts";
-import { isDataValueBlock } from "./blocks/rm_blocks.ts";
+import { isDataValueBlock, syncTextShellTypeSwitcher } from "./blocks/rm_blocks.ts";
 import { isTermPickBlock } from "./blocks/term_pick.ts";
 
 const BARE_NODE_CODE_RE = /^(?:at|id)\d+(?:\.\d+)*$/i;
@@ -85,10 +85,21 @@ export function applySkeletonBlockLabels(block: Block, node: SkeletonNode): void
       nameField.setAtCode(node.archetypeNodeId ?? "");
     } else if (isDataValueShell(block)) {
       // Archetype node names (Rate, Systolic, …) belong on the ELEMENT only.
-      const rmType = node.rmType || String(block.getFieldValue("RM_TYPE") || "");
+      // Prefer the shell's own RM_TYPE so a DV_TEXT slot specialized to
+      // DV_CODED_TEXT (#274) keeps its Coded Text / DV_CODED_TEXT header.
+      const rmType = String(block.getFieldValue("RM_TYPE") || "") || node.rmType;
       nameField.setValue(humanizeRmType(rmType));
       if (rmType) nameField.setClassName(rmType);
       nameField.setAtCode("");
+      if (rmType === "DV_TEXT" || rmType === "DV_CODED_TEXT") {
+        const parent = block.getParent();
+        const parentIsTextSlot = parent?.type === "element" &&
+          String(parent.getFieldValue("VALUE_RM_TYPE") ?? "") === "DV_TEXT";
+        syncTextShellTypeSwitcher(
+          block,
+          rmType === "DV_TEXT" || node.rmType === "DV_TEXT" || parentIsTextSlot,
+        );
+      }
     } else {
       if (!shouldPreserveExistingLabel(existing, node.label, node.rmType, node.archetypeNodeId)) {
         nameField.setValue(node.label);
@@ -118,9 +129,15 @@ export function relabelWorkspaceFromSkeleton(
   walkSkeleton(skeleton, (node) => bySlot.set(node.slotId, node));
   for (const block of workspace.getAllBlocks(false)) {
     const slotId = labelSlotId(block);
-    if (!slotId) continue;
-    const node = bySlot.get(slotId);
-    if (node) applySkeletonBlockLabels(block, node);
+    const node = slotId ? bySlot.get(slotId) : undefined;
+    if (node) {
+      applySkeletonBlockLabels(block, node);
+    } else if (block.type === "dv_text" || block.type === "dv_coded_text") {
+      const parent = block.getParent();
+      const parentIsTextSlot = parent?.type === "element" &&
+        String(parent.getFieldValue("VALUE_RM_TYPE") ?? "") === "DV_TEXT";
+      syncTextShellTypeSwitcher(block, block.type === "dv_text" || parentIsTextSlot);
+    }
   }
 }
 

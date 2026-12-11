@@ -25,11 +25,13 @@ import {
   isComplexMapping,
   readLeafMappingFromJson,
   rejectAiSuggestion,
+  setCodedTextSourceBinding,
   setLiteralValue,
   setNullFlavour,
   setQuantityUnits,
   setSourceBinding,
   setTerminologyBinding,
+  switchTextSlotRmTypeInJson,
 } from "../core/json_patch_helpers.ts";
 import { termSetById } from "../core/openehr_term_catalog.ts";
 import type { TreemapDatum } from "./hierarchy.ts";
@@ -69,7 +71,7 @@ const DEFAULT_POPOVER_LABELS: InlinePopoverLabels = {
   reject: "✕ Reject",
   lexicalSearch: "🔍 Lexical search",
   semanticSearch: "🧠 Semantic",
-  askAi: "✦ Ask AI",
+  askAi: "→ AI chat",
   candidatesHeading: (n) => `Candidate suggestions (${n})`,
   tabSource: "Source",
   tabConstant: "Constant",
@@ -142,6 +144,8 @@ export function createTreemapInlinePopover(
   let selectedNullFlavourCode = "271";
   let confirmOverwrite = false;
   let currentUnitsInput: HTMLInputElement | null = null;
+  let focusedCodedInput: HTMLInputElement | null = null;
+  let activeAssistMode: "none" | "lexical" | "semantic" = "none";
   let lexicalResults: CandidateSuggestion[] | null = null;
   let lexicalRan = false;
   let semanticHits: SemanticSearchHit[] | null = null;
@@ -203,6 +207,8 @@ export function createTreemapInlinePopover(
     activeAnchor = null;
     confirmOverwrite = false;
     currentUnitsInput = null;
+    focusedCodedInput = null;
+    activeAssistMode = "none";
     lexicalResults = null;
     lexicalRan = false;
     semanticHits = null;
@@ -257,6 +263,7 @@ export function createTreemapInlinePopover(
   function applyWithGuard(
     mutate: (doc: BlocklyWorkspaceJson) => BlocklyWorkspaceJson,
     summary: string,
+    keepOpen = false,
   ): boolean {
     if (!activeDatum) return false;
     const doc = callbacks.getCanonicalState();
@@ -264,7 +271,7 @@ export function createTreemapInlinePopover(
     if (guard.complex && !confirmOverwrite) return false;
     const next = mutate(doc);
     callbacks.onApplyPatch(next, summary);
-    close();
+    if (!keepOpen) close();
     return true;
   }
 
@@ -297,14 +304,15 @@ export function createTreemapInlinePopover(
       }
     }
 
-    // 2. Semantic and/or Lexical search results (hybrid-blended when both ran).
-    if (semanticHits && semanticHits.length > 0) {
+    // 2. Active assist search mode: pure lexical when Lexical is selected,
+    //    or hybrid semantic+lexical when Semantic is selected.
+    if (activeAssistMode === "semantic" && semanticHits && semanticHits.length > 0) {
       const combined = blendHybridCandidates(semanticHits, lexicalResults ?? [], 20);
       for (const c of combined) {
         if (merged.some((m) => m.sourcePath === c.sourcePath)) continue;
         push(c);
       }
-    } else if (lexicalResults) {
+    } else if (activeAssistMode === "lexical" && lexicalResults) {
       for (const c of lexicalResults) {
         if (merged.some((m) => m.sourcePath === c.sourcePath)) continue;
         push(c);
@@ -324,9 +332,13 @@ export function createTreemapInlinePopover(
     const hint = datum.slotId ? callbacks.getValueSetHint?.(datum.slotId) : undefined;
     const rmType = datum.valueRmType || "DV_TEXT";
     const upper = rmType.toUpperCase();
+    const templateUpper = (datum.templateValueRmType || "").toUpperCase();
+    const canSwitchTextType = !datum.id.includes("::") &&
+      (templateUpper === "DV_TEXT" || upper === "DV_TEXT");
     const blocked = guard.complex && !confirmOverwrite;
     const candidates = collectCandidates(datum, existing.sourcePath);
     currentUnitsInput = null;
+    focusedCodedInput = null;
 
     el.replaceChildren();
 
@@ -336,7 +348,7 @@ export function createTreemapInlinePopover(
     header.title = "Drag to move · drag bottom-right corner to resize";
     header.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
-      if ((e.target as HTMLElement | null)?.closest("button")) return;
+      if ((e.target as HTMLElement | null)?.closest("button, select")) return;
       const rect = el.getBoundingClientRect();
       dragState = {
         startX: e.clientX,
@@ -353,7 +365,47 @@ export function createTreemapInlinePopover(
     h3.textContent = datum.label;
     const meta = document.createElement("div");
     meta.className = "tm-pop-meta";
-    meta.textContent = `${rmType} · ${datum.mandatory ? "Mandatory (1..*)" : "Optional (0..*)"} · ${datum.status}`;
+    if (canSwitchTextType) {
+      const rmSelect = document.createElement("select");
+      rmSelect.className = "tm-pop-rm-select";
+      rmSelect.dataset.tmPopRmSwitch = "1";
+      rmSelect.setAttribute("aria-label", "Switch between DV_TEXT and DV_CODED_TEXT");
+      rmSelect.title = "openEHR DV_TEXT slots also accept DV_CODED_TEXT — switch datatype";
+      rmSelect.disabled = blocked;
+      for (const optVal of ["DV_TEXT", "DV_CODED_TEXT"] as const) {
+        const opt = document.createElement("option");
+        opt.value = optVal;
+        opt.textContent = optVal;
+        if (upper === optVal) opt.selected = true;
+        rmSelect.append(opt);
+      }
+      rmSelect.addEventListener("change", () => {
+        const nextRm = rmSelect.value === "DV_CODED_TEXT" ? "DV_CODED_TEXT" : "DV_TEXT";
+        if (nextRm === upper) return;
+        const ok = applyWithGuard(
+          (d) => switchTextSlotRmTypeInJson(d, datum.id, nextRm),
+          `Switch ${datum.label} to ${nextRm}`,
+          true,
+        );
+        if (ok && activeDatum) {
+          activeDatum = {
+            ...activeDatum,
+            valueRmType: nextRm,
+            templateValueRmType: activeDatum.templateValueRmType || "DV_TEXT",
+          };
+          renderContent();
+          clampPosition();
+        }
+      });
+      meta.append(
+        rmSelect,
+        document.createTextNode(
+          ` · ${datum.mandatory ? "Mandatory (1..*)" : "Optional (0..*)"} · ${datum.status}`,
+        ),
+      );
+    } else {
+      meta.textContent = `${rmType} · ${datum.mandatory ? "Mandatory (1..*)" : "Optional (0..*)"} · ${datum.status}`;
+    }
     titleWrap.append(h3, meta);
 
     const closeBtn = document.createElement("button");
@@ -446,17 +498,24 @@ export function createTreemapInlinePopover(
       el.append(banner);
     }
 
-    // Assist actions row: Lexical search + Semantic search (EmbeddingGemma) + Ask AI
+    // Assist actions row: Lexical search + Semantic search (EmbeddingGemma) + → AI chat
     const assistBar = document.createElement("div");
     assistBar.className = "tm-pop-assist-bar";
 
     const lexBtn = document.createElement("button");
     lexBtn.type = "button";
-    lexBtn.className = `tm-pop-btn tm-pop-assist-btn${lexicalRan ? " active" : ""}`;
+    lexBtn.className = `tm-pop-btn tm-pop-assist-btn${activeAssistMode === "lexical" ? " active" : ""}`;
     lexBtn.dataset.tmPopAction = "lexical-search";
+    lexBtn.setAttribute("aria-pressed", String(activeAssistMode === "lexical"));
     lexBtn.title = "Search loaded Source Schema / Example fields lexically for candidate matches";
     lexBtn.textContent = labels.lexicalSearch;
     lexBtn.addEventListener("click", () => {
+      // Cancel any in-flight semantic search and switch cleanly to pure lexical hits.
+      semanticReqToken++;
+      semanticBusy = false;
+      semanticStatusText = null;
+      semanticErrorText = null;
+      activeAssistMode = "lexical";
       const fields = callbacks.getSourceFields();
       const contextLabels = callbacks.getParentLabels?.(datum) ?? [];
       lexicalResults = scoreLexicalCandidates(
@@ -473,12 +532,20 @@ export function createTreemapInlinePopover(
     if (callbacks.onSemanticSearch) {
       const semBtn = document.createElement("button");
       semBtn.type = "button";
-      semBtn.className = `tm-pop-btn tm-pop-assist-btn tm-pop-assist-btn--semantic${semanticRan ? " active" : ""}`;
+      semBtn.className = `tm-pop-btn tm-pop-assist-btn tm-pop-assist-btn--semantic${activeAssistMode === "semantic" ? " active" : ""}`;
       semBtn.dataset.tmPopAction = "semantic-search";
+      semBtn.setAttribute("aria-pressed", String(activeAssistMode === "semantic"));
       semBtn.disabled = semanticBusy;
       semBtn.title = "Local in-browser multilingual semantic search using EmbeddingGemma (no data leaves browser)";
       semBtn.textContent = semanticBusy ? "⏳…" : labels.semanticSearch;
       semBtn.addEventListener("click", () => {
+        activeAssistMode = "semantic";
+        // Reuse cached semantic hits for this open leaf if already computed cleanly.
+        if (semanticRan && semanticHits !== null && !semanticErrorText) {
+          renderContent();
+          clampPosition();
+          return;
+        }
         const fields = callbacks.getSourceFields();
         const myToken = ++semanticReqToken;
         semanticBusy = true;
@@ -548,7 +615,10 @@ export function createTreemapInlinePopover(
     el.append(assistBar);
 
     // Unified scrollable Candidate Suggestions list (AI + Semantic/Hybrid + Lexical)
-    if (candidates.length > 0 || lexicalRan || semanticRan || semanticBusy || semanticErrorText) {
+    const showCandidatesBox = candidates.length > 0 ||
+      (activeAssistMode === "lexical" && lexicalRan) ||
+      (activeAssistMode === "semantic" && (semanticRan || semanticBusy || Boolean(semanticErrorText)));
+    if (showCandidatesBox) {
       const candWrap = document.createElement("div");
       candWrap.className = "tm-pop-candidates";
       candWrap.dataset.tmCandidates = "1";
@@ -748,24 +818,28 @@ export function createTreemapInlinePopover(
         form.append(cue);
       }
 
+      const bindDropTarget = (inp: HTMLInputElement) => {
+        inp.addEventListener("dragover", (e) => e.preventDefault());
+        inp.addEventListener("drop", (e) => {
+          e.preventDefault();
+          const dropped = e.dataTransfer?.getData("text/plain") ||
+            e.dataTransfer?.getData("application/x-intehrgrator-source") ||
+            "";
+          if (dropped.trim()) inp.value = dropped.trim();
+        });
+      };
+
       const input = document.createElement("input");
       input.type = "text";
       input.className = "tm-pop-input";
       input.name = "sourcePath";
-      input.placeholder = "$.patient.weight or /path/to/field";
-      input.value = existing.sourcePath ?? "";
+      input.placeholder = upper === "DV_CODED_TEXT"
+        ? "Display text source path (e.g. $.diagnosis.display)"
+        : "$.patient.weight or /path/to/field";
+      input.value = existing.sourcePath ?? (upper === "DV_CODED_TEXT" ? (existing.display ?? "") : "");
       input.setAttribute("list", "tm-source-fields-datalist");
-      input.setAttribute("aria-label", "Source XPath or field");
-
-      // Support drag-and-drop from existing Source Pane tree.
-      input.addEventListener("dragover", (e) => e.preventDefault());
-      input.addEventListener("drop", (e) => {
-        e.preventDefault();
-        const dropped = e.dataTransfer?.getData("text/plain") ||
-          e.dataTransfer?.getData("application/x-intehrgrator-source") ||
-          "";
-        if (dropped.trim()) input.value = dropped.trim();
-      });
+      input.setAttribute("aria-label", upper === "DV_CODED_TEXT" ? "Display text source path" : "Source XPath or field");
+      bindDropTarget(input);
 
       const datalist = document.createElement("datalist");
       datalist.id = "tm-source-fields-datalist";
@@ -775,7 +849,48 @@ export function createTreemapInlinePopover(
         opt.label = sf.type ? `${sf.label} (${sf.type})` : sf.label;
         datalist.append(opt);
       }
-      form.append(input, datalist);
+
+      let codeInput: HTMLInputElement | null = null;
+      let sysInput: HTMLInputElement | null = null;
+      if (upper === "DV_CODED_TEXT") {
+        const vLabel = document.createElement("label");
+        vLabel.className = "tm-pop-field-label";
+        vLabel.textContent = "Display text (value)";
+        input.addEventListener("focus", () => { focusedCodedInput = input; });
+        form.append(vLabel, input, datalist);
+
+        const cLabel = document.createElement("label");
+        cLabel.className = "tm-pop-field-label";
+        cLabel.textContent = "Code (code_string)";
+        codeInput = document.createElement("input");
+        codeInput.type = "text";
+        codeInput.className = "tm-pop-input";
+        codeInput.name = "codeSourcePath";
+        codeInput.placeholder = "Source path (e.g. $.diagnosis.code) or constant code";
+        codeInput.value = existing.codeSourcePath ?? existing.code ?? "";
+        codeInput.setAttribute("list", "tm-source-fields-datalist");
+        codeInput.setAttribute("aria-label", "Code source path or value");
+        bindDropTarget(codeInput);
+        codeInput.addEventListener("focus", () => { focusedCodedInput = codeInput; });
+        form.append(cLabel, codeInput);
+
+        const sLabel = document.createElement("label");
+        sLabel.className = "tm-pop-field-label";
+        sLabel.textContent = "Terminology (terminology_id)";
+        sysInput = document.createElement("input");
+        sysInput.type = "text";
+        sysInput.className = "tm-pop-input";
+        sysInput.name = "terminologySourcePath";
+        sysInput.placeholder = "Source path ($.diagnosis.system) or constant (ICD-10, SNOMED-CT)";
+        sysInput.value = existing.terminologySourcePath ?? existing.codeSystem ?? "";
+        sysInput.setAttribute("list", "tm-source-fields-datalist");
+        sysInput.setAttribute("aria-label", "Terminology source path or constant");
+        bindDropTarget(sysInput);
+        sysInput.addEventListener("focus", () => { focusedCodedInput = sysInput; });
+        form.append(sLabel, sysInput);
+      } else {
+        form.append(input, datalist);
+      }
 
       let unitsInput: HTMLInputElement | null = null;
       if (upper === "DV_QUANTITY") {
@@ -802,6 +917,21 @@ export function createTreemapInlinePopover(
 
       form.addEventListener("submit", (e) => {
         e.preventDefault();
+        if (upper === "DV_CODED_TEXT" && codeInput && sysInput) {
+          const valExpr = input.value.trim();
+          const codeExpr = codeInput.value.trim();
+          const sysExpr = sysInput.value.trim();
+          if (!valExpr && !codeExpr && !sysExpr) return;
+          applyWithGuard(
+            (d) => setCodedTextSourceBinding(d, datum.id, {
+              valueExpr: valExpr,
+              codeExpr,
+              terminologyExpr: sysExpr,
+            }),
+            `Bind coded text on ${datum.label}`,
+          );
+          return;
+        }
         const path = input.value.trim();
         if (!path) return;
         const unitsVal = unitsInput ? unitsInput.value : undefined;
@@ -1052,6 +1182,8 @@ export function createTreemapInlinePopover(
       activeDatum = datum;
       activeAnchor = anchorEl;
       confirmOverwrite = false;
+      focusedCodedInput = null;
+      activeAssistMode = "none";
       lexicalResults = null;
       lexicalRan = false;
       semanticHits = null;
@@ -1088,6 +1220,11 @@ export function createTreemapInlinePopover(
       if (el.hidden || !activeDatum) return false;
       const trimmed = xpath.trim();
       if (!trimmed) return false;
+      if (focusedCodedInput && el.contains(focusedCodedInput)) {
+        focusedCodedInput.value = trimmed;
+        focusedCodedInput.focus();
+        return true;
+      }
       const datum = activeDatum;
       const rmType = datum.valueRmType || "DV_TEXT";
       const unitsVal = rmType.toUpperCase() === "DV_QUANTITY"

@@ -167,17 +167,19 @@ function normalizeWordKey(raw: string): string {
     .replace(/\s+/g, " ");
 }
 
-/** Strip structural RM wrapper labels (`History`, `Any event`, `Structure`, …) from ancestors. */
+/** Strip structural RM wrapper labels (`History`, `Any event`, `Structure`, …) and bare array indices from ancestors. */
 export function filterClinicalParents(parentLabels?: readonly string[]): string[] {
   if (!parentLabels?.length) return [];
   const out: string[] = [];
   const seen = new Set<string>();
   for (const raw of parentLabels) {
-    const cleaned = cleanFragment(raw);
+    const cleaned = cleanFragment(raw).replace(/\[(?:\*|\d*)\]$/g, "").trim();
     if (!cleaned) continue;
     const key = normalizeWordKey(cleaned);
+    if (!key) continue;
     if (STRUCTURAL_WRAPPER_LABELS.has(key)) continue;
     if (/^at\d+(?:\.\d+)*$/i.test(key)) continue;
+    if (/^\d+$/.test(key)) continue;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(cleaned);
@@ -554,4 +556,160 @@ export function hashSemanticCorpus(
     feed(item.documentPrompt);
   }
   return `${h1.toString(16).padStart(16, "0")}${h2.toString(16).padStart(16, "0")}`;
+}
+
+/**
+ * Generalize concrete positional array indices in a source path to its
+ * schema-level repeating pattern:
+ * - JSONPath: `$.measurements[1].pulse` → `$.measurements[*].pulse`
+ * - XPath:    `/record/measurement[2]/pulse` → `/record/measurement/pulse`
+ */
+export function generalizeArrayPath(
+  path: string,
+): { canonicalPath: string; isIndexedInstance: boolean } {
+  const trimmed = path.trim();
+  if (!trimmed) return { canonicalPath: trimmed, isIndexedInstance: false };
+  const isXPath = trimmed.startsWith("/") && !trimmed.startsWith("$");
+  const canonicalPath = isXPath
+    ? trimmed.replace(/\[\s*\d+\s*\]/g, "")
+    : trimmed.replace(/\[\s*\d+\s*\]/g, "[*]");
+  return {
+    canonicalPath,
+    isIndexedInstance: canonicalPath !== trimmed,
+  };
+}
+
+export interface CanonicalizableSourceField {
+  path: string;
+  label: string;
+  type?: string;
+  description?: string;
+  parentLabels?: string[];
+  sampleValues?: string[];
+}
+
+/**
+ * Normalize a combined Schema + Example Instance source field list via
+ * instance-to-schema generalization:
+ * - Propagates concrete instance evidence (`sampleValues`, fallback `type` and
+ *   `description`) from indexed paths (`$.measurements[1].pulse`, `[2]`, …) up
+ *   onto their canonical repeating schema path (`$.measurements[*].pulse` or
+ *   unindexed XPath), eliminating the asymmetry where concrete instances had
+ *   example values while schema `[*]` nodes did not.
+ * - Subsumes redundant concrete `[k]` occurrences under their canonical schema
+ *   path when the schema path exists (or when 2+ concrete indices share the
+ *   same repeating pattern in an example-only source).
+ */
+export function canonicalizeSourceFields<T extends CanonicalizableSourceField>(
+  fields: readonly T[],
+): T[] {
+  interface Group {
+    canonicalPath: string;
+    canonical?: T;
+    instances: T[];
+    firstOrder: number;
+  }
+
+  const groups = new Map<string, Group>();
+  let order = 0;
+
+  for (const f of fields) {
+    const trimmed = f.path.trim();
+    if (!trimmed) continue;
+    const { canonicalPath, isIndexedInstance } = generalizeArrayPath(trimmed);
+    let grp = groups.get(canonicalPath);
+    if (!grp) {
+      grp = { canonicalPath, instances: [], firstOrder: order++ };
+      groups.set(canonicalPath, grp);
+    }
+    if (isIndexedInstance) {
+      grp.instances.push(f);
+    } else if (!grp.canonical) {
+      grp.canonical = { ...f, path: canonicalPath };
+    } else {
+      // Merge duplicate canonical definitions (prefer schema metadata + collect samples).
+      const mergedSamples = mergeUniqueSamples(grp.canonical.sampleValues, f.sampleValues);
+      grp.canonical = {
+        ...grp.canonical,
+        type: grp.canonical.type || f.type,
+        description: grp.canonical.description || f.description,
+        parentLabels: grp.canonical.parentLabels?.length
+          ? grp.canonical.parentLabels
+          : f.parentLabels,
+        ...(mergedSamples.length > 0 ? { sampleValues: mergedSamples } : {}),
+      };
+    }
+  }
+
+  const out: T[] = [];
+  for (const grp of groups.values()) {
+    if (grp.canonical) {
+      // Propagate observed sample values & fallback metadata from concrete instances onto the schema path.
+      let samples = grp.canonical.sampleValues ? [...grp.canonical.sampleValues] : [];
+      let type = grp.canonical.type;
+      let description = grp.canonical.description;
+      let parentLabels = grp.canonical.parentLabels;
+      for (const inst of grp.instances) {
+        samples = mergeUniqueSamples(samples, inst.sampleValues);
+        if (!type && inst.type) type = inst.type;
+        if (!description && inst.description) description = inst.description;
+        if (!parentLabels?.length && inst.parentLabels?.length) {
+          parentLabels = inst.parentLabels;
+        }
+      }
+      out.push({
+        ...grp.canonical,
+        ...(type ? { type } : {}),
+        ...(description ? { description } : {}),
+        ...(parentLabels?.length ? { parentLabels } : {}),
+        ...(samples.length > 0 ? { sampleValues: samples } : {}),
+      });
+    } else if (grp.instances.length >= 2) {
+      // Multiple concrete indices of the same repeating field in an example-only
+      // document (no schema loaded): synthesize the generalized `[*]` / unindexed path.
+      const first = grp.instances[0]!;
+      let samples: string[] = [];
+      let type = first.type;
+      let description = first.description;
+      for (const inst of grp.instances) {
+        samples = mergeUniqueSamples(samples, inst.sampleValues);
+        if (!type && inst.type) type = inst.type;
+        if (!description && inst.description) description = inst.description;
+      }
+      const cleanParents = first.parentLabels
+        ?.map((p) => p.replace(/\[(?:\*|\d+)\]$/g, "").trim())
+        .filter((p) => p.length > 0 && !/^\d+$/.test(p));
+      out.push({
+        ...first,
+        path: grp.canonicalPath,
+        ...(type ? { type } : {}),
+        ...(description ? { description } : {}),
+        ...(cleanParents?.length ? { parentLabels: cleanParents } : {}),
+        ...(samples.length > 0 ? { sampleValues: samples } : {}),
+      });
+    } else if (grp.instances.length === 1) {
+      out.push(grp.instances[0]!);
+    }
+  }
+
+  return out;
+}
+
+function mergeUniqueSamples(
+  a?: readonly string[],
+  b?: readonly string[],
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const list of [a, b]) {
+    if (!list) continue;
+    for (const raw of list) {
+      const s = raw.trim();
+      if (!s || seen.has(s)) continue;
+      seen.add(s);
+      out.push(s);
+      if (out.length >= MAX_SAMPLE_VALUES) return out;
+    }
+  }
+  return out;
 }

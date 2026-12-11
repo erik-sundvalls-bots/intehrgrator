@@ -11,6 +11,7 @@ import {
 import {
   formatHierarchicalMappingQueries,
   formatQueryForEmbedding,
+  generalizeArrayPath,
   hashSemanticCorpus,
   type SemanticNodeInput,
   serializeNodeForEmbedding,
@@ -183,7 +184,36 @@ export function blendHybridCandidates(
   out.sort((a, b) =>
     b.likelihoodPct - a.likelihoodPct || a.sourcePath.localeCompare(b.sourcePath)
   );
-  return out.slice(0, limit);
+
+  const byCanonical = new Map<string, CandidateSuggestion>();
+  for (const c of out) {
+    const { canonicalPath, isIndexedInstance } = generalizeArrayPath(c.sourcePath);
+    if (!isIndexedInstance && !byCanonical.has(canonicalPath)) {
+      byCanonical.set(canonicalPath, c);
+    }
+  }
+  if (byCanonical.size === 0) return out.slice(0, limit);
+
+  const kept: CandidateSuggestion[] = [];
+  for (const c of out) {
+    const { canonicalPath, isIndexedInstance } = generalizeArrayPath(c.sourcePath);
+    if (!isIndexedInstance) {
+      kept.push(c);
+    } else {
+      const schemaCand = byCanonical.get(canonicalPath);
+      if (schemaCand) {
+        if (c.likelihoodPct > schemaCand.likelihoodPct) {
+          schemaCand.likelihoodPct = c.likelihoodPct;
+        }
+      } else {
+        kept.push(c);
+      }
+    }
+  }
+  kept.sort((a, b) =>
+    b.likelihoodPct - a.likelihoodPct || a.sourcePath.localeCompare(b.sourcePath)
+  );
+  return kept.slice(0, limit);
 }
 
 const DEFAULT_EMBED_BATCH_SIZE = 16;
@@ -452,7 +482,59 @@ export class SemanticVectorIndex {
     }
 
     hits.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
-    return hits.slice(0, limit);
+
+    // Instance-to-schema subsumption: if both a schema wildcard (`[*]`) and
+    // concrete array instances (`[0]`, `[1]`, …) exist in the indexed corpus,
+    // propagate the best evidence score onto the schema path and collapse
+    // redundant concrete instances so repeating fields don't crowd the list.
+    const canonicalInCorpus = new Set<string>();
+    for (const node of scope.nodes) {
+      const { canonicalPath, isIndexedInstance } = generalizeArrayPath(node.path);
+      if (!isIndexedInstance) canonicalInCorpus.add(canonicalPath);
+    }
+    const mergedByCanonical = new Map<string, SemanticSearchHit>();
+    const collapsed: SemanticSearchHit[] = [];
+    for (const h of hits) {
+      const { canonicalPath, isIndexedInstance } = generalizeArrayPath(h.path);
+      if (!isIndexedInstance) {
+        const prev = mergedByCanonical.get(canonicalPath);
+        if (prev) {
+          if (h.score > prev.score) {
+            prev.score = h.score;
+            prev.likelihoodPct = h.likelihoodPct;
+          }
+        } else {
+          mergedByCanonical.set(canonicalPath, h);
+          collapsed.push(h);
+        }
+      } else if (canonicalInCorpus.has(canonicalPath)) {
+        const prev = mergedByCanonical.get(canonicalPath);
+        if (prev) {
+          if (h.score > prev.score) {
+            prev.score = h.score;
+            prev.likelihoodPct = h.likelihoodPct;
+          }
+        } else {
+          const schemaNode = scope.nodes.find((n) => n.path.trim() === canonicalPath);
+          const promoted: SemanticSearchHit = schemaNode
+            ? {
+              id: schemaNode.id,
+              path: schemaNode.path,
+              label: schemaNode.label,
+              rmType: schemaNode.rmType ?? h.rmType,
+              score: h.score,
+              likelihoodPct: h.likelihoodPct,
+            }
+            : { ...h, id: canonicalPath, path: canonicalPath };
+          mergedByCanonical.set(canonicalPath, promoted);
+          collapsed.push(promoted);
+        }
+      } else {
+        collapsed.push(h);
+      }
+    }
+    collapsed.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
+    return collapsed.slice(0, limit);
   }
 }
 

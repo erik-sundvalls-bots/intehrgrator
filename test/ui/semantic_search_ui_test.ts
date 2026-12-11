@@ -128,14 +128,36 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
     await page.fill("#treemap-search", "övertryck");
     await systolicTile.waitFor({ state: "visible" });
 
-    // 2. Inline Mapping Popover: click English "Systolic" leaf and run 🧠 Semantic
-    //    candidate ranking over the Swedish source schema -> ranks $.overtryck_mmhg #1, click to bind.
+    // 2. Inline Mapping Popover: click English "Systolic" leaf, verify "→ AI chat" label,
+    //    run 🧠 Semantic candidate ranking over the Swedish source schema -> switch back to
+    //    🔍 Lexical search cleanly -> switch back to 🧠 Semantic and bind $.overtryck_mmhg.
     await systolicTile.click();
     const popover = page.locator(".tm-inline-popover");
     await popover.waitFor({ state: "visible" });
-    await popover.locator('button[data-tm-pop-action="semantic-search"]').click();
+    const askAiBtn = popover.locator('button[data-tm-pop-action="ask-ai"]');
+    assertEquals((await askAiBtn.innerText()).trim(), "→ AI chat");
+
+    const lexBtn = popover.locator('button[data-tm-pop-action="lexical-search"]');
+    const semBtn = popover.locator('button[data-tm-pop-action="semantic-search"]');
+    await semBtn.click();
 
     const firstCand = popover.locator(".tm-pop-cand-row").first();
+    await firstCand.waitFor({ state: "visible" });
+    assertEquals(await semBtn.getAttribute("aria-pressed"), "true");
+    assertEquals(await lexBtn.getAttribute("aria-pressed"), "false");
+
+    // Switching back from Semantic to Lexical must clear semantic hits and highlight Lexical.
+    await lexBtn.click();
+    assertEquals(await lexBtn.getAttribute("aria-pressed"), "true");
+    assertEquals(await semBtn.getAttribute("aria-pressed"), "false");
+    assertEquals(
+      await popover.locator('.tm-pop-cand-row[data-tm-cand-origin="semantic"], .tm-pop-cand-row[data-tm-cand-origin="hybrid"]').count(),
+      0,
+      "switching back from Semantic to Lexical must not keep showing semantic/hybrid rows",
+    );
+
+    // Switching back to Semantic reuses cached hits and ranks $.overtryck_mmhg #1.
+    await semBtn.click();
     await firstCand.waitFor({ state: "visible" });
     // Verify popover is viewport-free (mounted on document.body, fixed, resizable) and shows percentage wording (no raw 'cos ').
     const popMeta = await popover.evaluate((el) => {
@@ -222,6 +244,75 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
       tgtCountText.includes("🧠") && tgtCountText.includes("%"),
       `expected semantic match score in Target Schema pane find count, got "${tgtCountText}"`,
     );
+    await targetFind.locator(".pane-find-input").press("Escape");
+
+    // 5. Inline DV_TEXT ▾ / DV_CODED_TEXT ▾ switcher on a DV_TEXT leaf ("Comment") in Treemap popover.
+    await page.fill("#treemap-search", "");
+    await page.click('#treemap-search-mode .tm-search-mode-btn[data-tm-search-mode="lexical"]');
+    const commentTile = page.locator('#treemap-host .tm-tile--leaf[aria-label*="Comment"]').first();
+    await commentTile.waitFor({ state: "visible" });
+    await commentTile.click();
+    await popover.waitFor({ state: "visible" });
+    const rmSelect = popover.locator('select[data-tm-pop-rm-switch="1"]');
+    await rmSelect.waitFor({ state: "visible" });
+    assertEquals(await rmSelect.inputValue(), "DV_TEXT");
+    await rmSelect.selectOption("DV_CODED_TEXT");
+    await popover.locator('input[name="codeSourcePath"]').waitFor({ state: "visible" });
+    await popover.locator('input[name="sourcePath"]').fill("$.kommentar");
+    await popover.locator('input[name="codeSourcePath"]').fill("$.code");
+    await popover.locator('input[name="terminologySourcePath"]').fill("ICD-10");
+    await popover.locator('button[type="submit"]').click();
+    await popover.waitFor({ state: "hidden" });
+
+    // Re-opening Comment now shows DV_CODED_TEXT (Bug B fix) and preserves dynamic code fields.
+    await commentTile.click();
+    await popover.waitFor({ state: "visible" });
+    assertEquals(await popover.locator('select[data-tm-pop-rm-switch="1"]').inputValue(), "DV_CODED_TEXT");
+    assertEquals(await popover.locator('input[name="codeSourcePath"]').inputValue(), "$.code");
+    await popover.locator(".tm-pop-close").click();
+
+    // 6. Treemap right-click context menu: verify Blockly-parity actions & Delete block.
+    const commentId = await commentTile.getAttribute("data-block-id");
+    assert(commentId, "Comment tile must carry data-block-id");
+    await commentTile.click({ button: "right" });
+    const ctxMenu = page.locator(".tm-context-menu");
+    await ctxMenu.waitFor({ state: "visible" });
+    assert(await ctxMenu.locator('[data-tm-ctx-action="open-scoped-blockly"]').isVisible());
+    assert(await ctxMenu.locator('[data-tm-ctx-action="duplicate-block"]').isVisible());
+    assert(await ctxMenu.locator('[data-tm-ctx-action="delete-block"]').isVisible());
+    await ctxMenu.locator('[data-tm-ctx-action="delete-block"]').click();
+    await ctxMenu.waitFor({ state: "hidden" });
+    assertEquals(
+      await page.locator(`#treemap-host .tm-tile[data-block-id="${commentId}"]`).count(),
+      0,
+      "Delete block from Treemap context menu must remove the tile",
+    );
+
+    // 7. Empty generic container tile (e.g. protocol / state): not squished, and clicking it
+    //    jumps to Scoped Blockly with the corresponding block selected!
+    const emptyTile = page.locator("#treemap-host .tm-tile--empty-container").first();
+    if (await emptyTile.count() > 0) {
+      const box = await emptyTile.boundingBox();
+      const emptyBlockId = await emptyTile.getAttribute("data-block-id");
+      assert(box && box.width >= 72, `empty container tile should have generous width, got ${box?.width}`);
+      await emptyTile.click();
+      await page.waitForFunction(() => {
+        const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi })
+          .intehrgratorTestApi;
+        return api.getEditorMode() === "scoped-blockly";
+      }, undefined, { timeout: 8_000 });
+      const selectedAfterJump = await page.evaluate(() => {
+        const api = (globalThis as unknown as {
+          intehrgratorTestApi: IntehrgratorTestApi & { getSnapshot(): { selectedBlockId: string | null } };
+        }).intehrgratorTestApi;
+        return api.getSnapshot().selectedBlockId;
+      });
+      assertEquals(
+        selectedAfterJump,
+        emptyBlockId,
+        "clicking an empty container tile in Treemap must select that block in Scoped Blockly",
+      );
+    }
   } finally {
     await browser.close();
   }

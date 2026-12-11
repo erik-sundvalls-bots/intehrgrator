@@ -374,6 +374,10 @@ export function canHaveNullReason(
 export interface LeafMappingState {
   kind: "empty" | "source" | "literal" | "terminology" | "null_flavour" | "expression";
   sourcePath?: string;
+  /** Source path bound to `DV_CODED_TEXT.defining_code.code_string`. */
+  codeSourcePath?: string;
+  /** Source path bound to `DV_CODED_TEXT.defining_code.terminology_id`. */
+  terminologySourcePath?: string;
   literalValue?: string;
   units?: string;
   codeSystem?: string;
@@ -397,6 +401,12 @@ function readTextField(block: BlocklyBlockJson | undefined): string {
     return String(block.fields?.TEXT ?? "");
   }
   return "";
+}
+
+function readSourceExpr(block: BlocklyBlockJson | undefined): string {
+  if (!block || !SOURCE_QUERY_BLOCK_TYPES.has(block.type)) return "";
+  const expr = String(block.fields?.EXPRESSION ?? "").trim();
+  return expr && expr !== "/path" ? expr : "";
 }
 
 function readElementNullFlavour(block: BlocklyBlockJson): {
@@ -530,9 +540,23 @@ export function readLeafMappingFromJson(
       const defCode = shell.inputs?.FLD_defining_code?.block;
       const valBlock = shell.inputs?.FLD_value?.block;
       if (defCode?.type === "code_phrase") {
+        const valSource = readSourceExpr(valBlock);
+        const codeSource = readSourceExpr(defCode.inputs?.FLD_code_string?.block);
+        const sysSource = readSourceExpr(defCode.inputs?.FLD_terminology_id?.block);
         const codeSystem = readTextField(defCode.inputs?.FLD_terminology_id?.block).trim();
         const code = readTextField(defCode.inputs?.FLD_code_string?.block).trim();
         const display = readTextField(valBlock).trim();
+        if (valSource || codeSource || sysSource) {
+          return {
+            kind: "source",
+            ...(valSource ? { sourcePath: valSource } : {}),
+            ...(codeSource ? { codeSourcePath: codeSource } : {}),
+            ...(sysSource ? { terminologySourcePath: sysSource } : {}),
+            ...(codeSystem ? { codeSystem } : {}),
+            ...(code ? { code } : {}),
+            ...(display ? { display } : {}),
+          };
+        }
         if (code || codeSystem || display) {
           return {
             kind: "terminology",
@@ -1223,4 +1247,264 @@ export function rejectAiSuggestion(
 
   walk(block, false);
   return doc;
+}
+
+function isLikelySourcePath(raw: string): boolean {
+  const s = raw.trim();
+  if (!s) return false;
+  return s.startsWith("$") || s.startsWith("/") || s.startsWith("@") || s.startsWith(".") ||
+    /^[a-zA-Z_][\w-]*\[/.test(s) || /^[a-zA-Z_][\w-]*\.[a-zA-Z_]/.test(s);
+}
+
+function valueOrSourceBlock(raw: string): BlocklyBlockJson {
+  const trimmed = raw.trim();
+  if (isLikelySourcePath(trimmed)) {
+    return sourceQueryBlockJson(trimmed, "string");
+  }
+  return {
+    type: "text",
+    id: nextId("txt"),
+    fields: { TEXT: trimmed },
+  };
+}
+
+/**
+ * Swap a template `DV_TEXT` ELEMENT's value shell between `dv_text` and
+ * `dv_coded_text` (#274) in canonical Blockly JSON, preserving `SLOT_ID`,
+ * `MANDATORY`, and any existing `FLD_value` binding while keeping
+ * `ELEMENT.fields.VALUE_RM_TYPE = "DV_TEXT"` as the template constraint.
+ */
+export function switchTextSlotRmTypeInJson(
+  docJson: BlocklyWorkspaceJson,
+  targetBlockId: string,
+  nextRmType: "DV_TEXT" | "DV_CODED_TEXT",
+): BlocklyWorkspaceJson {
+  if (parseSyntheticFieldId(targetBlockId)) {
+    throw new Error(`json_patch_helpers: cannot switch text type on synthetic node "${targetBlockId}"`);
+  }
+  const { doc, block } = cloneAndFind(docJson, targetBlockId);
+  if (block.type !== "element") {
+    throw new Error(`json_patch_helpers: text type switch requires an ELEMENT block (got "${block.type}")`);
+  }
+  const templateRm = String(block.fields?.VALUE_RM_TYPE ?? "").toUpperCase();
+  const prevShell = block.inputs?.VALUE?.block;
+  const currentRm = String(
+    prevShell?.fields?.RM_TYPE ??
+      (prevShell?.type === "dv_coded_text"
+        ? "DV_CODED_TEXT"
+        : prevShell?.type === "dv_text"
+        ? "DV_TEXT"
+        : templateRm),
+  ).toUpperCase();
+  if (templateRm && templateRm !== "DV_TEXT" && currentRm !== "DV_TEXT") {
+    throw new Error(`json_patch_helpers: slot "${targetBlockId}" is constrained to ${templateRm} and cannot switch to ${nextRmType}`);
+  }
+  if (prevShell && currentRm === nextRmType) return doc;
+
+  if (!block.inputs) block.inputs = {};
+  const slotId = String(prevShell?.fields?.SLOT_ID ?? block.fields?.SLOT_ID ?? "");
+  const mandatory = String(prevShell?.fields?.MANDATORY ?? block.fields?.MANDATORY ?? "");
+  const preservedValue = prevShell?.inputs?.FLD_value;
+
+  const nextShell: BlocklyBlockJson = {
+    type: nextRmType === "DV_CODED_TEXT" ? "dv_coded_text" : "dv_text",
+    id: nextId("dv"),
+    extraState: { fields: [] },
+    fields: {
+      NAME: nextRmType === "DV_CODED_TEXT" ? "Coded Text" : "Text",
+      RM_TYPE: nextRmType,
+      ...(slotId ? { SLOT_ID: slotId } : {}),
+      ...(mandatory ? { MANDATORY: mandatory } : {}),
+    },
+    inputs: {
+      ...(preservedValue ? { FLD_value: preservedValue } : {}),
+      ...(nextRmType === "DV_CODED_TEXT"
+        ? {
+          FLD_defining_code: {
+            block: {
+              type: "code_phrase",
+              id: nextId("cp"),
+              extraState: { fields: [] },
+              fields: {
+                NAME: "Code Phrase",
+                RM_TYPE: "CODE_PHRASE",
+              },
+              inputs: {},
+            },
+          },
+        }
+        : {}),
+    },
+  };
+  block.inputs.VALUE = { block: nextShell };
+  return doc;
+}
+
+/**
+ * Bind dynamic source paths (or constant strings like `"ICD-10"` for
+ * terminology) onto a `DV_CODED_TEXT` ELEMENT's `value`, `code_string`, and
+ * `terminology_id` sockets without discarding sibling fields.
+ */
+export function setCodedTextSourceBinding(
+  docJson: BlocklyWorkspaceJson,
+  targetBlockId: string,
+  binding: {
+    valueExpr?: string;
+    codeExpr?: string;
+    terminologyExpr?: string;
+  },
+): BlocklyWorkspaceJson {
+  const { doc, block } = cloneAndFind(docJson, targetBlockId);
+  if (block.type !== "element") {
+    return setSourceBinding(docJson, targetBlockId, binding.valueExpr ?? "", "DV_CODED_TEXT");
+  }
+  clearNullFlavourOnElement(block);
+  const { shell } = ensureElementShell(block, "DV_CODED_TEXT");
+  if (!shell.inputs) shell.inputs = {};
+
+  if (binding.valueExpr !== undefined) {
+    const v = binding.valueExpr.trim();
+    if (v) {
+      shell.inputs.FLD_value = { block: valueOrSourceBlock(v) };
+    } else {
+      delete shell.inputs.FLD_value;
+    }
+  }
+
+  const hasCodeUpdate = binding.codeExpr !== undefined || binding.terminologyExpr !== undefined;
+  if (hasCodeUpdate) {
+    let cp = shell.inputs.FLD_defining_code?.block;
+    if (!cp || cp.type !== "code_phrase") {
+      cp = {
+        type: "code_phrase",
+        id: nextId("cp"),
+        extraState: { fields: [] },
+        fields: { NAME: "Code Phrase", RM_TYPE: "CODE_PHRASE" },
+        inputs: {},
+      };
+      shell.inputs.FLD_defining_code = { block: cp };
+    }
+    if (!cp.inputs) cp.inputs = {};
+    if (binding.codeExpr !== undefined) {
+      const c = binding.codeExpr.trim();
+      if (c) cp.inputs.FLD_code_string = { block: valueOrSourceBlock(c) };
+      else delete cp.inputs.FLD_code_string;
+    }
+    if (binding.terminologyExpr !== undefined) {
+      const t = binding.terminologyExpr.trim();
+      if (t) cp.inputs.FLD_terminology_id = { block: valueOrSourceBlock(t) };
+      else delete cp.inputs.FLD_terminology_id;
+    }
+  }
+  return doc;
+}
+
+/**
+ * Delete a block from canonical Blockly JSON while healing its statement `.next`
+ * chain (matching Blockly `block.dispose(true)`). Refuses to delete root
+ * `composition` blocks or synthetic RM attribute nodes.
+ */
+export function deleteBlockInJson(
+  docJson: BlocklyWorkspaceJson,
+  targetBlockId: string,
+): BlocklyWorkspaceJson {
+  if (parseSyntheticFieldId(targetBlockId)) {
+    throw new Error(`json_patch_helpers: cannot delete synthetic RM attribute "${targetBlockId}"`);
+  }
+  const doc = structuredClone(docJson);
+  const found = findBlockPathById(doc, targetBlockId);
+  if (!found) {
+    throw new Error(`json_patch_helpers: block "${targetBlockId}" not found`);
+  }
+  if (found.block.type === "composition" || found.path.length <= 1) {
+    const isTop = found.path.length === 1 && found.path[0]?.kind === "top";
+    if (found.block.type === "composition" || (isTop && found.block.extraState?.instanceRoot === true)) {
+      throw new Error(`json_patch_helpers: cannot delete root block "${targetBlockId}"`);
+    }
+  }
+
+  const nextSibling = found.block.next?.block;
+  const lastStep = found.path[found.path.length - 1]!;
+  if (lastStep.kind === "top") {
+    const topBlocks = doc.blocks?.blocks;
+    if (!topBlocks) return doc;
+    if (nextSibling) {
+      topBlocks[lastStep.index] = nextSibling;
+    } else {
+      topBlocks.splice(lastStep.index, 1);
+    }
+    return doc;
+  }
+
+  // Walk to parent block (path.slice(0, -1)).
+  const topBlocks = doc.blocks?.blocks ?? [];
+  const firstStep = found.path[0]!;
+  if (firstStep.kind !== "top") return doc;
+  let parent: BlocklyBlockJson | undefined = topBlocks[firstStep.index];
+  for (let i = 1; i < found.path.length - 1 && parent; i++) {
+    const step = found.path[i]!;
+    if (step.kind === "input") {
+      parent = parent.inputs?.[step.inputName]?.[step.slot];
+    } else if (step.kind === "next") {
+      parent = parent.next?.[step.slot];
+    }
+  }
+  if (!parent) return doc;
+
+  if (lastStep.kind === "input" && parent.inputs?.[lastStep.inputName]) {
+    if (nextSibling) {
+      parent.inputs[lastStep.inputName]![lastStep.slot] = nextSibling;
+    } else {
+      delete parent.inputs[lastStep.inputName]![lastStep.slot];
+      if (!parent.inputs[lastStep.inputName]!.block && !parent.inputs[lastStep.inputName]!.shadow) {
+        delete parent.inputs[lastStep.inputName];
+      }
+    }
+  } else if (lastStep.kind === "next" && parent.next) {
+    if (nextSibling) {
+      parent.next[lastStep.slot] = nextSibling;
+    } else {
+      delete parent.next[lastStep.slot];
+      if (!parent.next.block && !parent.next.shadow) {
+        delete parent.next;
+      }
+    }
+  }
+  return doc;
+}
+
+function reassignBlockIds(block: BlocklyBlockJson): void {
+  block.id = nextId("dup");
+  if (block.inputs) {
+    for (const inp of Object.values(block.inputs)) {
+      if (inp.block) reassignBlockIds(inp.block);
+      if (inp.shadow) reassignBlockIds(inp.shadow);
+    }
+  }
+  if (block.next?.block) reassignBlockIds(block.next.block);
+  if (block.next?.shadow) reassignBlockIds(block.next.shadow);
+}
+
+/**
+ * Duplicate a statement block in canonical Blockly JSON with fresh unique IDs
+ * and insert the clone immediately after the original in its `.next` chain.
+ */
+export function duplicateBlockInJson(
+  docJson: BlocklyWorkspaceJson,
+  targetBlockId: string,
+): { doc: BlocklyWorkspaceJson; duplicatedId: string } {
+  if (parseSyntheticFieldId(targetBlockId)) {
+    throw new Error(`json_patch_helpers: cannot duplicate synthetic RM attribute "${targetBlockId}"`);
+  }
+  const { doc, block } = cloneAndFind(docJson, targetBlockId);
+  if (block.type === "composition" || block.extraState?.instanceRoot === true) {
+    throw new Error(`json_patch_helpers: cannot duplicate root block "${targetBlockId}"`);
+  }
+  const clone = structuredClone(block);
+  delete clone.next;
+  reassignBlockIds(clone);
+  const existingNext = block.next;
+  if (existingNext) clone.next = existingNext;
+  block.next = { block: clone };
+  return { doc, duplicatedId: clone.id! };
 }

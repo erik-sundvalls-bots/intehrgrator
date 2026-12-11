@@ -1,6 +1,7 @@
 import { assert, assertAlmostEquals, assertEquals } from "@std/assert";
 import {
   blendHybridCandidates,
+  canonicalizeSourceFields,
   cosineSimilarity,
   distillClinicalDescription,
   type EmbeddingProvider,
@@ -8,6 +9,7 @@ import {
   formatHierarchicalMappingQueries,
   formatMappingQueryForEmbedding,
   formatQueryForEmbedding,
+  generalizeArrayPath,
   hashSemanticCorpus,
   l2Normalize,
   MemoryEmbeddingCache,
@@ -18,6 +20,7 @@ import {
 import { generateSkeleton } from "../src/core/skeleton/generate_skeleton.ts";
 import {
   collectTreemapSearchHits,
+  computeCascadedTreemapLayout,
   filterTreemapTree,
   type TreemapDatum,
   treemapTileDisplayLabel,
@@ -563,5 +566,159 @@ Deno.test("treemapTileDisplayLabel frames empty generic containers and collectTr
   });
   assertEquals(byDoc.map((h) => h.id), ["a", "b", "c"], "Document sort should preserve template top-to-bottom order");
 });
+
+Deno.test("generalizeArrayPath and canonicalizeSourceFields propagate instance samples to schema [*] paths and subsume concrete indices", async () => {
+  assertEquals(generalizeArrayPath("$.measurements[1].pulse"), {
+    canonicalPath: "$.measurements[*].pulse",
+    isIndexedInstance: true,
+  });
+  assertEquals(generalizeArrayPath("$.measurements[*].pulse"), {
+    canonicalPath: "$.measurements[*].pulse",
+    isIndexedInstance: false,
+  });
+  assertEquals(generalizeArrayPath("/record/measurement[2]/pulse"), {
+    canonicalPath: "/record/measurement/pulse",
+    isIndexedInstance: true,
+  });
+
+  // Schema wildcard has type/description but no samples; concrete instances carry samples.
+  const combined = canonicalizeSourceFields([
+    { path: "$.measurements[*].pulse", label: "pulse", type: "number", parentLabels: ["measurements[*]"] },
+    { path: "$.measurements[1].pulse", label: "pulse", sampleValues: ["72"], parentLabels: ["measurements", "[1]"] },
+    { path: "$.measurements[2].pulse", label: "pulse", sampleValues: ["76"], parentLabels: ["measurements", "[2]"] },
+    { path: "$.diagnosis.display", label: "display", type: "string", sampleValues: ["Concussion"] },
+  ]);
+  assertEquals(
+    combined.map((f) => f.path),
+    ["$.measurements[*].pulse", "$.diagnosis.display"],
+    "concrete [1]/[2] duplicates must be subsumed under schema [*]",
+  );
+  assertEquals(combined[0]!.sampleValues, ["72", "76"]);
+  assertEquals(combined[0]!.type, "number");
+
+  // Example-only source (no schema loaded) with 2+ indexed instances synthesizes [*].
+  const exampleOnly = canonicalizeSourceFields([
+    { path: "$.vitals[0].systolic", label: "systolic", sampleValues: ["120"], parentLabels: ["vitals", "[0]"] },
+    { path: "$.vitals[1].systolic", label: "systolic", sampleValues: ["126"], parentLabels: ["vitals", "[1]"] },
+  ]);
+  assertEquals(exampleOnly.map((f) => f.path), ["$.vitals[*].systolic"]);
+  assertEquals(exampleOnly[0]!.sampleValues, ["120", "126"]);
+
+  // Semantic + hybrid + lexical ranking all return $.measurements[*].pulse once without [1]/[2] clutter.
+  const provider = new ClinicalMockEmbeddingProvider();
+  const index = new SemanticVectorIndex(provider);
+  const rawNodes: SemanticNodeInput[] = [
+    { id: "$.measurements[*].pulse", path: "$.measurements[*].pulse", label: "pulse", rmType: "number" },
+    { id: "$.measurements[1].pulse", path: "$.measurements[1].pulse", label: "pulse", rmType: "number", sampleValues: ["72"] },
+    { id: "$.measurements[2].pulse", path: "$.measurements[2].pulse", label: "pulse", rmType: "number", sampleValues: ["76"] },
+  ];
+  await index.ensureIndexed("raw-src", rawNodes, ["en"]);
+  const semHits = await index.searchHierarchical("raw-src", {
+    id: "rate",
+    path: "vitals//pulse/rate",
+    label: "Rate",
+    parentLabels: ["Vital signs", "Pulse/Heart beat"],
+    rmType: "DV_QUANTITY",
+  });
+  assertEquals(semHits.map((h) => h.path), ["$.measurements[*].pulse"]);
+
+  const blended = blendHybridCandidates(
+    [
+      { id: "i1", path: "$.measurements[1].pulse", label: "pulse", score: 0.72, likelihoodPct: 78 },
+      { id: "w", path: "$.measurements[*].pulse", label: "pulse", score: 0.65, likelihoodPct: 68 },
+    ],
+    [
+      { sourcePath: "$.measurements[*].pulse", label: "pulse", likelihoodPct: 79, origin: "lexical" },
+      { sourcePath: "$.measurements[1].pulse", label: "pulse", likelihoodPct: 76, origin: "lexical" },
+    ],
+  );
+  assertEquals(blended.map((c) => c.sourcePath), ["$.measurements[*].pulse"]);
+  assert(blended[0]!.likelihoodPct >= 78, "wildcard must inherit best instance evidence");
+
+  const lex = scoreLexicalCandidates(
+    { label: "Rate", contextLabels: ["Pulse/Heart beat"], rmType: "DV_QUANTITY" },
+    [
+      { path: "$.measurements[*].pulse", label: "pulse", type: "number" },
+      { path: "$.measurements[1].pulse", label: "pulse", sampleValues: ["72"] },
+      { path: "$.measurements[2].pulse", label: "pulse", sampleValues: ["76"] },
+    ],
+  );
+  assertEquals(lex.map((c) => c.sourcePath), ["$.measurements[*].pulse"]);
+});
+
+Deno.test("computeCascadedTreemapLayout sizes empty generic containers by display label plus ZipEHR emoji so protocol/state are not clipped", () => {
+  const emptyCounts = {
+    totalLeaves: 0,
+    mappedLeaves: 0,
+    mandatoryMissingLeaves: 0,
+    aiDraftLeaves: 0,
+    unmappedLeaves: 0,
+    validationErrorLeaves: 0,
+  };
+  const root: TreemapDatum = {
+    id: "comp",
+    label: "Vitals",
+    rmType: "COMPOSITION",
+    valueRmType: "",
+    slotId: "comp",
+    archetypeNodeId: "at0000",
+    mandatory: true,
+    status: "unmapped",
+    counts: emptyCounts,
+    mappingSummary: "",
+    hasAiDraft: false,
+    subtreeBlockCount: 3,
+    isLeaf: false,
+    isGhost: false,
+    children: [
+      {
+        id: "obs",
+        label: "Respiration",
+        rmType: "OBSERVATION",
+        valueRmType: "",
+        slotId: "obs",
+        archetypeNodeId: "at0001",
+        mandatory: false,
+        status: "unmapped",
+        counts: emptyCounts,
+        mappingSummary: "",
+        hasAiDraft: false,
+        subtreeBlockCount: 2,
+        isLeaf: false,
+        isGhost: false,
+        children: [
+          {
+            id: "proto",
+            label: "Tree",
+            containingAttribute: "protocol",
+            isEmptyContainer: true,
+            rmType: "ITEM_TREE",
+            valueRmType: "",
+            slotId: "obs/protocol",
+            archetypeNodeId: "at0007",
+            mandatory: false,
+            status: "unmapped",
+            counts: emptyCounts,
+            mappingSummary: "",
+            hasAiDraft: false,
+            subtreeBlockCount: 1,
+            isLeaf: true,
+            isGhost: false,
+            children: [],
+          },
+        ],
+      },
+    ],
+  };
+
+  const layout = computeCascadedTreemapLayout(root, 800, 500);
+  const protoTile = layout.tiles.find((t) => t.datum.id === "proto");
+  assert(protoTile, "protocol empty container tile must be laid out");
+  assert(
+    protoTile.cardW >= 92,
+    `expected empty container "protocol" tile width >= 92px (glyph + tree emoji + "protocol"), got ${protoTile.cardW}px`,
+  );
+});
+
 
 

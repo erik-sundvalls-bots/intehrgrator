@@ -9,6 +9,7 @@
  * future semantic/terminology candidate providers.
  */
 import {
+  canonicalizeSourceFields,
   filterClinicalParents,
   isGenericClinicalLeaf,
 } from "../core/semantic/node_text.ts";
@@ -219,7 +220,7 @@ export function scoreLexicalCandidates(
   const seenPaths = new Set<string>();
   const scored: CandidateSuggestion[] = [];
 
-  for (const sf of sourceFields) {
+  for (const sf of canonicalizeSourceFields(sourceFields)) {
     const path = sf.path.trim();
     if (!path || seenPaths.has(path)) continue;
     seenPaths.add(path);

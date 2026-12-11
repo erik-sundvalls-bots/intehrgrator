@@ -31,6 +31,11 @@ export {
   type TreemapRenderState,
 } from "./renderer.ts";
 export {
+  createTreemapContextMenu,
+  type TreemapContextMenuController,
+  type TreemapContextMenuItem,
+} from "./context_menu.ts";
+export {
   createTreemapInlinePopover,
   type InlinePopoverCallbacks,
   type InlinePopoverController,

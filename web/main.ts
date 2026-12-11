@@ -167,6 +167,8 @@ import {
   presentAttributeNames,
   rmAttributeInputName,
   rmTypeOfBlock,
+  setTextShellTypeSwitchHandler,
+  switchTextShellRmType,
 } from "../src/blockly/blocks/rm_blocks.ts";
 import { schemaOptionalInputName } from "../src/blockly/blocks/schema_mutator.ts";
 import { slotRmTypeForAttr } from "../src/blockly/rm_type_emoji.ts";
@@ -306,10 +308,14 @@ import {
   buildTreemapHierarchy,
   collectTreemapSearchHits,
   computeTreeDepth,
+  createTreemapContextMenu,
   createTreemapInlinePopover,
   createTreemapRenderer,
   type InlinePopoverController,
   type SourceFieldOption,
+  type TreemapContextMenuController,
+  type TreemapContextMenuItem,
+  type TreemapDatum,
   type TreemapOuterLayout,
   type TreemapRenderer,
   type TreemapSearchHit,
@@ -318,10 +324,15 @@ import {
 } from "../src/treemap/mod.ts";
 import {
   acceptAiSuggestion,
+  clearMapping,
+  deleteBlockInJson,
+  duplicateBlockInJson,
   rejectAiSuggestion,
   setFieldInBlocklyJson,
+  switchTextSlotRmTypeInJson,
 } from "../src/core/json_patch_helpers.ts";
 import {
+  canonicalizeSourceFields,
   type EmbeddingProvider,
   getSharedSemanticIndex,
   type SemanticNodeInput,
@@ -1441,6 +1452,16 @@ async function bootBlockly(): Promise<void> {
     isTextSlot: (slotId) => allowsCodedText(findSkeletonNodeIn(controller.getState().skeleton, slotId)),
     onChange: () => persistBlocklyCanvas({ summary: "Switch DV_TEXT / DV_CODED_TEXT" }),
   });
+  setTextShellTypeSwitchHandler((shell, nextRmType) => {
+    const ws = shell.workspace;
+    if (!ws) return;
+    replaceCanvasUndoable(ws, () =>
+      runWithoutBlocklyEvents(() => {
+        switchTextShellRmType(ws, shell, nextRmType);
+        relabelWorkspaceFromSkeleton(ws, controller.getState().skeleton);
+      }));
+    persistBlocklyCanvas({ summary: `Switch to ${nextRmType}` });
+  });
   installFunctionLibraryMenus(workspace, {
     save: (name) => functionLibraryUi?.saveNamed(name),
     contribute: (name) => functionLibraryUi?.contributeNamed(name),
@@ -1819,6 +1840,7 @@ let canonicalDocIndex: DocumentIndex | null = null;
 let activeSliceHandle: SliceHandle | null = null;
 let treemapRenderer: TreemapRenderer | null = null;
 let treemapPopover: InlinePopoverController | null = null;
+let treemapContextMenu: TreemapContextMenuController | null = null;
 let treemapZoomRootId: string | null = null;
 let treemapQuery = "";
 let treemapSearchMode: SemanticSearchMode = "lexical";
@@ -1928,7 +1950,7 @@ function collectSourceFieldOptions(): SourceFieldOption[] {
     s.activeExample?.format || s.schemaFormat || null,
     [],
   );
-  return [...byExpr.values()];
+  return canonicalizeSourceFields([...byExpr.values()]);
 }
 
 function workspaceLanguagePriority(): string[] {
@@ -2852,6 +2874,7 @@ function openNodeInScopedBlockly(
   options?: { exactContainer?: boolean; exactBlock?: boolean },
 ): void {
   treemapPopover?.close();
+  treemapContextMenu?.close();
   const currentCanonical = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
   canonicalBlocklyState = structuredClone(currentCanonical);
   canonicalDocIndex = indexDocument(canonicalBlocklyState, currentValidationErrorIds());
@@ -2891,13 +2914,37 @@ function openNodeInScopedBlockly(
     );
     refreshWorkspaceConstraints(workspace);
     relabelWorkspaceFromSkeleton(workspace, s.skeleton);
+    // Ensure the clicked target block (e.g. an empty `state`/`protocol` container
+    // collapsed by `collapseUnmappedOptionalClusters`) and its ancestors are visible.
+    const panIdInit = nodeId.includes("::") ? nodeId.slice(0, nodeId.indexOf("::")) : nodeId;
+    const initTarget = workspace.getBlockById(panIdInit) ?? workspace.getBlockById(targetId);
+    for (let b = initTarget; b; b = b.getParent()) {
+      if (b.isCollapsed()) b.setCollapsed(false);
+    }
   });
   refreshAiReviewMarkers(workspace);
   Blockly.svgResize(workspace);
   const panId = nodeId.includes("::") ? nodeId.slice(0, nodeId.indexOf("::")) : nodeId;
   const targetBlock = workspace.getBlockById(panId) ?? workspace.getBlockById(targetId);
   if (targetBlock) {
+    selectedBlockId = targetBlock.id;
+    const common = (Blockly as unknown as {
+      common?: { setSelected?: (b: unknown) => void };
+    }).common;
+    if (typeof common?.setSelected === "function") {
+      common.setSelected(targetBlock);
+    } else if (typeof (targetBlock as BlockSvg).select === "function") {
+      (targetBlock as BlockSvg).select();
+    }
     panToBlock(targetBlock as BlockSvg);
+    const svgRoot = (targetBlock as BlockSvg).getSvgRoot?.();
+    if (svgRoot) {
+      svgRoot.classList.remove("intehrgrator-block-focus-flash");
+      // Force reflow so rapid consecutive jumps re-trigger the pulse.
+      void svgRoot.getBoundingClientRect();
+      svgRoot.classList.add("intehrgrator-block-focus-flash");
+      setTimeout(() => svgRoot.classList.remove("intehrgrator-block-focus-flash"), 1400);
+    }
   }
   refreshMappingSpecView(canonicalBlocklyState);
 }
@@ -3139,9 +3186,49 @@ async function switchToFullBlocklyCanvas(): Promise<void> {
 function initTreemapUi(): void {
   const hostEl = document.getElementById("treemap-host");
   if (!hostEl) return;
+  treemapContextMenu = createTreemapContextMenu();
+
+  const sendDatumToAiChat = (
+    datum: TreemapDatum,
+    context?: { existingPath?: string; candidates?: Array<{ sourcePath: string; likelihoodPct: number }> },
+  ) => {
+    if (!aiChat) return;
+    const s = controller.getState();
+    const rmType = datum.valueRmType || datum.rmType;
+    const trail = canonicalDocIndex
+      ? buildBreadcrumbTrail(canonicalDocIndex, datum.id).slice(1, -1).map((n) => n.label)
+      : [];
+    const ctxPart = trail.length ? ` under ${trail.join(" › ")}` : "";
+    const lines = [
+      `Help me map target field "${datum.label}" (${rmType}${ctxPart}).`,
+    ];
+    const existingPath = context?.existingPath || (datum.mappingSummary ? datum.mappingSummary : undefined);
+    if (existingPath) {
+      lines.push(`Current mapping: ${existingPath}`);
+    }
+    if (context?.candidates && context.candidates.length > 0) {
+      const top = context.candidates
+        .slice(0, 3)
+        .map((c) => `${c.sourcePath} (${c.likelihoodPct}%)`)
+        .join(", ");
+      lines.push(`Candidate source fields: ${top}`);
+    }
+    lines.push("Suggest the best source path or transformation and explain briefly.");
+    aiChat.prefill(lines.join("\n") + "\n");
+    aiChat.addChip({
+      kind: "target",
+      label: datum.label,
+      filename: s.templateFilename || undefined,
+      slotId: datum.slotId || datum.id,
+      path: datum.slotId || datum.label,
+      rmType,
+    });
+  };
+
   treemapRenderer = createTreemapRenderer(hostEl, {
     onZoomChange: (zoomRootId, originRect) => {
       treemapPopover?.close();
+      treemapContextMenu?.close();
       treemapZoomRootId = zoomRootId;
       pulseCrumbId = zoomRootId;
       renderTreemapAndModeBar();
@@ -3158,12 +3245,14 @@ function initTreemapUi(): void {
       openNodeInScopedBlockly(nodeId, { exactContainer: true });
     },
     onLeafClick: (datum, anchorEl) => {
+      treemapContextMenu?.close();
       treemapSelectedBlockId = datum.id;
       renderTreemapAndModeBar();
       scrollMappingSpecToBlock(specEditor, datum.id);
       treemapPopover?.open(datum, anchorEl);
     },
     onGhostClick: (datum) => {
+      treemapContextMenu?.close();
       const s = controller.getState();
       if (!canonicalBlocklyState || !s.skeleton.length || !datum.slotId) {
         controller.setStatusMessage(
@@ -3210,6 +3299,141 @@ function initTreemapUi(): void {
       });
     },
     onHoverStatus: setTreemapHoverStatus,
+    onTileContextMenu: (datum, tileEl, coords, helpers) => {
+      if (!treemapContextMenu || !canonicalBlocklyState) return;
+      treemapPopover?.close();
+      treemapSelectedBlockId = datum.id;
+      const items: TreemapContextMenuItem[] = [];
+      const isSynthetic = datum.id.includes("::");
+      const rootId = canonicalDocIndex?.primaryRootId ?? canonicalDocIndex?.compositionId;
+      const isRoot = datum.id === rootId || datum.rmType === "COMPOSITION";
+      const isValueLeaf = datum.isLeaf && !datum.isEmptyContainer && !datum.isControlFlow;
+
+      if (isValueLeaf) {
+        items.push({
+          id: "edit-mapping",
+          label: "Edit mapping…",
+          action: () => treemapPopover?.open(datum, tileEl),
+        });
+      }
+      items.push({
+        id: "open-scoped-blockly",
+        label: "Open in Scoped Blockly ↗",
+        action: () => openNodeInScopedBlockly(datum.id, { exactContainer: true }),
+      });
+      if (!datum.isLeaf && datum.children.length > 0) {
+        items.push({
+          id: "zoom-in",
+          label: "Zoom into container",
+          action: () => {
+            treemapZoomRootId = datum.id;
+            pulseCrumbId = datum.id;
+            renderTreemapAndModeBar();
+            refreshMappingSpecView(canonicalBlocklyState);
+            treemapRenderer?.animateZoom("in");
+          },
+        });
+        items.push({
+          id: "toggle-collapse",
+          label: helpers.isCollapsed ? "Expand container" : "Collapse container",
+          action: () => helpers.toggleCollapse(),
+        });
+      }
+
+      if (aiChat) {
+        items.push({
+          id: "ask-ai",
+          label: uiChrome().treemapAskAi,
+          separatorBefore: true,
+          action: () => sendDatumToAiChat(datum),
+        });
+      }
+
+      const valueUpper = (datum.valueRmType || "").toUpperCase();
+      const templateUpper = (datum.templateValueRmType || "").toUpperCase();
+      if (!isSynthetic && isValueLeaf && (templateUpper === "DV_TEXT" || valueUpper === "DV_TEXT")) {
+        const nextRm = valueUpper === "DV_CODED_TEXT" ? "DV_TEXT" : "DV_CODED_TEXT";
+        items.push({
+          id: "switch-text-type",
+          label: nextRm === "DV_CODED_TEXT"
+            ? uiChrome().useCodedText
+            : uiChrome().usePlainText,
+          action: () => {
+            const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+            const next = switchTextSlotRmTypeInJson(doc, datum.id, nextRm);
+            updateCanonicalStateAndSync(next, { summary: `Switch ${datum.label} to ${nextRm}` });
+          },
+        });
+      }
+
+      const hasAiTarget = datum.hasAiDraft || (!isValueLeaf && datum.counts.aiDraftLeaves > 0);
+      if (hasAiTarget) {
+        const bulk = !isValueLeaf;
+        items.push({
+          id: "accept-ai",
+          label: bulk
+            ? `✓ Accept ${datum.counts.aiDraftLeaves} AI draft(s)`
+            : uiChrome().treemapAccept,
+          action: () => {
+            const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+            const next = acceptAiSuggestion(doc, datum.id, { recursive: bulk });
+            updateCanonicalStateAndSync(next, { summary: `Accept AI on ${datum.label}` });
+          },
+        });
+        items.push({
+          id: "reject-ai",
+          label: bulk
+            ? `✕ Reject ${datum.counts.aiDraftLeaves} AI draft(s)`
+            : uiChrome().treemapReject,
+          action: () => {
+            const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+            const next = rejectAiSuggestion(doc, datum.id, { recursive: bulk });
+            updateCanonicalStateAndSync(next, { summary: `Reject AI on ${datum.label}` });
+          },
+        });
+      }
+
+      if (isValueLeaf && (datum.status === "mapped" || datum.status === "ai-draft" || Boolean(datum.mappingSummary))) {
+        items.push({
+          id: "clear-mapping",
+          label: "Clear mapping",
+          action: () => {
+            const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+            const next = clearMapping(doc, datum.id);
+            updateCanonicalStateAndSync(next, { summary: `Clear mapping on ${datum.label}` });
+          },
+        });
+      }
+
+      if (!isRoot && !isSynthetic) {
+        items.push({
+          id: "duplicate-block",
+          label: "Duplicate block",
+          separatorBefore: true,
+          action: () => {
+            const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+            const { doc: next, duplicatedId } = duplicateBlockInJson(doc, datum.id);
+            treemapSelectedBlockId = duplicatedId;
+            updateCanonicalStateAndSync(next, { summary: `Duplicate ${datum.label}` });
+          },
+        });
+        items.push({
+          id: "delete-block",
+          label: "Delete block",
+          shortcut: "Del",
+          danger: true,
+          action: () => {
+            const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+            const next = deleteBlockInJson(doc, datum.id);
+            if (treemapZoomRootId === datum.id) treemapZoomRootId = null;
+            if (treemapSelectedBlockId === datum.id) treemapSelectedBlockId = null;
+            updateCanonicalStateAndSync(next, { summary: `Delete ${datum.label}` });
+          },
+        });
+      }
+
+      treemapContextMenu.open(datum, coords, items);
+    },
   });
 
   treemapPopover = createTreemapInlinePopover(hostEl, {
@@ -3316,36 +3540,7 @@ function initTreemapUi(): void {
       });
     },
     onAskAiChat: (datum, { existingPath, candidates }) => {
-      if (!aiChat) return;
-      const s = controller.getState();
-      const rmType = datum.valueRmType || datum.rmType;
-      const trail = canonicalDocIndex
-        ? buildBreadcrumbTrail(canonicalDocIndex, datum.id).slice(1, -1).map((n) => n.label)
-        : [];
-      const ctxPart = trail.length ? ` under ${trail.join(" › ")}` : "";
-      const lines = [
-        `Help me map target field "${datum.label}" (${rmType}${ctxPart}).`,
-      ];
-      if (existingPath) {
-        lines.push(`Current mapping: ${existingPath}`);
-      }
-      if (candidates.length > 0) {
-        const top = candidates
-          .slice(0, 3)
-          .map((c) => `${c.sourcePath} (${c.likelihoodPct}%)`)
-          .join(", ");
-        lines.push(`Candidate source fields: ${top}`);
-      }
-      lines.push("Suggest the best source path or transformation and explain briefly.");
-      aiChat.prefill(lines.join("\n") + "\n");
-      aiChat.addChip({
-        kind: "target",
-        label: datum.label,
-        filename: s.templateFilename || undefined,
-        slotId: datum.slotId || datum.id,
-        path: datum.slotId || datum.label,
-        rmType,
-      });
+      sendDatumToAiChat(datum, { existingPath, candidates });
     },
     onApplyPatch: (nextDoc, summary) => {
       updateCanonicalStateAndSync(nextDoc, { summary });
@@ -6778,32 +6973,6 @@ function installAddToAiChatMenus(): void {
       menu.style.top = `${Math.min(ev.clientY, globalThis.innerHeight - 40)}px`;
     });
   }
-
-  const treemapHostEl = document.getElementById("treemap-host");
-  bindTouchLongPress(treemapHostEl, ".tm-tile");
-  treemapHostEl?.addEventListener("contextmenu", (ev) => {
-    const tile = (ev.target as Element | null)?.closest?.(".tm-tile");
-    if (!(tile instanceof HTMLElement)) return;
-    const blockId = tile.dataset.blockId ?? "";
-    const indexed = blockId ? canonicalDocIndex?.nodes.get(blockId) : undefined;
-    const label = indexed?.label || tile.dataset.label || tile.querySelector(".tm-title")?.textContent?.trim() || "";
-    const slotId = indexed?.slotId || tile.dataset.slotId || blockId;
-    const rmType = indexed?.valueRmType || indexed?.rmType || tile.dataset.rmType || "";
-    if (!label && !slotId) return;
-    ev.preventDefault();
-    pending = {
-      kind: "target",
-      label: label || slotId,
-      filename: controller.getState().templateFilename || undefined,
-      slotId: slotId || undefined,
-      path: slotId || label,
-      rmType: rmType || undefined,
-    };
-    item.textContent = uiChrome().addToAiChat;
-    menu.hidden = false;
-    menu.style.left = `${Math.min(ev.clientX, globalThis.innerWidth - 200)}px`;
-    menu.style.top = `${Math.min(ev.clientY, globalThis.innerHeight - 40)}px`;
-  });
 }
 
 document.getElementById("ai-credentials-cancel")?.addEventListener("click", () => {
