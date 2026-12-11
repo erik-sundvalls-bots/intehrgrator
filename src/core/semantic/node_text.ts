@@ -1,8 +1,9 @@
 /**
  * Node metadata serialization and EmbeddingGemma prompt formatting (#399).
  *
- * Pure TypeScript (zero DOM/network deps) so serialization, language priority,
- * and schema corpus hashing are unit-tested directly in Deno.
+ * Pure TypeScript (zero DOM/network deps) so hierarchical parent qualification,
+ * openEHR boilerplate stripping, narrative description distillation, language
+ * priority, and corpus hashing are unit-tested directly in Deno.
  */
 
 export interface SemanticNodeInput {
@@ -16,8 +17,10 @@ export interface SemanticNodeInput {
   localizedLabels?: Readonly<Record<string, string>>;
   /** Optional clinical parent labels from root toward this node. */
   parentLabels?: readonly string[];
-  /** Optional openEHR RM type or schema datatype (e.g. `DV_QUANTITY`, `string`). */
+  /** Optional openEHR RM type or schema datatype (e.g. `DV_QUANTITY`, `integer`). */
   rmType?: string;
+  /** Optional constrained units (e.g. `["/min"]`, `["mm[Hg]"]`, `["kg"]`). */
+  units?: readonly string[];
   /** Optional archetype description / schema documentation / annotations. */
   description?: string;
   /** Optional sample values from loaded Example Instance(s). */
@@ -29,14 +32,263 @@ export interface SerializedSemanticNode {
   text: string;
   /** Official EmbeddingGemma document prompt: `title: <title> | text: <text>`. */
   documentPrompt: string;
+  /** Nearest non-boilerplate clinical parent label, if any. */
+  nearestParent?: string;
+  /** Outer clinical ancestors above `nearestParent`. */
+  clinicalParents: string[];
 }
 
-const MAX_DESCRIPTION_CHARS = 240;
+export interface HierarchicalMappingQueries {
+  /** Primary parent-qualified leaf retrieval query. */
+  qualifiedQuery: string;
+  /** Secondary clinical-parent concept query for nested-target ↔ flat-source matching. */
+  parentConceptQuery?: string;
+  /** True when the leaf label itself is generic (e.g. `Rate`, `Value`, `Result`). */
+  isGenericLeaf: boolean;
+  /** Nearest non-boilerplate clinical parent label, if any. */
+  nearestParent?: string;
+}
+
+const MAX_DESCRIPTION_CHARS = 150;
 const MAX_SAMPLE_VALUES = 4;
 const MAX_SAMPLE_VALUE_CHARS = 48;
 
+/**
+ * openEHR / schema structural wrapper labels that carry no clinical semantics
+ * and otherwise separate a leaf (e.g. `Rate`) from its true clinical parent
+ * (`Pulse/Heart beat`).
+ */
+const STRUCTURAL_WRAPPER_LABELS = new Set([
+  "history",
+  "event series",
+  "any event",
+  "any point in time event",
+  "any interval event",
+  "point event",
+  "interval event",
+  "structure",
+  "tree",
+  "item tree",
+  "item list",
+  "item single",
+  "item table",
+  "list",
+  "data",
+  "state",
+  "protocol",
+  "items",
+  "content",
+  "context",
+  "other context",
+  "ad hoc heading",
+  "rubrik",
+  "element",
+  "cluster",
+  "section",
+  "observation",
+  "evaluation",
+  "instruction",
+  "action",
+  "admin entry",
+  "composition",
+  "properties",
+  "root",
+]);
+
+/**
+ * Generic measurement/attribute leaf labels whose clinical meaning depends
+ * primarily on their owning archetype/parent container (e.g. `Pulse → Rate`,
+ * `Respiration → Rate`, `Body weight → Weight/Value`).
+ */
+const GENERIC_CLINICAL_LEAVES = new Set([
+  "rate",
+  "value",
+  "magnitude",
+  "result",
+  "measurement",
+  "measure",
+  "level",
+  "score",
+  "count",
+  "amount",
+  "quantity",
+  "number",
+  "reading",
+  "text",
+  "name",
+  "label",
+  "code",
+  "status",
+  "state",
+  "comment",
+  "description",
+  "note",
+  "notes",
+  "date",
+  "time",
+  "timestamp",
+  "date time",
+  "datetime",
+  "presence",
+  "present",
+  "finding",
+  "summary",
+  "unit",
+  "units",
+  // Swedish / Nordic equivalents
+  "varde",
+  "värde",
+  "frekvens",
+  "resultat",
+  "niva",
+  "nivå",
+  "antal",
+  "mangd",
+  "mängd",
+  "kommentar",
+  "beskrivning",
+  "anteckning",
+  "datum",
+  "tid",
+  "tidpunkt",
+  "enhet",
+]);
+
 function cleanFragment(raw: string | undefined): string {
   return (raw ?? "").replace(/\s+/g, " ").trim();
+}
+
+function normalizeWordKey(raw: string): string {
+  return cleanFragment(raw)
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+/** Strip structural RM wrapper labels (`History`, `Any event`, `Structure`, …) from ancestors. */
+export function filterClinicalParents(parentLabels?: readonly string[]): string[] {
+  if (!parentLabels?.length) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of parentLabels) {
+    const cleaned = cleanFragment(raw);
+    if (!cleaned) continue;
+    const key = normalizeWordKey(cleaned);
+    if (STRUCTURAL_WRAPPER_LABELS.has(key)) continue;
+    if (/^at\d+(?:\.\d+)*$/i.test(key)) continue;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+  }
+  return out;
+}
+
+/** True when `label` is a generic measurement/attribute leaf name (`Rate`, `Value`, …). */
+export function isGenericClinicalLeaf(label: string): boolean {
+  const key = normalizeWordKey(label);
+  if (!key) return false;
+  return GENERIC_CLINICAL_LEAVES.has(key);
+}
+
+/**
+ * Distill an openEHR archetype or schema narrative description into a crisp,
+ * high-signal single-sentence clue while discarding `@ internal @` boilerplate
+ * and secondary caveat/example paragraphs that add semantic noise.
+ */
+export function distillClinicalDescription(
+  raw: string | undefined,
+  label?: string,
+): string | undefined {
+  let cleaned = cleanFragment(raw);
+  if (!cleaned) return undefined;
+  const lower = cleaned.toLowerCase();
+  if (
+    lower === "*" ||
+    lower === "-" ||
+    lower === "@ internal @" ||
+    lower === "unknown" ||
+    lower === "no description" ||
+    lower === "none"
+  ) {
+    return undefined;
+  }
+  if (label && lower === cleanFragment(label).toLowerCase()) {
+    return undefined;
+  }
+
+  // Drop trailing boilerplate/example clauses that often mention unrelated concepts.
+  const caveatCut = cleaned.search(
+    /\s+(?:for\s+example\b|e\.g\.\b|comment\s*:|note\s*:|not\s+to\s+be\s+used\b|this\s+data\s+element\s+is\b|use\s+to\s+record\s+additional\b)/i,
+  );
+  if (caveatCut > 24) {
+    cleaned = cleaned.slice(0, caveatCut).trim();
+  }
+
+  // Keep only the first definitional sentence so multi-paragraph archetype prose doesn't dilute the vector.
+  const firstSentence = /^(.+?[.!?])(?:\s+|$)/.exec(cleaned);
+  if (firstSentence && firstSentence[1]!.length >= 16) {
+    cleaned = firstSentence[1]!.trim();
+  }
+
+  if (cleaned.length > MAX_DESCRIPTION_CHARS) {
+    cleaned = `${cleaned.slice(0, MAX_DESCRIPTION_CHARS - 1).trimEnd()}…`;
+  }
+  return cleaned || undefined;
+}
+
+/** Translate openEHR RM / JSON Schema datatype names into natural language hints. */
+export function humanizeDatatype(rmType?: string): string | undefined {
+  const raw = cleanFragment(rmType);
+  if (!raw) return undefined;
+  const upper = raw.toUpperCase();
+  if (upper === "DV_QUANTITY") return "numeric quantity";
+  if (upper === "DV_COUNT") return "integer count";
+  if (upper === "DV_PROPORTION") return "numeric proportion";
+  if (upper === "DV_ORDINAL" || upper === "DV_SCALE") return "ordinal score";
+  if (upper === "DV_DATE_TIME") return "date time";
+  if (upper === "DV_DATE") return "date";
+  if (upper === "DV_TIME") return "time";
+  if (upper === "DV_DURATION") return "duration";
+  if (upper === "DV_BOOLEAN") return "boolean";
+  if (upper === "DV_CODED_TEXT" || upper === "CODE_PHRASE") return "coded text";
+  if (upper === "DV_TEXT") return "text";
+  if (upper === "DV_IDENTIFIER") return "identifier";
+  if (upper === "INTEGER" || upper === "NUMBER" || upper === "FLOAT" || upper === "DOUBLE" || upper === "DECIMAL") {
+    return "numeric";
+  }
+  if (upper === "BOOLEAN") return "boolean";
+  if (upper === "STRING") return "text";
+  if (upper === "ELEMENT" || upper === "OBJECT" || upper === "ARRAY") return undefined;
+  return raw;
+}
+
+/** Format human-readable source path segments while omitting noisy openEHR slot/at-code paths. */
+function cleanReadablePath(rawPath: string, title: string): string | undefined {
+  const path = cleanFragment(rawPath);
+  if (!path) return undefined;
+  // Raw openEHR slot paths (`template//content[openEHR-EHR-...]/data/at0002/...`) are pure noise for embeddings.
+  if (/openEHR-EHR-|\/\/content|\/at\d{3,}/i.test(path)) return undefined;
+  // Convert camelCase / snake_case JSONPath or XPath into readable words.
+  const human = path
+    .replace(/^\$\.?/, "")
+    .replace(/\[[^\]]*\]/g, "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[/.]+/g, " > ")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!human || human.toLowerCase() === title.toLowerCase()) return undefined;
+  return human;
+}
+
+/** True when `label` already contains the significant clinical words of `parent`. */
+function labelMentionsParent(label: string, parent: string): boolean {
+  const normLabel = normalizeWordKey(label);
+  const parentWords = normalizeWordKey(parent)
+    .split(/[^a-z0-9åäöüñç]+/i)
+    .filter((w) => w.length >= 3);
+  if (parentWords.length === 0) return true;
+  return parentWords.some((w) => normLabel.includes(w));
 }
 
 /** Order localized labels according to workspace language priority, deduplicated. */
@@ -72,8 +324,8 @@ function orderedLocalizedLabels(
 }
 
 /**
- * Turn a Source or Target schema node into a concise metadata string and
- * EmbeddingGemma document prompt (`title: <title> | text: <body>`).
+ * Turn a Source or Target schema node into a concise, hierarchically qualified
+ * metadata string and EmbeddingGemma document prompt (`title: <title> | text: <body>`).
  */
 export function serializeNodeForEmbedding(
   node: SemanticNodeInput,
@@ -84,33 +336,54 @@ export function serializeNodeForEmbedding(
     node.localizedLabels,
     languagePriority,
   );
-  const title = labels[0] || cleanFragment(node.path) || "none";
-  const parts: string[] = [];
+  const baseLabel = labels[0] || cleanFragment(node.path) || "none";
+  const clinicalParents = filterClinicalParents(node.parentLabels);
+  const nearestParent = clinicalParents.length > 0
+    ? clinicalParents[clinicalParents.length - 1]
+    : undefined;
+  const outerParents = clinicalParents.slice(0, -1);
 
-  if (labels.length > 0) {
-    parts.push(labels.join(" / "));
+  // Qualify the lead concept with its nearest clinical parent when the leaf
+  // doesn't already mention it (e.g. `Pulse/Heart beat — Rate`, `vitals — pulse`).
+  const title = nearestParent && !labelMentionsParent(baseLabel, nearestParent)
+    ? `${nearestParent} — ${baseLabel}`
+    : baseLabel;
+
+  const parts: string[] = [];
+  if (labels.length > 1) {
+    parts.push(
+      nearestParent && !labelMentionsParent(baseLabel, nearestParent)
+        ? `${nearestParent} — ${labels.join(" / ")}`
+        : labels.join(" / "),
+    );
+  } else {
+    parts.push(title);
   }
-  const parents = (node.parentLabels ?? [])
-    .map(cleanFragment)
-    .filter(Boolean);
-  if (parents.length > 0) {
-    parts.push(`context: ${parents.join(" > ")}`);
+
+  if (outerParents.length > 0) {
+    parts.push(`context: ${outerParents.join(" > ")}`);
   }
-  const rmType = cleanFragment(node.rmType);
-  if (rmType) {
-    parts.push(`type: ${rmType}`);
+
+  const units = (node.units ?? []).map(cleanFragment).filter(Boolean).slice(0, 4);
+  if (units.length > 0) {
+    parts.push(`units: ${units.join(", ")}`);
   }
-  const path = cleanFragment(node.path);
-  if (path && path.toLowerCase() !== title.toLowerCase()) {
-    parts.push(`path: ${path}`);
-  }
-  const desc = cleanFragment(node.description);
+
+  const desc = distillClinicalDescription(node.description, baseLabel);
   if (desc) {
-    const clipped = desc.length > MAX_DESCRIPTION_CHARS
-      ? `${desc.slice(0, MAX_DESCRIPTION_CHARS - 1)}…`
-      : desc;
-    parts.push(clipped);
+    parts.push(desc);
   }
+
+  const dtype = humanizeDatatype(node.rmType);
+  if (dtype) {
+    parts.push(`type: ${dtype}`);
+  }
+
+  const readablePath = cleanReadablePath(node.path, baseLabel);
+  if (readablePath && readablePath.toLowerCase() !== title.toLowerCase()) {
+    parts.push(`path: ${readablePath}`);
+  }
+
   const samples = (node.sampleValues ?? [])
     .map(cleanFragment)
     .filter(Boolean)
@@ -126,7 +399,7 @@ export function serializeNodeForEmbedding(
 
   const text = parts.join(" | ");
   const documentPrompt = `title: ${title || "none"} | text: ${text || title}`;
-  return { title, text, documentPrompt };
+  return { title, text, documentPrompt, nearestParent, clinicalParents };
 }
 
 /** Official EmbeddingGemma retrieval query prompt prefix. */
@@ -147,7 +420,43 @@ export function formatMappingQueryForEmbedding(
 }
 
 /**
- * Deterministic 64-bit FNV-1a hex fingerprint for a corpus of serialized node
+ * Build dual hierarchical EmbeddingGemma queries for a target slot:
+ * 1. `qualifiedQuery`: nearest clinical parent + leaf label + units + distilled description.
+ * 2. `parentConceptQuery`: clinical parent concept + units + datatype, enabling
+ *    nested openEHR leaves (`Pulse/Heart beat → Rate`) to match flat legacy source
+ *    keys (`$.pulse`) when datatypes agree.
+ */
+export function formatHierarchicalMappingQueries(
+  target: SemanticNodeInput,
+  languagePriority?: readonly string[],
+): HierarchicalMappingQueries {
+  const serialized = serializeNodeForEmbedding(target, languagePriority);
+  const qualifiedQuery = formatQueryForEmbedding(serialized.text || serialized.title);
+  const isGenericLeaf = isGenericClinicalLeaf(target.label);
+  const nearestParent = serialized.nearestParent;
+
+  if (!nearestParent) {
+    return { qualifiedQuery, isGenericLeaf };
+  }
+
+  const parentParts: string[] = [nearestParent];
+  const units = (target.units ?? []).map(cleanFragment).filter(Boolean).slice(0, 4);
+  if (units.length > 0) parentParts.push(`units: ${units.join(", ")}`);
+  const desc = distillClinicalDescription(target.description, target.label);
+  if (desc) parentParts.push(desc);
+  const dtype = humanizeDatatype(target.rmType);
+  if (dtype) parentParts.push(`type: ${dtype}`);
+
+  return {
+    qualifiedQuery,
+    parentConceptQuery: formatQueryForEmbedding(parentParts.join(" | ")),
+    isGenericLeaf,
+    nearestParent,
+  };
+}
+
+/**
+ * Deterministic 128-bit FNV-1a hex fingerprint for a corpus of serialized node
  * prompts + model id + truncation dimensions, used as the IndexedDB cache key.
  */
 export function hashSemanticCorpus(

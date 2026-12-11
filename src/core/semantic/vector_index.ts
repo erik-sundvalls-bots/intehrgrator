@@ -9,6 +9,7 @@ import {
   MemoryEmbeddingCache,
 } from "./idb_cache.ts";
 import {
+  formatHierarchicalMappingQueries,
   formatQueryForEmbedding,
   hashSemanticCorpus,
   type SemanticNodeInput,
@@ -318,20 +319,27 @@ export class SemanticVectorIndex {
     return await job;
   }
 
-  private async embedQuery(
-    formattedQuery: string,
+  private async embedQueries(
+    formattedQueries: readonly string[],
     onProgress?: (p: EmbeddingProgress) => void,
-  ): Promise<Float32Array> {
-    const cached = this.queryCache.get(formattedQuery);
-    if (cached) return cached;
-    const [raw] = await this.provider.embed([formattedQuery], onProgress);
-    const normalized = l2Normalize(raw!, this.provider.dims);
-    if (this.queryCache.size > 128) {
-      const firstKey = this.queryCache.keys().next().value;
-      if (firstKey !== undefined) this.queryCache.delete(firstKey);
+  ): Promise<Float32Array[]> {
+    const missing: string[] = [];
+    for (const q of formattedQueries) {
+      if (!this.queryCache.has(q) && !missing.includes(q)) missing.push(q);
     }
-    this.queryCache.set(formattedQuery, normalized);
-    return normalized;
+    if (missing.length > 0) {
+      const raws = await this.provider.embed(missing, onProgress);
+      for (let i = 0; i < missing.length; i++) {
+        const key = missing[i]!;
+        const normalized = l2Normalize(raws[i]!, this.provider.dims);
+        if (this.queryCache.size > 128) {
+          const firstKey = this.queryCache.keys().next().value;
+          if (firstKey !== undefined) this.queryCache.delete(firstKey);
+        }
+        this.queryCache.set(key, normalized);
+      }
+    }
+    return formattedQueries.map((q) => this.queryCache.get(q)!);
   }
 
   /**
@@ -354,14 +362,14 @@ export class SemanticVectorIndex {
     const formatted = trimmed.startsWith("task:")
       ? trimmed
       : formatQueryForEmbedding(trimmed);
-    const qVec = await this.embedQuery(formatted, options?.onProgress);
+    const [qVec] = await this.embedQueries([formatted], options?.onProgress);
 
     const limit = options?.limit ?? 25;
     const minScore = options?.minScore ?? 0.22;
     const hits: SemanticSearchHit[] = [];
 
     for (let i = 0; i < scope.nodes.length; i++) {
-      const score = dotPackedRow(qVec, scope.vectors, i, scope.dims);
+      const score = dotPackedRow(qVec!, scope.vectors, i, scope.dims);
       if (score < minScore) continue;
       const node = scope.nodes[i]!;
       hits.push({
@@ -377,4 +385,119 @@ export class SemanticVectorIndex {
     hits.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
     return hits.slice(0, limit);
   }
+
+  /**
+   * Hierarchical mapping candidate search for a nested target leaf against
+   * indexed source fields (handles nested openEHR `Pulse/Heart beat → Rate`
+   * matching flat legacy keys like `$.pulse`, while keeping datatype safety so
+   * text/coded siblings like `Body site` don't falsely match numeric fields).
+   */
+  async searchHierarchical(
+    scopeKey: string,
+    target: SemanticNodeInput,
+    options?: {
+      languagePriority?: readonly string[];
+      limit?: number;
+      minScore?: number;
+      onProgress?: (p: EmbeddingProgress) => void;
+    },
+  ): Promise<SemanticSearchHit[]> {
+    const scope = this.scopes.get(scopeKey);
+    if (!scope) return [];
+
+    const hq = formatHierarchicalMappingQueries(target, options?.languagePriority);
+    const queryBatch = hq.parentConceptQuery
+      ? [hq.qualifiedQuery, hq.parentConceptQuery]
+      : [hq.qualifiedQuery];
+    const [leafVec, parentVec] = await this.embedQueries(queryBatch, options?.onProgress);
+
+    const limit = options?.limit ?? 16;
+    const minScore = options?.minScore ?? 0.14;
+    const hits: SemanticSearchHit[] = [];
+
+    for (let i = 0; i < scope.nodes.length; i++) {
+      const node = scope.nodes[i]!;
+      const simLeaf = dotPackedRow(leafVec!, scope.vectors, i, scope.dims);
+      const simParent = parentVec ? dotPackedRow(parentVec, scope.vectors, i, scope.dims) : -1;
+      const compat = datatypeCompatibility(target.rmType, node.rmType);
+
+      let score = simLeaf;
+      if (parentVec) {
+        if (hq.isGenericLeaf && compat !== "mismatch") {
+          // Generic measurement/value leaves (`Rate`, `Value`, `Result`) often map
+          // to a flat source key named after the clinical parent (`$.pulse`).
+          score = Math.max(simLeaf, simParent * 0.96, simLeaf * 0.55 + simParent * 0.45);
+        } else if (compat !== "mismatch") {
+          // Specific leaves (`Systolic`, `Body site`) keep their own meaning
+          // primary while using the parent concept as a soft disambiguator.
+          score = Math.max(simLeaf, simLeaf * 0.78 + simParent * 0.22);
+        }
+      }
+
+      if (compat === "match") {
+        score = Math.min(0.99, score + 0.05);
+      } else if (compat === "mismatch") {
+        score -= 0.06;
+      }
+
+      if (score < minScore) continue;
+      hits.push({
+        id: node.id,
+        path: node.path,
+        label: node.label,
+        rmType: node.rmType,
+        score,
+        likelihoodPct: similarityToLikelihoodPct(score),
+      });
+    }
+
+    hits.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
+    return hits.slice(0, limit);
+  }
+}
+
+type CoarseDatatype = "numeric" | "temporal" | "boolean" | "text" | "unknown";
+
+function coarseDatatypeOf(raw?: string): CoarseDatatype {
+  if (!raw) return "unknown";
+  const u = raw.trim().toUpperCase();
+  if (
+    u === "DV_QUANTITY" || u === "DV_COUNT" || u === "DV_PROPORTION" ||
+    u === "DV_ORDINAL" || u === "DV_SCALE" ||
+    u.includes("INT") || u.includes("NUM") || u.includes("DEC") || u.includes("FLOAT") || u.includes("DOUBLE")
+  ) {
+    return "numeric";
+  }
+  if (u === "DV_DATE" || u === "DV_DATE_TIME" || u === "DV_TIME" || u.includes("DATE") || u.includes("TIME")) {
+    return "temporal";
+  }
+  if (u === "DV_BOOLEAN" || u.includes("BOOL")) {
+    return "boolean";
+  }
+  if (
+    u === "DV_TEXT" || u === "DV_CODED_TEXT" || u === "CODE_PHRASE" || u === "DV_IDENTIFIER" ||
+    u.includes("STRING") || u.includes("TEXT") || u.includes("CODE")
+  ) {
+    return "text";
+  }
+  return "unknown";
+}
+
+/**
+ * Coarse compatibility between a target RM type and a source schema type.
+ * JSON timestamps often arrive as `string`, so `temporal ↔ text` is neutral
+ * rather than a mismatch; `numeric ↔ text` and `numeric ↔ boolean` are mismatches.
+ */
+export function datatypeCompatibility(
+  targetRmType?: string,
+  sourceType?: string,
+): "match" | "mismatch" | "neutral" {
+  const t = coarseDatatypeOf(targetRmType);
+  const s = coarseDatatypeOf(sourceType);
+  if (t === "unknown" || s === "unknown") return "neutral";
+  if (t === s) return "match";
+  if ((t === "temporal" && s === "text") || (t === "text" && s === "temporal")) {
+    return "neutral";
+  }
+  return "mismatch";
 }

@@ -2,7 +2,10 @@ import { assert, assertAlmostEquals, assertEquals } from "@std/assert";
 import {
   blendHybridCandidates,
   cosineSimilarity,
+  distillClinicalDescription,
   type EmbeddingProvider,
+  filterClinicalParents,
+  formatHierarchicalMappingQueries,
   formatMappingQueryForEmbedding,
   formatQueryForEmbedding,
   hashSemanticCorpus,
@@ -12,18 +15,22 @@ import {
   SemanticVectorIndex,
   serializeNodeForEmbedding,
 } from "../src/core/semantic/mod.ts";
+import { generateSkeleton } from "../src/core/skeleton/generate_skeleton.ts";
 import { filterTreemapTree, type TreemapDatum } from "../src/treemap/hierarchy.ts";
-import type { CandidateSuggestion } from "../src/treemap/lexical_match.ts";
+import {
+  type CandidateSuggestion,
+  scoreLexicalCandidates,
+} from "../src/treemap/lexical_match.ts";
 
 /**
  * Deterministic multilingual mock EmbeddingProvider for unit tests.
  * Maps clinical concept keywords in Swedish & English onto orthogonal axes in a
- * compact 8-dim vector space so cosine similarity mirrors cross-language
+ * compact 12-dim vector space so cosine similarity mirrors cross-language
  * EmbeddingGemma behavior without downloading 200 MB ONNX weights.
  */
 class ClinicalMockEmbeddingProvider implements EmbeddingProvider {
   readonly modelId = "mock/embeddinggemma-clinical";
-  readonly dims = 8;
+  readonly dims = 11;
   embedCalls = 0;
   embeddedTexts = 0;
 
@@ -36,6 +43,9 @@ class ClinicalMockEmbeddingProvider implements EmbeddingProvider {
     /\b(gestation|graviditet|edd|beräknad\s*förlossning|due\s*date|pregnancy)\b/i, // 5: pregnancy/EDD
     /\b(allerg|överkänslighet|intoleran)\b/i, // 6: allergy
     /\b(note|anteckning|comment|kommentar|free\s*text)\b/i, // 7: clinical note
+    /\b(pulse|puls|heart\s*beat|heart\s*rate|hjärtfrekvens|beats\s*per\s*minute)\b/i, // 8: pulse/heart beat
+    /\b(respiration|breathing|andning|andningsfrekvens|respiratory)\b/i, // 9: respiration
+    /\b(position|body\s*site|sitting|lying|standing|läge|kroppsläge|anatomical)\b/i, // 10: position/site
   ];
 
   embed(texts: readonly string[]): Promise<Float32Array[]> {
@@ -56,7 +66,7 @@ class ClinicalMockEmbeddingProvider implements EmbeddingProvider {
   }
 }
 
-Deno.test("serializeNodeForEmbedding follows EmbeddingGemma prompt format and workspace language priority", () => {
+Deno.test("serializeNodeForEmbedding follows EmbeddingGemma prompt format, strips RM wrappers, and respects language priority", () => {
   const node: SemanticNodeInput = {
     id: "n1",
     path: "prenatal/body_weight/weight",
@@ -66,24 +76,30 @@ Deno.test("serializeNodeForEmbedding follows EmbeddingGemma prompt format and wo
       sv: "Kroppsvikt",
       de: "Körpergewicht",
     },
-    parentLabels: ["Measurements", "Vital signs"],
+    parentLabels: ["Measurements", "Vital signs", "History", "Any event", "Structure"],
     rmType: "DV_QUANTITY",
-    description: "Measured body mass in kilograms",
+    units: ["kg"],
+    description: "Measured body mass in kilograms. For example, exclude heavy winter clothing.",
     sampleValues: ["68.5", "72.0"],
   };
 
   const svFirst = serializeNodeForEmbedding(node, ["sv", "en"]);
-  assertEquals(svFirst.title, "Kroppsvikt");
-  assert(svFirst.documentPrompt.startsWith("title: Kroppsvikt | text: "));
-  assert(svFirst.text.includes("Kroppsvikt / Body weight / Körpergewicht"));
-  assert(svFirst.text.includes("context: Measurements > Vital signs"));
-  assert(svFirst.text.includes("type: DV_QUANTITY"));
-  assert(svFirst.text.includes("Measured body mass in kilograms"));
+  assertEquals(svFirst.nearestParent, "Vital signs");
+  assertEquals(svFirst.title, "Vital signs — Kroppsvikt");
+  assert(svFirst.documentPrompt.startsWith("title: Vital signs — Kroppsvikt | text: "));
+  assert(svFirst.text.includes("Vital signs — Kroppsvikt / Body weight / Körpergewicht"));
+  assert(svFirst.text.includes("context: Measurements"));
+  assert(!svFirst.text.includes("History"), "openEHR RM wrapper 'History' must be stripped");
+  assert(!svFirst.text.includes("Any event"), "openEHR RM wrapper 'Any event' must be stripped");
+  assert(svFirst.text.includes("units: kg"));
+  assert(svFirst.text.includes("type: numeric quantity"));
+  assert(svFirst.text.includes("Measured body mass in kilograms."));
+  assert(!svFirst.text.includes("winter clothing"), "secondary 'For example' caveat noise must be trimmed");
   assert(svFirst.text.includes("examples: 68.5, 72.0"));
 
   const enFirst = serializeNodeForEmbedding(node, ["en", "sv"]);
-  assertEquals(enFirst.title, "Body weight");
-  assert(enFirst.documentPrompt.startsWith("title: Body weight | text: "));
+  assertEquals(enFirst.title, "Vital signs — Body weight");
+  assert(enFirst.documentPrompt.startsWith("title: Vital signs — Body weight | text: "));
 
   const query = formatQueryForEmbedding("kroppsvikt");
   assertEquals(query, "task: search result | query: kroppsvikt");
@@ -91,7 +107,7 @@ Deno.test("serializeNodeForEmbedding follows EmbeddingGemma prompt format and wo
   const mappingQuery = formatMappingQueryForEmbedding(node, ["sv", "en"]);
   assert(mappingQuery.startsWith("task: search result | query: "));
   assert(mappingQuery.includes("Kroppsvikt"));
-  assert(mappingQuery.includes("DV_QUANTITY"));
+  assert(mappingQuery.includes("numeric quantity"));
 });
 
 Deno.test("l2Normalize truncates to MRL target dims and normalizes unit length", () => {
@@ -296,3 +312,141 @@ Deno.test("filterTreemapTree supports semantic and hybrid search modes with sema
   assertEquals(byId.get("w1")?.semanticScorePct, 92);
   assertEquals(byId.get("s1")?.semanticScorePct, undefined);
 });
+
+Deno.test("distillClinicalDescription & filterClinicalParents keep clinical clues while discarding openEHR boilerplate", () => {
+  assertEquals(
+    filterClinicalParents([
+      "Vital signs",
+      "Pulse/Heart beat",
+      "History",
+      "Any event",
+      "Structure",
+      "at0001",
+    ]),
+    ["Vital signs", "Pulse/Heart beat"],
+  );
+
+  assertEquals(distillClinicalDescription("@ internal @", "History"), undefined);
+  assertEquals(distillClinicalDescription("*", "Rate"), undefined);
+  assertEquals(distillClinicalDescription("Rate", "Rate"), undefined);
+  assertEquals(
+    distillClinicalDescription(
+      "The rate of the pulse or heart beat, measured in beats per minute. Comment: Record irregularity separately.",
+      "Rate",
+    ),
+    "The rate of the pulse or heart beat, measured in beats per minute.",
+  );
+
+  const hq = formatHierarchicalMappingQueries({
+    id: "rate1",
+    path: "simple-diagnose-and-vitals//content[openEHR-EHR-SECTION.adhoc.v1]/items[openEHR-EHR-OBSERVATION.pulse.v2]/data/at0002/events/at0003/data/at0001/items/at0004/value/value/value",
+    label: "Rate",
+    parentLabels: ["Vital signs", "Pulse/Heart beat", "History", "Any event", "Structure"],
+    rmType: "DV_QUANTITY",
+    units: ["/min"],
+    description: "The rate of the pulse or heart beat, measured in beats per minute.",
+  });
+  assertEquals(hq.isGenericLeaf, true);
+  assertEquals(hq.nearestParent, "Pulse/Heart beat");
+  assert(hq.qualifiedQuery.includes("Pulse/Heart beat — Rate"));
+  assert(hq.qualifiedQuery.includes("units: /min"));
+  assert(!hq.qualifiedQuery.includes("openEHR-EHR-OBSERVATION"), "raw openEHR slot path noise must be omitted");
+  assert(hq.parentConceptQuery?.includes("Pulse/Heart beat"));
+});
+
+Deno.test("Hierarchical semantic + lexical search ranks $.pulse #1 for Pulse/Heart beat -> Rate while protecting Body site and Respiration -> Rate", async () => {
+  const provider = new ClinicalMockEmbeddingProvider();
+  const index = new SemanticVectorIndex(provider, new MemoryEmbeddingCache());
+
+  const dummyBpSource: SemanticNodeInput[] = [
+    { id: "$.patientId", path: "$.patientId", label: "patientId", rmType: "string", description: "Unique identifier for the patient." },
+    { id: "$.timestamp", path: "$.timestamp", label: "timestamp", rmType: "string", description: "The date and time when the measurement was taken." },
+    { id: "$.systolic", path: "$.systolic", label: "systolic", rmType: "integer", description: "Systolic blood pressure in mmHg." },
+    { id: "$.diastolic", path: "$.diastolic", label: "diastolic", rmType: "integer", description: "Diastolic blood pressure in mmHg." },
+    { id: "$.pulse", path: "$.pulse", label: "pulse", rmType: "integer", sampleValues: ["72"] },
+    { id: "$.bodyPosition", path: "$.bodyPosition", label: "bodyPosition", rmType: "string", description: "The position of the patient during measurement." },
+    { id: "$.respiratoryRate", path: "$.respiratoryRate", label: "respiratoryRate", rmType: "integer", description: "Breathing rate per minute." },
+  ];
+  await index.ensureIndexed("dummy-bp", dummyBpSource, ["en"]);
+
+  // 1. Nested openEHR `Pulse/Heart beat → Rate` (DV_QUANTITY) matches flat `$.pulse` #1
+  //    even when `$.pulse` has NO description at all!
+  const pulseRateTarget: SemanticNodeInput = {
+    id: "pulse_rate",
+    path: "simple-diagnose-and-vitals//content[openEHR-EHR-SECTION.adhoc.v1]/items[openEHR-EHR-OBSERVATION.pulse.v2]/data/at0002/events/at0003/data/at0001/items/at0004/value/value/value",
+    label: "Rate",
+    parentLabels: ["Vital signs", "Pulse/Heart beat", "History", "Any event", "Structure"],
+    rmType: "DV_QUANTITY",
+    units: ["/min"],
+    description: "The rate of the pulse or heart beat, measured in beats per minute.",
+  };
+  const pulseHits = await index.searchHierarchical("dummy-bp", pulseRateTarget, { languagePriority: ["en"] });
+  assertEquals(pulseHits[0]?.path, "$.pulse", "Semantic searchHierarchical must rank $.pulse #1 for Pulse/Heart beat -> Rate");
+
+  // 2. Lexical matcher ALSO finds `$.pulse` via parent-concept matching (so Hybrid agrees as 🧠 Hyb).
+  const lexicalHits = scoreLexicalCandidates(
+    {
+      label: "Rate",
+      contextLabels: ["Vital signs", "Pulse/Heart beat", "History", "Any event", "Structure"],
+      rmType: "DV_QUANTITY",
+    },
+    dummyBpSource.map((n) => ({ path: n.path, label: n.label, type: n.rmType, description: n.description })),
+  );
+  assertEquals(lexicalHits[0]?.sourcePath, "$.pulse", "Lexical parent-concept match must rank $.pulse #1 for Pulse/Heart beat -> Rate");
+  assert(lexicalHits[0]!.reason?.includes("Pulse/Heart beat"));
+
+  // 3. Sibling `Pulse/Heart beat → Body site` (DV_CODED_TEXT) must prefer `$.bodyPosition` over numeric `$.pulse`.
+  const bodySiteTarget: SemanticNodeInput = {
+    id: "pulse_body_site",
+    path: "simple-diagnose-and-vitals//items[openEHR-EHR-OBSERVATION.pulse.v2]/protocol/items/at1037",
+    label: "Body site",
+    parentLabels: ["Vital signs", "Pulse/Heart beat", "Protocol"],
+    rmType: "DV_CODED_TEXT",
+    description: "Body site where the pulse or heart beat were observed.",
+  };
+  const siteHits = await index.searchHierarchical("dummy-bp", bodySiteTarget, { languagePriority: ["en"] });
+  assertEquals(siteHits[0]?.path, "$.bodyPosition", "Body site (DV_CODED_TEXT) should rank $.bodyPosition ahead of numeric $.pulse");
+
+  // 4. Sibling `Respiration → Rate` must rank `$.respiratoryRate` #1 (not `$.pulse`).
+  const respRateTarget: SemanticNodeInput = {
+    id: "resp_rate",
+    path: "simple-diagnose-and-vitals//items[openEHR-EHR-OBSERVATION.respiration.v2]/data/at0002/events/at0003/data/at0001/items/at0004",
+    label: "Rate",
+    parentLabels: ["Vital signs", "Respiration", "History", "Any event", "Structure"],
+    rmType: "DV_QUANTITY",
+    units: ["/min"],
+    description: "The frequency of spontaneous breathing.",
+  };
+  const respHits = await index.searchHierarchical("dummy-bp", respRateTarget, { languagePriority: ["en"] });
+  assertEquals(respHits[0]?.path, "$.respiratoryRate", "Respiration -> Rate must rank $.respiratoryRate #1");
+});
+
+Deno.test("generateSkeleton extracts openEHR archetypeDescription while stripping @ internal @ boilerplate", async () => {
+  const optXml = await Deno.readTextFile("test/fixtures/simple-diagnose-and-vitals.opt");
+  const { skeleton } = generateSkeleton(optXml);
+
+  const flat: Array<{ slotId: string; label: string; desc?: string }> = [];
+  const walk = (nodes: typeof skeleton) => {
+    for (const n of nodes) {
+      flat.push({ slotId: n.slotId, label: n.label, desc: n.archetypeDescription });
+      if (n.children?.length) walk(n.children);
+    }
+  };
+  walk(skeleton);
+
+  const pulseRate = flat.find((n) => n.slotId.includes("OBSERVATION.pulse") && n.label === "Rate");
+  assert(
+    pulseRate?.desc?.toLowerCase().includes("beats per minute"),
+    `expected Pulse Rate archetypeDescription with beats per minute, got: ${pulseRate?.desc}`,
+  );
+
+  const respRate = flat.find((n) => n.slotId.includes("OBSERVATION.respiration") && n.label === "Rate");
+  assert(
+    respRate?.desc?.toLowerCase().includes("breathing"),
+    `expected Respiration Rate archetypeDescription with breathing, got: ${respRate?.desc}`,
+  );
+
+  const hasInternalBoilerplate = flat.some((n) => n.desc?.includes("@ internal @"));
+  assertEquals(hasInternalBoilerplate, false, "@ internal @ boilerplate must never appear in archetypeDescription");
+});
+
