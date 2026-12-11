@@ -1,14 +1,19 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertThrows } from "@std/assert";
 import {
   acceptAiSuggestion,
   clearMapping,
+  deleteBlockInJson,
+  duplicateBlockInJson,
   isComplexMapping,
+  readLeafMappingFromJson,
   rejectAiSuggestion,
+  setCodedTextSourceBinding,
   setFieldInBlocklyJson,
   setLiteralValue,
   setSimpleExpression,
   setSourceBinding,
   setTerminologyBinding,
+  switchTextSlotRmTypeInJson,
 } from "@intehrgrator/core/json_patch_helpers.ts";
 import {
   type BlocklyWorkspaceJson,
@@ -419,3 +424,132 @@ Deno.test("json_patch_helpers: openEHR ELEMENT null_flavour supports capability 
   assertEquals(readLeafMappingFromJson(cleared, "el_bp"), { kind: "empty", units: "mm[Hg]" });
   assertEquals(indexDocument(cleared).nodes.get("el_bp")?.status, "mandatory-missing");
 });
+
+Deno.test("switchTextSlotRmTypeInJson, setCodedTextSourceBinding, and indexDocument keep DV_CODED_TEXT visible on DV_TEXT slots", () => {
+  const doc: BlocklyWorkspaceJson = {
+    blocks: {
+      languageVersion: 0,
+      blocks: [
+        {
+          type: "composition",
+          id: "comp_1",
+          fields: { NAME: "Vitals", RM_TYPE: "COMPOSITION" },
+          inputs: {
+            ATTR_content: {
+              block: {
+                type: "element",
+                id: "el_diag",
+                fields: {
+                  NAME: "Problem/Diagnosis name",
+                  VALUE_RM_TYPE: "DV_TEXT",
+                  SLOT_ID: "vitals//diag/value",
+                  MANDATORY: "1",
+                },
+                inputs: {
+                  VALUE: {
+                    block: {
+                      type: "dv_text",
+                      id: "dv_1",
+                      fields: { NAME: "Text", RM_TYPE: "DV_TEXT", SLOT_ID: "vitals//diag/value" },
+                      inputs: {
+                        FLD_value: {
+                          block: { type: "source_query", id: "sq_1", fields: { EXPRESSION: "$.diagnosis.display" } },
+                        },
+                      },
+                    },
+                  },
+                },
+                next: {
+                  block: {
+                    type: "element",
+                    id: "el_locked_coded",
+                    fields: { NAME: "Position", VALUE_RM_TYPE: "DV_CODED_TEXT" },
+                    inputs: {
+                      VALUE: {
+                        block: { type: "dv_coded_text", id: "dv_2", fields: { NAME: "Coded Text", RM_TYPE: "DV_CODED_TEXT" } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    },
+  };
+
+  // Switch template DV_TEXT slot to DV_CODED_TEXT -> preserves FLD_value, adds code_phrase, keeps templateValueRmType = DV_TEXT.
+  const coded = switchTextSlotRmTypeInJson(doc, "el_diag", "DV_CODED_TEXT");
+  const idxCoded = indexDocument(coded);
+  assertEquals(idxCoded.nodes.get("el_diag")?.valueRmType, "DV_CODED_TEXT");
+  assertEquals(idxCoded.nodes.get("el_diag")?.templateValueRmType, "DV_TEXT");
+
+  // Bind dynamic code_string and constant terminology_id without losing display text.
+  const bound = setCodedTextSourceBinding(coded, "el_diag", {
+    valueExpr: "$.diagnosis.display",
+    codeExpr: "$.diagnosis.code",
+    terminologyExpr: "ICD-10",
+  });
+  assertEquals(readLeafMappingFromJson(bound, "el_diag"), {
+    kind: "source",
+    sourcePath: "$.diagnosis.display",
+    codeSourcePath: "$.diagnosis.code",
+    codeSystem: "ICD-10",
+  });
+
+  // Switch back to DV_TEXT -> preserves FLD_value and reports DV_TEXT again.
+  const backPlain = switchTextSlotRmTypeInJson(bound, "el_diag", "DV_TEXT");
+  assertEquals(indexDocument(backPlain).nodes.get("el_diag")?.valueRmType, "DV_TEXT");
+  assertEquals(readLeafMappingFromJson(backPlain, "el_diag"), {
+    kind: "source",
+    sourcePath: "$.diagnosis.display",
+  });
+
+  // Template-mandated DV_CODED_TEXT slot cannot be downgraded to DV_TEXT.
+  assertThrows(() => switchTextSlotRmTypeInJson(doc, "el_locked_coded", "DV_TEXT"));
+});
+
+Deno.test("deleteBlockInJson heals statement chains (refusing root) and duplicateBlockInJson clones with fresh IDs", () => {
+  const doc: BlocklyWorkspaceJson = {
+    blocks: {
+      languageVersion: 0,
+      blocks: [
+        {
+          type: "composition",
+          id: "comp_root",
+          fields: { NAME: "Vitals", RM_TYPE: "COMPOSITION" },
+          inputs: {
+            ATTR_content: {
+              block: {
+                type: "element",
+                id: "el_1",
+                fields: { NAME: "First", VALUE_RM_TYPE: "DV_TEXT" },
+                next: {
+                  block: {
+                    type: "element",
+                    id: "el_2",
+                    fields: { NAME: "Second", VALUE_RM_TYPE: "DV_TEXT" },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    },
+  };
+
+  assertThrows(() => deleteBlockInJson(doc, "comp_root"));
+
+  const { doc: duped, duplicatedId } = duplicateBlockInJson(doc, "el_1");
+  assert(duplicatedId !== "el_1");
+  const idxDup = indexDocument(duped);
+  assertEquals(idxDup.nodes.get("comp_root")?.children, ["el_1", duplicatedId, "el_2"]);
+
+  const afterDel = deleteBlockInJson(duped, "el_1");
+  const idxAfterDel = indexDocument(afterDel);
+  assertEquals(idxAfterDel.nodes.get("comp_root")?.children, [duplicatedId, "el_2"]);
+  assertEquals(idxAfterDel.nodes.has("el_1"), false);
+});
+

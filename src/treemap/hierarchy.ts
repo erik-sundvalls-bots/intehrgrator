@@ -29,6 +29,8 @@ export interface TreemapDatum {
   label: string;
   rmType: string;
   valueRmType: string;
+  /** Original template value RM type (e.g. `DV_TEXT` even when specialized to `DV_CODED_TEXT`). */
+  templateValueRmType?: string;
   slotId: string;
   archetypeNodeId: string;
   mandatory: boolean;
@@ -190,6 +192,7 @@ function nodeToDatum(
       label: node.label,
       rmType: node.rmType,
       valueRmType: node.valueRmType,
+      ...(node.templateValueRmType ? { templateValueRmType: node.templateValueRmType } : {}),
       slotId: node.slotId,
       archetypeNodeId: node.archetypeNodeId,
       mandatory: node.mandatory,
@@ -823,7 +826,7 @@ export function computeCascadedTreemapLayout(
   const maxDepth = options?.maxDepth ?? Infinity;
   const P = options?.cascadeOffset ?? CASCADE_OFFSET;
   const g = options?.gap ?? 3;
-  const leafMax = options?.leafMaxWidth ?? 220;
+  const leafMax = options?.leafMaxWidth ?? 260;
   const collapsedIds = options?.collapsedIds;
   const outerLayout: TreemapOuterLayout = options?.outerLayout ?? "columns";
   const openEhrTree = isOpenEhrRmType(rootDatum.rmType);
@@ -846,6 +849,8 @@ export function computeCascadedTreemapLayout(
     // on XML/JSON Schema targets, order matters at every level.
     const showOrder = !datum.isGhost && siblingCount > 1 && (!openEhrTree || depth === 1);
     const orderExtra = showOrder ? (siblingIndex >= 10 ? 18 : 14) : 0;
+    const displayLabel = treemapTileDisplayLabel(datum);
+    const pieExtra = typeof datum.semanticScorePct === "number" ? 16 : 0;
 
     if (isCollapsed) {
       const done = datum.counts.mappedLeaves + datum.counts.aiDraftLeaves;
@@ -854,7 +859,7 @@ export function computeCascadedTreemapLayout(
         maxAvailW,
         Math.max(
           64,
-          estimateTextWidth(datum.label, 10.5, true) + 34 + orderExtra +
+          estimateTextWidth(displayLabel, 10.5, true) + 34 + orderExtra + pieExtra +
             (badge ? estimateTextWidth(badge, 9.5, true) + 14 : 0),
         ),
       );
@@ -879,9 +884,14 @@ export function computeCascadedTreemapLayout(
     if (!hasKids) {
       const sub = datum.mappingSummary;
       const logicExtra = datum.logicKind ? 18 : 0;
-      const labelW = estimateTextWidth(datum.label, 10, true) + 30 + orderExtra + logicExtra;
+      const emojiExtra = openEhrTree && (datum.isEmptyContainer || Boolean(datum.valueRmType))
+        ? 20
+        : 0;
+      const aiAuthorExtra = datum.aiAuthor ? 22 : 0;
+      const labelW = estimateTextWidth(displayLabel, 10, true) + 32 + orderExtra + logicExtra +
+        emojiExtra + pieExtra + aiAuthorExtra;
       const subW = sub ? estimateTextWidth(sub, 9.5, false) + 16 : 0;
-      const w = Math.min(leafMax, Math.min(maxAvailW, Math.max(52, labelW, subW)));
+      const w = Math.min(leafMax, Math.min(maxAvailW, Math.max(58, labelW, subW)));
       const h = sub ? 29 : 19;
       return {
         datum,

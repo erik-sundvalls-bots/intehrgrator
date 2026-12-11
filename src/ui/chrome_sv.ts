@@ -602,7 +602,7 @@ export const sv: ChromeMessages = {
   treemapSearchLexical: "Lex",
   treemapSearchSemantic: "🧠 Sem",
   treemapSearchHybrid: "🧠 Hybrid",
-  treemapAskAi: "✦ Fråga AI",
+  treemapAskAi: "→ AI-chatt",
   treemapCandidates: "Förslagskandidater ({n})",
   treemapTabSource: "Källa",
   treemapTabConstant: "Konstant",

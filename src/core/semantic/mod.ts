@@ -1,9 +1,12 @@
 export {
+  type CanonicalizableSourceField,
+  canonicalizeSourceFields,
   distillClinicalDescription,
   filterClinicalParents,
   formatHierarchicalMappingQueries,
   formatMappingQueryForEmbedding,
   formatQueryForEmbedding,
+  generalizeArrayPath,
   hashSemanticCorpus,
   type HierarchicalMappingQueries,
   humanizeDatatype,

@@ -4001,13 +4001,150 @@ button.tm-logic-badge:hover {
 /* Controlled by Settings -> Animations (defaults to "on", overriding OS reduce-motion unless "system" or "off" is chosen) */
 html[data-animations="off"] .treemap-stage--zoom-in,
 html[data-animations="off"] .treemap-stage--zoom-out,
-html[data-animations="off"] .tm-crumb-btn--pulse {
+html[data-animations="off"] .tm-crumb-btn--pulse,
+html[data-animations="off"] .intehrgrator-block-focus-flash > .blocklyPath {
   animation: none;
 }
 html[data-animations="off"] .tm-fly-pill {
   display: none;
 }
 
+/* Inline DV_TEXT / DV_CODED_TEXT datatype switcher & field labels in Treemap popover */
+.tm-pop-rm-select {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--primary-dark, #003b49);
+  background: #edf6f4;
+  border: 1px solid #9dc5bf;
+  border-radius: 5px;
+  padding: 1px 4px;
+  cursor: pointer;
+  vertical-align: baseline;
+}
+.tm-pop-rm-select:hover:not(:disabled) {
+  background: #dceee9;
+  border-color: var(--primary, #005c53);
+}
+.tm-pop-rm-select:focus-visible {
+  outline: 2px solid var(--primary, #005c53);
+  outline-offset: 1px;
+}
+.tm-pop-field-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #3f4e4b;
+  margin-top: 2px;
+}
 
+/* Treemap right-click / long-press context menu */
+.tm-context-menu {
+  position: fixed;
+  z-index: 2600;
+  min-width: 210px;
+  max-width: 290px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #cfd9d7;
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(15, 36, 33, 0.2), 0 2px 6px rgba(15, 36, 33, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+}
+.tm-context-menu[hidden] {
+  display: none;
+}
+.tm-ctx-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px 6px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid #e7eeec;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #1c2430;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm-ctx-rm {
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  color: #516360;
+  background: #eef4f3;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.tm-ctx-sep {
+  height: 1px;
+  margin: 3px 4px;
+  background: #e7eeec;
+}
+.tm-ctx-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 9px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #1c2430;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.tm-ctx-item:hover,
+.tm-ctx-item:focus-visible {
+  background: #eaf4f2;
+  color: var(--primary-dark, #003b49);
+  outline: none;
+}
+.tm-ctx-item--danger {
+  color: #991b1b;
+}
+.tm-ctx-item--danger:hover,
+.tm-ctx-item--danger:focus-visible {
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+.tm-ctx-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm-ctx-kbd {
+  flex: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: #5c675f;
+  background: #f3f5f4;
+  border: 1px solid #d5dddb;
+  border-radius: 4px;
+  padding: 0 4px;
+  line-height: 1.5;
+}
 
-
+/* Scoped Blockly jump-to-block highlight pulse */
+@keyframes intehrgratorBlockFocusFlash {
+  0% {
+    filter: drop-shadow(0 0 0 rgba(0, 92, 83, 0));
+  }
+  25% {
+    filter: drop-shadow(0 0 10px rgba(0, 92, 83, 0.85));
+  }
+  65% {
+    filter: drop-shadow(0 0 8px rgba(0, 92, 83, 0.55));
+  }
+  100% {
+    filter: drop-shadow(0 0 0 rgba(0, 92, 83, 0));
+  }
+}
+.intehrgrator-block-focus-flash > .blocklyPath {
+  animation: intehrgratorBlockFocusFlash 1.3s ease-out 1;
+}

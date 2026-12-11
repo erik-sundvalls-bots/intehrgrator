@@ -86,6 +86,8 @@ export interface IndexedBlockNode {
   archetypeNodeId: string;
   mandatory: boolean;
   valueRmType: string;
+  /** Original template datatype on ELEMENT (`VALUE_RM_TYPE`), e.g. `DV_TEXT` even when specialized to `DV_CODED_TEXT`. */
+  templateValueRmType?: string;
   parentId: string | null;
   parentInput: string | null;
   children: string[];
@@ -1164,7 +1166,15 @@ export function indexDocument(
       const slotId = String(fields.ELEMENT_SLOT_ID ?? fields.SLOT_ID ?? "");
       const archetypeNodeId = String(fields.ARCHETYPE_NODE_ID ?? "");
       const mandatory = String(fields.MANDATORY ?? "") === "1";
-      const valueRmType = String(fields.VALUE_RM_TYPE ?? "");
+      const templateValueRmType = String(fields.VALUE_RM_TYPE ?? "");
+      const connectedValueShell = block.type === "element" ? block.inputs?.VALUE?.block : undefined;
+      const actualShellRmType = connectedValueShell?.type?.startsWith("dv_")
+        ? String(
+          connectedValueShell.fields?.RM_TYPE ??
+            connectedValueShell.type.toUpperCase(),
+        )
+        : "";
+      const valueRmType = actualShellRmType || templateValueRmType;
       let label = deriveLabel(block, rmType);
       let controlSummary = "";
       if (block.type === "for_each_list") {
@@ -1197,6 +1207,7 @@ export function indexDocument(
         archetypeNodeId,
         mandatory,
         valueRmType,
+        ...(templateValueRmType ? { templateValueRmType } : {}),
         parentId,
         parentInput,
         children: [],

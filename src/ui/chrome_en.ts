@@ -769,7 +769,7 @@ export const en = {
   treemapSearchLexical: "Lex",
   treemapSearchSemantic: "🧠 Sem",
   treemapSearchHybrid: "🧠 Hybrid",
-  treemapAskAi: "✦ Ask AI",
+  treemapAskAi: "→ AI chat",
   treemapCandidates: "Candidate suggestions ({n})",
   treemapTabSource: "Source",
   treemapTabConstant: "Constant",

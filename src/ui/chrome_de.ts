@@ -552,7 +552,7 @@ export const de: ChromeMessages = {
   treemapSearchLexical: "Lex",
   treemapSearchSemantic: "🧠 Sem",
   treemapSearchHybrid: "🧠 Hybrid",
-  treemapAskAi: "✦ KI fragen",
+  treemapAskAi: "→ KI-Chat",
   treemapCandidates: "Kandidatenvorschläge ({n})",
   treemapTabSource: "Quelle",
   treemapTabConstant: "Konstante",

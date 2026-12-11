@@ -49,6 +49,13 @@ export interface TreemapRendererCallbacks {
   ) => void;
   /** Called with a concise single-line summary while hovering a tile, or `null` when leaving. */
   onHoverStatus?: (text: string | null) => void;
+  /** Called on right-click or touch long-press on a non-ghost tile. */
+  onTileContextMenu?: (
+    datum: TreemapDatum,
+    tileEl: HTMLElement,
+    coords: { x: number; y: number },
+    helpers: { isCollapsed: boolean; toggleCollapse: () => void },
+  ) => void;
 }
 
 export interface TreemapRenderState {
@@ -741,6 +748,63 @@ export function createTreemapRenderer(
         e.stopPropagation();
         callbacks.onOpenInBlockly(d.id);
       });
+    }
+
+    if (!d.isGhost && callbacks.onTileContextMenu) {
+      const openMenu = (x: number, y: number) => {
+        callbacks.onTileContextMenu?.(d, el, { x, y }, {
+          isCollapsed: collapsedIds.has(d.id),
+          toggleCollapse: () => {
+            if (collapsedIds.has(d.id)) collapsedIds.delete(d.id);
+            else collapsedIds.add(d.id);
+            if (lastState) paint(lastState);
+          },
+        });
+      };
+      el.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openMenu(e.clientX, e.clientY);
+      });
+      // Touch/pen long-press (500ms, cancels on >10px movement) mirrors Blockly touch menu.
+      let lpTimer: ReturnType<typeof setTimeout> | null = null;
+      let lpStartX = 0;
+      let lpStartY = 0;
+      let lpTriggered = false;
+      const clearLp = () => {
+        if (lpTimer !== null) {
+          clearTimeout(lpTimer);
+          lpTimer = null;
+        }
+      };
+      el.addEventListener("pointerdown", (e) => {
+        if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
+        if ((e.target as HTMLElement | null)?.closest("button")) return;
+        lpStartX = e.clientX;
+        lpStartY = e.clientY;
+        lpTriggered = false;
+        clearLp();
+        lpTimer = setTimeout(() => {
+          lpTimer = null;
+          lpTriggered = true;
+          openMenu(lpStartX, lpStartY);
+        }, 500);
+      });
+      el.addEventListener("pointermove", (e) => {
+        if (lpTimer === null) return;
+        if (Math.hypot(e.clientX - lpStartX, e.clientY - lpStartY) > 10) {
+          clearLp();
+        }
+      });
+      el.addEventListener("pointerup", clearLp);
+      el.addEventListener("pointercancel", clearLp);
+      el.addEventListener("click", (e) => {
+        if (lpTriggered) {
+          lpTriggered = false;
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
     }
 
     return el;
