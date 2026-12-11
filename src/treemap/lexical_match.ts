@@ -8,6 +8,10 @@
  * The `CandidateSuggestion` shape is shared with AI-suggested mappings and any
  * future semantic/terminology candidate providers.
  */
+import {
+  filterClinicalParents,
+  isGenericClinicalLeaf,
+} from "../core/semantic/node_text.ts";
 import type { SourceFieldOption } from "./inline_popover.ts";
 
 export interface CandidateSuggestion {
@@ -176,6 +180,22 @@ function leafSegmentOf(path: string): string {
   return parts.at(-1) ?? path;
 }
 
+function isDatatypeMismatch(rmType?: string, sourceType?: string): boolean {
+  if (!rmType || !sourceType) return false;
+  const rm = rmType.toUpperCase();
+  const st = sourceType.toLowerCase();
+  const targetNum = rm === "DV_QUANTITY" || rm === "DV_COUNT" || rm === "DV_PROPORTION";
+  const targetText = rm === "DV_TEXT" || rm === "DV_CODED_TEXT";
+  const targetBool = rm === "DV_BOOLEAN";
+  const srcNum = st.includes("int") || st.includes("num") || st.includes("dec") || st.includes("float");
+  const srcText = st.includes("string") || st.includes("text");
+  const srcBool = st.includes("bool");
+  if (targetNum && (srcText || srcBool)) return true;
+  if (targetText && (srcNum || srcBool)) return true;
+  if (targetBool && (srcNum || srcText)) return true;
+  return false;
+}
+
 /**
  * Rank loaded source fields by lexical similarity to a target Treemap slot.
  */
@@ -186,7 +206,14 @@ export function scoreLexicalCandidates(
 ): CandidateSuggestion[] {
   const targetNorm = normalizeClinicalText(query.label);
   const targetTokens = tokenize(query.label);
-  const contextTokens = (query.contextLabels ?? []).flatMap((c) => tokenize(c));
+  const clinicalParents = filterClinicalParents(query.contextLabels);
+  const nearestParent = clinicalParents.length > 0
+    ? clinicalParents[clinicalParents.length - 1]
+    : undefined;
+  const nearestParentNorm = nearestParent ? normalizeClinicalText(nearestParent) : "";
+  const nearestParentTokens = nearestParent ? tokenize(nearestParent) : [];
+  const contextTokens = clinicalParents.flatMap((c) => tokenize(c));
+  const genericLeaf = isGenericClinicalLeaf(query.label);
   if (!targetNorm && targetTokens.length === 0) return [];
 
   const seenPaths = new Set<string>();
@@ -202,6 +229,7 @@ export function scoreLexicalCandidates(
     const pathNorm = normalizeClinicalText(path);
     const leafTokens = tokenize(leafName);
     const pathTokens = tokenize(path);
+    const descTokens = sf.description ? tokenize(sf.description) : [];
 
     let base = 0;
     let reason = "";
@@ -215,29 +243,79 @@ export function scoreLexicalCandidates(
       const leafDice = diceSimilarity(targetNorm, leafNorm);
       const compactTarget = targetNorm.replace(/\s+/g, "");
       const compactPath = pathNorm.replace(/\s+/g, "");
-      const substringBoost = compactTarget.length >= 4 && compactPath.includes(compactTarget)
+      let substringBoost = compactTarget.length >= 4 && compactPath.includes(compactTarget)
         ? 0.82
         : (leafNorm.length >= 4 && compactTarget.includes(leafNorm.replace(/\s+/g, "")) ? 0.72 : 0);
 
+      let effectiveLeafSim = leafTokenSim;
+      let effectivePathSim = pathTokenSim;
+      // On generic leaves like `Pulse/Heart beat → Rate`, a source field like
+      // `respiratoryRate` matches the generic word `rate` while carrying an
+      // unrelated clinical qualifier (`respiratory` ≠ `pulse`). Dampen bare
+      // generic-word matches unless the source also aligns with the parent concept.
+      if (genericLeaf && nearestParentTokens.length > 0 && leafTokens.length > targetTokens.length) {
+        const parentAlign = tokenOverlapScore(
+          leafTokens.filter((t) => !targetTokens.includes(t)),
+          nearestParentTokens,
+        );
+        if (parentAlign < 0.4) {
+          effectiveLeafSim *= 0.6;
+          effectivePathSim *= 0.6;
+          substringBoost *= 0.6;
+        }
+      }
+
       base = Math.max(
-        leafTokenSim * 0.92,
-        pathTokenSim * 0.84,
+        effectiveLeafSim * 0.92,
+        effectivePathSim * 0.84,
         leafDice * 0.88,
         substringBoost,
       );
 
       if (substringBoost >= base && substringBoost > 0) {
         reason = "Substring match";
-      } else if (leafTokenSim >= leafDice && leafTokenSim > 0) {
+      } else if (effectiveLeafSim >= leafDice && effectiveLeafSim > 0) {
         reason = "Token match";
       } else if (leafDice > 0) {
         reason = "Lexical similarity";
       }
     }
 
+    // Hierarchical parent-concept match: for nested generic openEHR leaves
+    // (e.g. `Pulse/Heart beat → Rate`) matching a flat legacy field (`$.pulse`)
+    // with compatible datatype.
+    if (
+      genericLeaf &&
+      nearestParent &&
+      nearestParentTokens.length > 0 &&
+      !isDatatypeMismatch(query.rmType, sf.type)
+    ) {
+      const parentLeafSim = tokenOverlapScore(leafTokens, nearestParentTokens);
+      const parentPathSim = tokenOverlapScore(nearestParentTokens, pathTokens);
+      const parentDice = diceSimilarity(nearestParentNorm, leafNorm);
+      const parentSub = leafNorm.length >= 4 && nearestParentNorm.includes(leafNorm)
+        ? 0.84
+        : 0;
+      // Bonus if source description also mentions the leaf word (e.g. "Heart rate in beats per minute").
+      const descLeafSim = descTokens.length > 0
+        ? tokenOverlapScore(targetTokens, descTokens)
+        : 0;
+      const parentScore = Math.max(
+        parentLeafSim * 0.8,
+        parentPathSim * 0.76,
+        parentDice * 0.72,
+        parentSub * 0.82,
+      ) + descLeafSim * 0.08;
+
+      if (parentScore > base && parentScore >= 0.45) {
+        base = Math.min(0.86, parentScore);
+        reason = `Parent concept (${nearestParent})`;
+      }
+    }
+
     // Small boost if parent clinical context matches ancestor segments in the source path.
     let ctxBonus = 0;
-    if (contextTokens.length > 0 && base > 0.12) {
+    if (contextTokens.length > 0 && base > 0.12 && !reason.startsWith("Parent concept")) {
       const ctxSim = tokenOverlapScore(contextTokens, pathTokens);
       ctxBonus = ctxSim * 0.1;
       if (ctxBonus >= 0.04) {

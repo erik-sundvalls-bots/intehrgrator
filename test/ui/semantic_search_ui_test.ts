@@ -42,7 +42,7 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
         /(systolic|systolisk|overtryck|övertryck)/i,
         /(diastolic|diastolisk|undertryck)/i,
         /(weight|vikt|kroppsvikt)/i,
-        /(comment|kommentar|note|anteckning|fritext)/i,
+        /(comment|kommentar|anteckning|fritext)/i,
       ];
       w.__intehrgratorSetSemanticProvider?.({
         modelId: "mock/embeddinggemma-ui-test",
@@ -162,11 +162,18 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
     await targetFind.locator(".pane-find-input").fill("kommentar");
 
     await page.waitForFunction(() => {
-      const row = document.querySelector("#target-schema-tree .pane-find-row-current");
-      return Boolean(row?.textContent?.includes("Comment"));
-    }, { timeout: 10_000 });
+      const cnt = document.querySelector('.pane-find-panel[data-pane-find="target-schema"] .pane-find-count')?.textContent ?? "";
+      return cnt.includes("🧠") || cnt === "No matches";
+    }, undefined, { timeout: 10_000 });
 
     const tgtCountText = await targetFind.locator(".pane-find-count").innerText();
+    const curTargetRow = await page.evaluate(() =>
+      document.querySelector("#target-schema-tree .pane-find-row-current")?.textContent ?? null
+    );
+    assert(
+      Boolean(curTargetRow?.includes("Comment")),
+      `expected Target Schema current row to include Comment, got row=${JSON.stringify(curTargetRow)} count=${JSON.stringify(tgtCountText)}`,
+    );
     assert(
       tgtCountText.includes("🧠") && tgtCountText.includes("%"),
       `expected semantic match score in Target Schema pane find count, got "${tgtCountText}"`,

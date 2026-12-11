@@ -315,7 +315,6 @@ import {
 } from "../src/core/json_patch_helpers.ts";
 import {
   type EmbeddingProvider,
-  formatMappingQueryForEmbedding,
   getSharedSemanticIndex,
   type SemanticNodeInput,
   type SemanticSearchMode,
@@ -1860,6 +1859,7 @@ type SchemaTreeLike = {
   name?: string;
   type?: string;
   description?: string;
+  value?: unknown;
   sampleValue?: unknown;
   children?: unknown[];
 };
@@ -1877,9 +1877,11 @@ function collectSourceFieldOptions(): SourceFieldOption[] {
     if (!isRoot && node.path) {
       const expr = format ? getSourceFormatHandler(format).pathToExpression(node.path) : node.path;
       if (expr) {
-        const sampleStr = node.sampleValue !== undefined && node.sampleValue !== null
-          ? String(node.sampleValue).trim()
-          : "";
+        const rawSample = node.value ?? node.sampleValue;
+        const sampleStr =
+          rawSample !== undefined && rawSample !== null && typeof rawSample !== "object"
+            ? String(rawSample).trim()
+            : "";
         const existing = byExpr.get(expr);
         if (!existing) {
           byExpr.set(expr, {
@@ -1930,28 +1932,58 @@ function workspaceLanguagePriority(): string[] {
   return [...new Set(langs)];
 }
 
-/** Collect metadata-rich target nodes from the canonical index + skeleton for EmbeddingGemma indexing (#399). */
-function collectSemanticTargetNodes(): SemanticNodeInput[] {
-  if (!canonicalDocIndex) return [];
+interface SkeletonSemanticMeta {
+  description?: string;
+  primaryName?: string;
+  alternateLabels?: string[];
+  units?: string[];
+}
+
+function buildSkeletonSemanticMetaMap(): Map<string, SkeletonSemanticMeta> {
   const s = controller.getState();
-  // Index skeleton descriptions & primary names by normalized slotId for richer embeddings.
-  const skelBySlot = new Map<
-    string,
-    { description?: string; primaryName?: string; alternateLabels?: string[] }
-  >();
+  const skelBySlot = new Map<string, SkeletonSemanticMeta>();
+  const collectUnits = (n: (typeof s.skeleton)[number]): string[] => {
+    const out: string[] = [];
+    const push = (u?: string) => {
+      const cleaned = u?.trim();
+      if (cleaned && !out.includes(cleaned)) out.push(cleaned);
+    };
+    push(n.fixedFields?.units);
+    for (const u of n.allowedUnits ?? []) push(u);
+    if (n.rmType === "ELEMENT" && n.children?.length) {
+      for (const child of n.children) {
+        if (child.rmAttribute === "value" || child.kind === "value") {
+          push(child.fixedFields?.units);
+          for (const u of child.allowedUnits ?? []) push(u);
+        }
+      }
+    }
+    return out;
+  };
   const walkSkel = (nodes: typeof s.skeleton) => {
     for (const n of nodes) {
       if (n.slotId) {
+        const units = collectUnits(n);
+        const desc = n.archetypeDescription || n.documentation;
         skelBySlot.set(n.slotId.replace(/\/{2,}/g, "/"), {
-          description: n.documentation,
+          description: desc,
           primaryName: n.primaryName,
           alternateLabels: n.alternateLabels,
+          units: units.length > 0 ? units : undefined,
         });
       }
       if (n.children?.length) walkSkel(n.children);
     }
   };
   walkSkel(s.skeleton);
+  return skelBySlot;
+}
+
+/** Collect metadata-rich target nodes from the canonical index + skeleton for EmbeddingGemma indexing (#399). */
+function collectSemanticTargetNodes(): SemanticNodeInput[] {
+  if (!canonicalDocIndex) return [];
+  const s = controller.getState();
+  const skelBySlot = buildSkeletonSemanticMetaMap();
 
   const out: SemanticNodeInput[] = [];
   for (const node of canonicalDocIndex.nodes.values()) {
@@ -1980,6 +2012,7 @@ function collectSemanticTargetNodes(): SemanticNodeInput[] {
       localizedLabels: Object.keys(localizedLabels).length > 0 ? localizedLabels : undefined,
       parentLabels: trail,
       rmType: node.valueRmType || node.rmType,
+      units: meta?.units,
       description: meta?.description,
     });
   }
@@ -2078,24 +2111,63 @@ async function semanticTreeSearch(
   const unitByRowId = new Map<string, number>();
   const seenRows = new Set<Element>();
 
+  const skelBySlot = paneKind === "target-schema" ? buildSkeletonSemanticMetaMap() : null;
+
   units.forEach((textNode, idx) => {
     const row = textNode.parentElement?.closest(".tree-row") as HTMLElement | null;
     if (!row || seenRows.has(row)) return;
     seenRows.add(row);
     const labelEl = row.querySelector<HTMLElement>(".tree-label");
-    const labelText = (labelEl?.textContent ?? textNode.nodeValue ?? "").trim();
+    const nameEl = labelEl?.querySelector<HTMLElement>(".tree-name");
+    const labelText = (nameEl?.textContent ?? labelEl?.textContent ?? textNode.nodeValue ?? "").trim();
     if (!labelText) return;
     const titleMeta = labelEl?.title?.trim() ?? "";
     const pathAttr = row.dataset.path || row.dataset.slotId || row.dataset.xpath || "";
     const rmTypeAttr = row.dataset.rmType || row.dataset.type || "";
     const rowId = pathAttr || `${paneKind}:${idx}`;
     unitByRowId.set(rowId, idx);
+
+    const isSyntheticRm = row.classList.contains("tree-row-rm-mandatory") ||
+      row.classList.contains("tree-row-rm-optional");
+    // Skip low-level openEHR RM plumbing attributes so searching "Comment" or
+    // "Pulse" jumps to the clinical node instead of `archetype_node_id`.
+    if (
+      /^(archetype_node_id|archetype_details|uid|links|feeder_audit|null_flavour|null_reason)$/i
+        .test(labelText)
+    ) {
+      return;
+    }
+
+    // Collect ancestor labels from enclosing wrapper `<div>`s (`wrap > .tree-row`)
+    // for real clinical/schema nodes (not synthetic RM metadata rows or bare RM `name`).
+    const parentLabels: string[] = [];
+    if (!isSyntheticRm && labelText.toLowerCase() !== "name") {
+      let wrap: HTMLElement | null = row.parentElement;
+      while (wrap && wrap.parentElement) {
+        const parentWrap: HTMLElement | null = wrap.parentElement;
+        if (!parentWrap || parentWrap.classList.contains("tree-root")) break;
+        const parentRow = parentWrap.querySelector<HTMLElement>(":scope > .tree-row");
+        if (parentRow && parentRow !== row) {
+          const pName = parentRow.querySelector<HTMLElement>(".tree-name")?.textContent?.trim() ??
+            parentRow.querySelector<HTMLElement>(".tree-label")?.textContent?.trim();
+          if (pName && pName !== labelText) parentLabels.unshift(pName);
+        }
+        wrap = parentWrap;
+      }
+    }
+
+    const skelMeta = skelBySlot && pathAttr
+      ? skelBySlot.get(pathAttr.replace(/\/{2,}/g, "/"))
+      : undefined;
+
     nodes.push({
       id: rowId,
       path: pathAttr || labelText,
       label: labelText,
+      parentLabels: parentLabels.length > 0 ? parentLabels : undefined,
       rmType: rmTypeAttr || undefined,
-      description: titleMeta && titleMeta !== labelText ? titleMeta : undefined,
+      units: skelMeta?.units,
+      description: skelMeta?.description || (titleMeta && titleMeta !== labelText ? titleMeta : undefined),
     });
   });
 
@@ -3008,6 +3080,7 @@ function initTreemapUi(): void {
     },
     onSemanticSearch: async (datum, fields, onProgress) => {
       if (fields.length === 0) return [];
+      const s = controller.getState();
       const langs = workspaceLanguagePriority();
       const index = getSharedSemanticIndex();
       const nodes: SemanticNodeInput[] = fields.map((f) => ({
@@ -3023,18 +3096,42 @@ function initTreemapUi(): void {
       const parentLabels = canonicalDocIndex
         ? buildBreadcrumbTrail(canonicalDocIndex, datum.id).slice(1, -1).map((n) => n.label).filter(Boolean)
         : [];
-      const queryText = formatMappingQueryForEmbedding({
-        id: datum.id,
-        path: datum.slotId || datum.id,
-        label: datum.label,
-        parentLabels,
-        rmType: datum.valueRmType || datum.rmType,
-      }, langs);
-      return await index.search("inline-source", queryText, {
-        limit: 16,
-        minScore: 0.2,
-        onProgress,
-      });
+      const skelBySlot = buildSkeletonSemanticMetaMap();
+      const normSlot = datum.slotId?.replace(/\/{2,}/g, "/");
+      const meta = normSlot
+        ? (skelBySlot.get(normSlot) ?? skelBySlot.get(`${normSlot}/value`))
+        : undefined;
+      const localizedLabels: Record<string, string> = {};
+      if (s.modelLanguage) localizedLabels[s.modelLanguage] = datum.label;
+      if (meta?.primaryName && meta.primaryName !== datum.label) {
+        localizedLabels["primary"] = meta.primaryName;
+      }
+      if (meta?.alternateLabels?.length) {
+        meta.alternateLabels.forEach((alt, idx) => {
+          if (alt && alt !== datum.label && alt !== meta.primaryName) {
+            localizedLabels[`alt_${idx}`] = alt;
+          }
+        });
+      }
+      return await index.searchHierarchical(
+        "inline-source",
+        {
+          id: datum.id,
+          path: datum.slotId || datum.id,
+          label: datum.label,
+          localizedLabels: Object.keys(localizedLabels).length > 0 ? localizedLabels : undefined,
+          parentLabels,
+          rmType: datum.valueRmType || datum.rmType,
+          units: meta?.units,
+          description: meta?.description,
+        },
+        {
+          languagePriority: langs,
+          limit: 16,
+          minScore: 0.14,
+          onProgress,
+        },
+      );
     },
     getParentLabels: (datum) => {
       if (!canonicalDocIndex) return [];

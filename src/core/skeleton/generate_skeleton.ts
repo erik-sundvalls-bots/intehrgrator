@@ -54,6 +54,7 @@ import {
   isOverlayArchetypeRef,
   liveArchetypeTermsIndex,
   locatableNodeLabel,
+  lookupTermDescription,
   lookupTermText,
   mergedOntologyTerms,
   mergeTermMaps,
@@ -376,6 +377,7 @@ function walkComplex(
     : {};
   const multiplicity = multiplicityOfAm(cObj);
   const mandatory = isMandatory(cObj);
+  const archetypeDescription = lookupTermDescription(terms, nodeId, label);
 
   if (isDataValueType(rmType)) {
     return {
@@ -388,6 +390,7 @@ function walkComplex(
       ...archetypeCtx,
       ...(nameConstraint ? { nameConstraint } : {}),
       ...(alternateLabels.length ? { alternateLabels } : {}),
+      ...(archetypeDescription ? { archetypeDescription } : {}),
       kind: "value",
       mandatory,
       multiplicity,
@@ -487,6 +490,9 @@ function walkComplex(
       if (child.kind === "value" && isDataValueType(child.rmType)) {
         if (!child.label || child.label === child.rmType) child.label = label;
         if (!child.archetypeNodeId) child.archetypeNodeId = nodeId;
+        if (!child.archetypeDescription && archetypeDescription) {
+          child.archetypeDescription = archetypeDescription;
+        }
       }
     }
   }
@@ -501,6 +507,7 @@ function walkComplex(
     ...archetypeCtx,
     ...(nameConstraint ? { nameConstraint } : {}),
     ...(alternateLabels.length ? { alternateLabels } : {}),
+    ...(archetypeDescription ? { archetypeDescription } : {}),
     kind: "container",
     mandatory,
     multiplicity,
@@ -575,6 +582,7 @@ function walkAttribute(
         templateId,
         childLabelCtx,
       );
+      const leafDesc = lookupTermDescription(terms, nodeId, label);
       nodes.push({
         // Keep unique-OPT DV leaves on `…/value/value/value` (the attribute is
         // already in `path`). locatorChildPath is for siblings with a node id.
@@ -587,6 +595,7 @@ function walkAttribute(
         rmAttribute: attr.rm_attribute_name as string | undefined,
         ...archetypeCtx,
         ...(nameConstraint ? { nameConstraint } : {}),
+        ...(leafDesc ? { archetypeDescription: leafDesc } : {}),
         kind: "value",
         mandatory: isMandatory(child),
         multiplicity: multiplicityOfAm(child),

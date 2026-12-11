@@ -1,7 +1,13 @@
 export {
+  distillClinicalDescription,
+  filterClinicalParents,
+  formatHierarchicalMappingQueries,
   formatMappingQueryForEmbedding,
   formatQueryForEmbedding,
   hashSemanticCorpus,
+  type HierarchicalMappingQueries,
+  humanizeDatatype,
+  isGenericClinicalLeaf,
   serializeNodeForEmbedding,
   type SemanticNodeInput,
   type SerializedSemanticNode,
@@ -15,6 +21,7 @@ export {
 export {
   blendHybridCandidates,
   cosineSimilarity,
+  datatypeCompatibility,
   type EmbeddingProgress,
   type EmbeddingProvider,
   l2Normalize,
