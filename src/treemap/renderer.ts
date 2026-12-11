@@ -10,6 +10,7 @@
  * - Combines TermViz V8 openEHR RM colors with accessible status heatmaps.
  */
 import type { DocumentIndex, TileStatus } from "../core/slice_engine.ts";
+import { zipehrEmojiForRmType } from "../core/rm_emoji.ts";
 import type { SkeletonNode } from "../types/mod.ts";
 import { leaseCovers, type SlotLease } from "../agent/leases.ts";
 import { leaseColor } from "../blockly/lease_markers.ts";
@@ -17,6 +18,7 @@ import {
   buildTreemapHierarchy,
   computeCascadedTreemapLayout,
   isOpenEhrRmType,
+  treemapTileDisplayLabel,
   type ComputedTreemapTile,
   type TreemapDatum,
   type TreemapOuterLayout,
@@ -55,6 +57,8 @@ export interface TreemapRenderState {
   query: string;
   statusFilter: TreemapStatusFilter;
   selectedBlockId: string | null;
+  /** Currently focused search hit ID from the prev/next hit navigator (#399). */
+  focusedSearchHitId?: string | null;
   sparseFullSkeleton?: SkeletonNode[] | null;
   showAiBulkActions?: boolean;
   outerLayout?: TreemapOuterLayout;
@@ -119,6 +123,7 @@ const LOGIC_KIND_LABEL: Record<string, string> = {
 
 export interface TreemapRenderer {
   render(state: TreemapRenderState): void;
+  focusTile(nodeId: string | null): boolean;
   animateZoom(direction: "in" | "out"): void;
   destroy(): void;
 }
@@ -136,7 +141,15 @@ export function formatHoverStatus(tile: ComputedTreemapTile): string {
     return `${prefix} ${full} (${isLoop ? "Loop" : "Condition"})${countStr}`;
   }
   const typeTag = d.valueRmType || d.rmType;
-  const parts: string[] = [`${d.label} (${typeTag})`];
+  const disp = treemapTileDisplayLabel(d);
+  const titlePart = disp !== d.label
+    ? `${disp} · ${d.label} (${typeTag})`
+    : `${d.label} (${typeTag})`;
+  const parts: string[] = [titlePart];
+  if (d.isEmptyContainer) {
+    parts.push("Empty container — click to edit in Scoped Blockly");
+    return parts.join(" · ");
+  }
   if (!d.isGhost && tile.siblingCount > 1) {
     parts.push(`#${tile.siblingIndex}/${tile.siblingCount}`);
   }
@@ -164,6 +177,9 @@ export function formatHoverStatus(tile: ComputedTreemapTile): string {
   }
   if (d.hasAiDraft && d.aiConfidence !== undefined) {
     parts.push(`AI ${d.aiConfidence}%`);
+  }
+  if (typeof d.semanticScorePct === "number") {
+    parts.push(`Semantic ${d.semanticScorePct}%`);
   }
   return parts.join(" · ");
 }
@@ -403,6 +419,7 @@ export function createTreemapRenderer(
     const aiAuthor = !d.isGhost ? resolveAiAuthor(d, state.aiAuthorBySlot) : undefined;
     const activeLease = !d.isGhost ? resolveTileLease(d, state.leases) : undefined;
 
+    const displayTitle = treemapTileDisplayLabel(d);
     const el = document.createElement("div");
     el.className = [
       "tm-tile",
@@ -411,18 +428,22 @@ export function createTreemapRenderer(
         : tile.isContainer
         ? "tm-tile--container"
         : "tm-tile--leaf",
+      d.isEmptyContainer ? "tm-tile--empty-container" : "",
       isRibbon ? "tm-tile--ribbon" : "",
       isLoopRibbon ? "tm-tile--loop" : "",
       isCondRibbon ? "tm-tile--cond" : "",
       `tm-status--${d.status}`,
       `tm-depth--${Math.min(tile.depth, 4)}`,
       state.selectedBlockId === d.id ? "tm-tile--selected" : "",
+      state.focusedSearchHitId === d.id ? "tm-tile--search-focus" : "",
       activeLease ? "tm-tile--leased" : "",
     ].filter(Boolean).join(" ");
     el.dataset.blockId = d.id;
     el.dataset.rmType = d.rmType;
     el.dataset.status = d.status;
     el.dataset.label = d.label;
+    if (d.containingAttribute) el.dataset.containingAttribute = d.containingAttribute;
+    if (d.isEmptyContainer) el.dataset.emptyContainer = "1";
     if (d.slotId) el.dataset.slotId = d.slotId;
     if (d.logicKind) el.dataset.logicKind = d.logicKind;
     if (aiAuthor) el.dataset.aiAuthor = aiAuthor;
@@ -438,15 +459,20 @@ export function createTreemapRenderer(
     el.style.top = `${tile.y0}px`;
     el.style.width = `${tile.cardW}px`;
     el.style.height = `${tile.cardH}px`;
-    el.style.zIndex = String(Math.min(tile.depth, 18));
+    el.style.zIndex = String(
+      state.focusedSearchHitId === d.id ? 30 : Math.min(tile.depth, 18),
+    );
     el.style.setProperty("--tm-rm-color", rmAccent);
     if (activeLease) {
       el.style.setProperty("--tm-lease-color", leaseColor(activeLease));
     }
     const orderAria = showOrder ? `, #${tile.siblingIndex} of ${tile.siblingCount}` : "";
+    const ariaLabelPrefix = displayTitle !== d.label
+      ? `${displayTitle} · ${d.label}`
+      : d.label;
     el.setAttribute(
       "aria-label",
-      `${d.label} (${d.rmType}${orderAria}) — ${STATUS_LABEL[d.status]}`,
+      `${ariaLabelPrefix} (${d.rmType}${orderAria}) — ${STATUS_LABEL[d.status]}`,
     );
 
     const isHeaderRow = tile.isContainer || tile.isBlob;
@@ -474,21 +500,45 @@ export function createTreemapRenderer(
     glyph.setAttribute("aria-hidden", "true");
     glyph.textContent = isLoopRibbon ? "↻" : isCondRibbon ? "?" : STATUS_GLYPH[d.status];
 
+    // Compact ZipEHR RM/datatype emoji: always shown on framed empty containers (hiding generic
+    // `ITEM_TREE`/`ITEM_LIST` wire names behind `protocol 🌳`) and on zoomed/wide openEHR value leaves.
+    const rmEmojiType = d.isEmptyContainer ? d.rmType : (d.valueRmType || d.rmType);
+    const showRmEmoji = !isRibbon && openEhrTree && (
+      d.isEmptyContainer ||
+      (!isHeaderRow && Boolean(d.valueRmType) && (Boolean(state.zoomRootId) || tile.cardW >= 115))
+    );
+    const rmEmojiStr = showRmEmoji ? zipehrEmojiForRmType(rmEmojiType) : undefined;
+    const rmEmojiEl = rmEmojiStr ? document.createElement("span") : null;
+    if (rmEmojiEl && rmEmojiStr) {
+      rmEmojiEl.className = "tm-rm-emoji";
+      rmEmojiEl.textContent = rmEmojiStr;
+      rmEmojiEl.title = d.isEmptyContainer
+        ? `${displayTitle}: ${d.label} (${d.rmType}) — Empty container`
+        : `${rmEmojiType}`;
+      rmEmojiEl.setAttribute("aria-hidden", "true");
+    }
+
     const title = document.createElement("span");
     title.className = "tm-title";
-    title.textContent = d.label;
+    title.textContent = displayTitle;
     if (isRibbon && d.mappingSummary) {
       title.title = d.mappingSummary;
+    } else if (d.isEmptyContainer) {
+      title.title = `${displayTitle} · ${d.label} (${d.rmType}) — Empty container; click to open in Scoped Blockly`;
     }
 
     const appendBadges = (target: HTMLElement) => {
       if (typeof d.semanticScorePct === "number") {
-        const b = document.createElement("span");
-        b.className = "tm-semantic-badge";
-        b.dataset.tmSemanticScore = String(d.semanticScorePct);
-        b.textContent = `🧠 ${d.semanticScorePct}%`;
-        b.title = `Semantic similarity ${d.semanticScorePct}% (local EmbeddingGemma)`;
-        target.append(b);
+        const pct = Math.max(0, Math.min(100, Math.round(d.semanticScorePct)));
+        const band = pct >= 70 ? "high" : pct >= 45 ? "mid" : "low";
+        const pie = document.createElement("span");
+        pie.className = `tm-semantic-pie tm-semantic-pie--${band}`;
+        pie.dataset.tmSemanticScore = String(pct);
+        pie.style.setProperty("--tm-pie-pct", String(pct));
+        pie.setAttribute("role", "img");
+        pie.setAttribute("aria-label", `Semantic similarity ${pct}%`);
+        pie.title = `Semantic similarity ${pct}% (local EmbeddingGemma)`;
+        target.append(pie);
       }
       if (!isRibbon && d.hasLoop) {
         const b = document.createElement("span");
@@ -618,7 +668,9 @@ export function createTreemapRenderer(
       const topRow = document.createElement("div");
       topRow.className = "tm-leaf-row";
       if (orderBadge) topRow.append(orderBadge);
-      topRow.append(glyph, title);
+      topRow.append(glyph);
+      if (rmEmojiEl) topRow.append(rmEmojiEl);
+      topRow.append(title);
       appendBadges(topRow);
       header.append(topRow);
       if (d.mappingSummary) {
@@ -670,6 +722,13 @@ export function createTreemapRenderer(
         }
       });
       el.addEventListener("dblclick", (e) => {
+        e.stopPropagation();
+        callbacks.onOpenInBlockly(d.id);
+      });
+    } else if (d.isEmptyContainer) {
+      // Non-leaf empty structural container (`ITEM_TREE`, `ITEM_LIST`, `CLUSTER`):
+      // open in Scoped Blockly rather than the value-binding leaf editor.
+      el.addEventListener("click", (e) => {
         e.stopPropagation();
         callbacks.onOpenInBlockly(d.id);
       });
@@ -821,6 +880,29 @@ export function createTreemapRenderer(
     stage.replaceChildren(frag);
   }
 
+  function focusTile(nodeId: string | null): boolean {
+    for (const tileEl of tileElementsById.values()) {
+      tileEl.classList.remove("tm-tile--search-focus");
+    }
+    if (!nodeId) return false;
+    const target = tileElementsById.get(nodeId);
+    if (!target) return false;
+    target.classList.add("tm-tile--search-focus");
+    target.style.zIndex = "30";
+    // Pan canvas smoothly if the tile lies outside the visible scroll viewport.
+    const cRect = canvas.getBoundingClientRect();
+    const tRect = target.getBoundingClientRect();
+    const outside =
+      tRect.left < cRect.left + 8 ||
+      tRect.right > cRect.right - 8 ||
+      tRect.top < cRect.top + 8 ||
+      tRect.bottom > cRect.bottom - 8;
+    if (outside) {
+      target.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    }
+    return true;
+  }
+
   function animateZoom(direction: "in" | "out"): void {
     stage.classList.remove("treemap-stage--zoom-in", "treemap-stage--zoom-out");
     // Force reflow so rapid consecutive zooms re-trigger CSS keyframe animation.
@@ -834,6 +916,7 @@ export function createTreemapRenderer(
 
   return {
     render: paint,
+    focusTile,
     animateZoom,
     destroy() {
       callbacks.onHoverStatus?.(null);

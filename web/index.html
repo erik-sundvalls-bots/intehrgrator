@@ -305,6 +305,12 @@
                   <button type="button" class="tm-search-mode-btn" data-tm-search-mode="semantic" aria-pressed="false" title="Local in-browser multilingual semantic search via EmbeddingGemma (no data leaves browser)" data-i18n="treemapSearchSemantic">🧠 Sem</button>
                   <button type="button" class="tm-search-mode-btn" data-tm-search-mode="hybrid" aria-pressed="false" title="Combine lexical + local EmbeddingGemma semantic search" data-i18n="treemapSearchHybrid">🧠 Hybrid</button>
                 </div>
+                <div id="treemap-search-nav" class="tm-search-nav" hidden role="group" aria-label="Search hit navigation">
+                  <span id="treemap-hit-count" class="tm-hit-count" aria-live="polite">0 / 0</span>
+                  <button type="button" id="treemap-hit-prev" class="tm-nav-btn" title="Previous match (Shift+Enter)" aria-label="Previous match">‹</button>
+                  <button type="button" id="treemap-hit-next" class="tm-nav-btn" title="Next match (Enter)" aria-label="Next match">›</button>
+                  <button type="button" id="treemap-hit-sort" class="tm-nav-sort-btn" data-sort="relevance" title="Hit order: Best match first — click for Document order">★ Best</button>
+                </div>
                 <span id="treemap-semantic-status" class="tm-semantic-status" hidden role="status" aria-live="polite"></span>
               </div>
               <div class="treemap-filters" role="group" aria-label="Filter by mapping status">

@@ -16,7 +16,12 @@ import {
   serializeNodeForEmbedding,
 } from "../src/core/semantic/mod.ts";
 import { generateSkeleton } from "../src/core/skeleton/generate_skeleton.ts";
-import { filterTreemapTree, type TreemapDatum } from "../src/treemap/hierarchy.ts";
+import {
+  collectTreemapSearchHits,
+  filterTreemapTree,
+  type TreemapDatum,
+  treemapTileDisplayLabel,
+} from "../src/treemap/hierarchy.ts";
 import {
   type CandidateSuggestion,
   scoreLexicalCandidates,
@@ -454,4 +459,109 @@ Deno.test("generateSkeleton extracts openEHR archetypeDescription while strippin
   const hasInternalBoilerplate = flat.some((n) => n.desc?.includes("@ internal @"));
   assertEquals(hasInternalBoilerplate, false, "@ internal @ boilerplate must never appear in archetypeDescription");
 });
+
+Deno.test("serializeNodeForEmbedding preserves multi-level legacy JSON/openEHR paths and containingAttribute", () => {
+  // Deep legacy JSON path (no explicit parentLabels): preserves all clinical segments!
+  const legacyJson = serializeNodeForEmbedding({
+    id: "$.patient.admission.vitals.bloodPressure.systolic",
+    path: "$.patient.admission.vitals.bloodPressure.systolic",
+    label: "systolic",
+    rmType: "integer",
+  });
+  assertEquals(legacyJson.nearestParent, "blood Pressure");
+  assert(legacyJson.text.includes("context: patient > admission > vitals"));
+  assert(legacyJson.text.includes("path: patient > admission > vitals > blood Pressure > systolic"));
+
+  // Deep openEHR hierarchy (4 clinical levels): parentConceptQuery keeps last 3 ancestors!
+  const deepOpenEhr = formatHierarchicalMappingQueries({
+    id: "bw1",
+    path: "obstetric//content/at0001/items/at0002/items/at0003",
+    label: "Weight",
+    parentLabels: ["Obstetric history", "Past pregnancy", "Delivery", "Newborn", "History", "Structure"],
+    rmType: "DV_QUANTITY",
+    units: ["g"],
+  });
+  assert(deepOpenEhr.parentConceptQuery?.includes("Past pregnancy > Delivery > Newborn"));
+
+  // Generic empty openEHR structural container (`List` under `ATTR_protocol`) framed via containingAttribute.
+  const protoList = serializeNodeForEmbedding({
+    id: "proto1",
+    path: "vitals//items[openEHR-EHR-OBSERVATION.pulse.v2]/protocol/at0010",
+    label: "List",
+    parentLabels: ["Vital signs", "Pulse/Heart beat"],
+    containingAttribute: "ATTR_protocol",
+    rmType: "ITEM_LIST",
+  });
+  assertEquals(protoList.title, "Pulse/Heart beat — protocol");
+});
+
+Deno.test("treemapTileDisplayLabel frames empty generic containers and collectTreemapSearchHits supports Relevance vs Document order", () => {
+  assertEquals(
+    treemapTileDisplayLabel({ label: "List", containingAttribute: "state", isEmptyContainer: true }),
+    "state",
+  );
+  assertEquals(
+    treemapTileDisplayLabel({ label: "List", containingAttribute: "protocol", isEmptyContainer: true }),
+    "protocol",
+  );
+  assertEquals(
+    treemapTileDisplayLabel({ label: "Tree", containingAttribute: "other_context", isEmptyContainer: true }),
+    "other_context",
+  );
+  assertEquals(
+    treemapTileDisplayLabel({ label: "Rate", containingAttribute: "items", isEmptyContainer: false }),
+    "Rate",
+  );
+
+  const mkLeaf = (id: string, label: string, score?: number): TreemapDatum => ({
+    id,
+    label,
+    rmType: "ELEMENT",
+    valueRmType: "DV_QUANTITY",
+    slotId: id,
+    archetypeNodeId: id,
+    mandatory: false,
+    status: "unmapped",
+    counts: {
+      totalLeaves: 1,
+      mappedLeaves: 0,
+      mandatoryMissingLeaves: 0,
+      aiDraftLeaves: 0,
+      unmappedLeaves: 1,
+      validationErrorLeaves: 0,
+    },
+    mappingSummary: "",
+    hasAiDraft: false,
+    semanticScorePct: score,
+    subtreeBlockCount: 1,
+    isLeaf: true,
+    isGhost: false,
+    children: [],
+  });
+  const tree: TreemapDatum = {
+    ...mkLeaf("root", "Vitals"),
+    rmType: "COMPOSITION",
+    isLeaf: false,
+    children: [
+      mkLeaf("a", "Problem/Diagnosis", 38),
+      mkLeaf("b", "Pulse Rate", 49),
+      mkLeaf("c", "Diastolic", 75),
+    ],
+  };
+
+  const byRel = collectTreemapSearchHits(tree, {
+    query: "di",
+    searchMode: "hybrid",
+    sort: "relevance",
+  });
+  assertEquals(byRel.map((h) => h.id), ["c", "a", "b"], "Relevance sort should put Diastolic (prefix + 75%) first");
+
+  const byDoc = collectTreemapSearchHits(tree, {
+    query: "di",
+    searchMode: "hybrid",
+    sort: "document",
+  });
+  assertEquals(byDoc.map((h) => h.id), ["a", "b", "c"], "Document sort should preserve template top-to-bottom order");
+});
+
 

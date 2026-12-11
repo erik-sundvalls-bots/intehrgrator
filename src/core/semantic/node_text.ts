@@ -17,6 +17,8 @@ export interface SemanticNodeInput {
   localizedLabels?: Readonly<Record<string, string>>;
   /** Optional clinical parent labels from root toward this node. */
   parentLabels?: readonly string[];
+  /** Optional owning attribute name (e.g. `protocol`, `state`, `other_context`, `effectiveDateTime`). */
+  containingAttribute?: string;
   /** Optional openEHR RM type or schema datatype (e.g. `DV_QUANTITY`, `integer`). */
   rmType?: string;
   /** Optional constrained units (e.g. `["/min"]`, `["mm[Hg]"]`, `["kg"]`). */
@@ -262,21 +264,56 @@ export function humanizeDatatype(rmType?: string): string | undefined {
   return raw;
 }
 
-/** Format human-readable source path segments while omitting noisy openEHR slot/at-code paths. */
-function cleanReadablePath(rawPath: string, title: string): string | undefined {
-  const path = cleanFragment(rawPath);
-  if (!path) return undefined;
-  // Raw openEHR slot paths (`template//content[openEHR-EHR-...]/data/at0002/...`) are pure noise for embeddings.
-  if (/openEHR-EHR-|\/\/content|\/at\d{3,}/i.test(path)) return undefined;
-  // Convert camelCase / snake_case JSONPath or XPath into readable words.
-  const human = path
-    .replace(/^\$\.?/, "")
-    .replace(/\[[^\]]*\]/g, "")
+const PLUMBING_ATTRIBUTES = new Set([
+  "items",
+  "data",
+  "value",
+  "content",
+  "events",
+  "children",
+  "properties",
+  "activities",
+  "entries",
+]);
+
+function humanizeIdentifier(raw: string): string {
+  return raw
+    .replace(/^ATTR_/i, "")
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/[/.]+/g, " > ")
     .replace(/[_-]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/** Return a humanized containing attribute when it adds clinical/structural meaning (e.g. `protocol`, `state`, `other context`, `effective date time`). */
+function meaningfulContainingAttribute(raw?: string): string | undefined {
+  const cleaned = cleanFragment(raw);
+  if (!cleaned) return undefined;
+  const stripped = cleaned.replace(/^ATTR_/i, "");
+  if (!stripped || PLUMBING_ATTRIBUTES.has(stripped.toLowerCase())) return undefined;
+  const human = humanizeIdentifier(stripped);
+  return human || undefined;
+}
+
+/** Extract clean, human-readable segments from legacy JSON/XML/FHIR paths (omitting noisy openEHR at-code slot paths). */
+function readablePathSegments(rawPath: string): string[] {
+  const path = cleanFragment(rawPath);
+  if (!path) return [];
+  // Raw openEHR slot paths (`template//content[openEHR-EHR-...]/data/at0002/...`) are pure noise for embeddings.
+  if (/openEHR-EHR-|\/\/content|\/at\d{3,}/i.test(path)) return [];
+  return path
+    .replace(/^\$\.?/, "")
+    .replace(/\[[^\]]*\]/g, "")
+    .split(/[/.]+/)
+    .map((seg) => humanizeIdentifier(seg))
+    .filter((seg) => seg.length > 0 && !STRUCTURAL_WRAPPER_LABELS.has(seg.toLowerCase()));
+}
+
+/** Format human-readable source path segments while omitting noisy openEHR slot/at-code paths. */
+function cleanReadablePath(rawPath: string, title: string): string | undefined {
+  const segs = readablePathSegments(rawPath);
+  if (segs.length === 0) return undefined;
+  const human = segs.join(" > ");
   if (!human || human.toLowerCase() === title.toLowerCase()) return undefined;
   return human;
 }
@@ -326,6 +363,10 @@ function orderedLocalizedLabels(
 /**
  * Turn a Source or Target schema node into a concise, hierarchically qualified
  * metadata string and EmbeddingGemma document prompt (`title: <title> | text: <body>`).
+ *
+ * Works across openEHR (clinical archetype/template labels + containing attribute),
+ * FHIR (profile labels + resource attributes), and legacy JSON/XML (nested object
+ * & attribute path segments).
  */
 export function serializeNodeForEmbedding(
   node: SemanticNodeInput,
@@ -336,8 +377,25 @@ export function serializeNodeForEmbedding(
     node.localizedLabels,
     languagePriority,
   );
-  const baseLabel = labels[0] || cleanFragment(node.path) || "none";
-  const clinicalParents = filterClinicalParents(node.parentLabels);
+  const rawBaseLabel = labels[0] || cleanFragment(node.path) || "none";
+  const attrHint = meaningfulContainingAttribute(node.containingAttribute);
+
+  // If the label itself is bare structural boilerplate (e.g. `List`, `Tree`, `items`)
+  // and we have a meaningful containing attribute (`protocol`, `state`, `other context`),
+  // elevate the containing attribute as the effective node concept.
+  const baseLabel =
+    STRUCTURAL_WRAPPER_LABELS.has(normalizeWordKey(rawBaseLabel)) && attrHint
+      ? attrHint
+      : rawBaseLabel;
+
+  // Combine explicit parentLabels with multi-level segments from legacy JSON/XML/FHIR paths.
+  const explicitParents = filterClinicalParents(node.parentLabels);
+  const pathAncestors = readablePathSegments(node.path).slice(0, -1);
+  const mergedParents = explicitParents.length >= pathAncestors.length
+    ? explicitParents
+    : filterClinicalParents([...pathAncestors, ...explicitParents]);
+  // Keep up to 6 meaningful clinical levels so deep paths retain full context.
+  const clinicalParents = mergedParents.slice(-6);
   const nearestParent = clinicalParents.length > 0
     ? clinicalParents[clinicalParents.length - 1]
     : undefined;
@@ -362,6 +420,10 @@ export function serializeNodeForEmbedding(
 
   if (outerParents.length > 0) {
     parts.push(`context: ${outerParents.join(" > ")}`);
+  }
+
+  if (attrHint && !labelMentionsParent(title, attrHint)) {
+    parts.push(`attribute: ${attrHint}`);
   }
 
   const units = (node.units ?? []).map(cleanFragment).filter(Boolean).slice(0, 4);
@@ -421,10 +483,11 @@ export function formatMappingQueryForEmbedding(
 
 /**
  * Build dual hierarchical EmbeddingGemma queries for a target slot:
- * 1. `qualifiedQuery`: nearest clinical parent + leaf label + units + distilled description.
- * 2. `parentConceptQuery`: clinical parent concept + units + datatype, enabling
- *    nested openEHR leaves (`Pulse/Heart beat → Rate`) to match flat legacy source
- *    keys (`$.pulse`) when datatypes agree.
+ * 1. `qualifiedQuery`: multi-level parent-qualified leaf + attribute + units + distilled description.
+ * 2. `parentConceptQuery`: up to the last 3 clinical ancestors + units + datatype, enabling
+ *    deeply nested openEHR/FHIR/XML leaves (`Vital signs > Pulse/Heart beat → Rate`,
+ *    `Obstetric history > Past pregnancy > Delivery → Weight`) to match flat or shallower
+ *    source keys when datatypes agree.
  */
 export function formatHierarchicalMappingQueries(
   target: SemanticNodeInput,
@@ -439,7 +502,12 @@ export function formatHierarchicalMappingQueries(
     return { qualifiedQuery, isGenericLeaf };
   }
 
-  const parentParts: string[] = [nearestParent];
+  const parentChain = serialized.clinicalParents.slice(-3).join(" > ");
+  const parentParts: string[] = [parentChain || nearestParent];
+  const attrHint = meaningfulContainingAttribute(target.containingAttribute);
+  if (attrHint && !labelMentionsParent(parentChain, attrHint)) {
+    parentParts.push(`attribute: ${attrHint}`);
+  }
   const units = (target.units ?? []).map(cleanFragment).filter(Boolean).slice(0, 4);
   if (units.length > 0) parentParts.push(`units: ${units.join(", ")}`);
   const desc = distillClinicalDescription(target.description, target.label);

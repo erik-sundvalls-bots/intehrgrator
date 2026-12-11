@@ -299,6 +299,7 @@ import {
 import {
   buildBreadcrumbTrail,
   buildTreemapHierarchy,
+  collectTreemapSearchHits,
   computeTreeDepth,
   createTreemapInlinePopover,
   createTreemapRenderer,
@@ -306,6 +307,8 @@ import {
   type SourceFieldOption,
   type TreemapOuterLayout,
   type TreemapRenderer,
+  type TreemapSearchHit,
+  type TreemapSearchSort,
   type TreemapStatusFilter,
 } from "../src/treemap/mod.ts";
 import {
@@ -1817,6 +1820,9 @@ let treemapSearchMode: SemanticSearchMode = "lexical";
 let treemapSemanticScores: Map<string, number> | null = null;
 let treemapSemanticReqToken = 0;
 let treemapSemanticTimer: ReturnType<typeof setTimeout> | null = null;
+let treemapSearchSort: TreemapSearchSort = "relevance";
+let treemapSearchHits: TreemapSearchHit[] = [];
+let treemapActiveHitIdx = 0;
 let treemapStatusFilter: TreemapStatusFilter = "all";
 let treemapOuterLayout: TreemapOuterLayout = "columns";
 let treemapMaxDepth = Infinity;
@@ -2011,6 +2017,7 @@ function collectSemanticTargetNodes(): SemanticNodeInput[] {
       label: node.label,
       localizedLabels: Object.keys(localizedLabels).length > 0 ? localizedLabels : undefined,
       parentLabels: trail,
+      containingAttribute: node.parentInput ? node.parentInput.replace(/^ATTR_/i, "") : undefined,
       rmType: node.valueRmType || node.rmType,
       units: meta?.units,
       description: meta?.description,
@@ -2032,6 +2039,143 @@ function setTreemapSemanticStatus(text: string | null, isError = false): void {
   el.textContent = text;
   el.title = text;
   el.classList.toggle("tm-semantic-status--err", isError);
+}
+
+function syncTreemapSearchNav(panToActive = false): string | null {
+  const navEl = document.getElementById("treemap-search-nav");
+  const countEl = document.getElementById("treemap-hit-count");
+  const prevBtn = document.getElementById("treemap-hit-prev") as HTMLButtonElement | null;
+  const nextBtn = document.getElementById("treemap-hit-next") as HTMLButtonElement | null;
+  const sortBtn = document.getElementById("treemap-hit-sort") as HTMLButtonElement | null;
+  const q = treemapQuery.trim();
+  if (!q || !canonicalDocIndex) {
+    treemapSearchHits = [];
+    treemapActiveHitIdx = 0;
+    if (navEl) navEl.hidden = true;
+    return null;
+  }
+  const s = controller.getState();
+  const sparseFullSkeleton = s.scaffoldMode === "sparse" ? s.skeleton : null;
+  const filteredTree = buildTreemapHierarchy(canonicalDocIndex, {
+    zoomRootId: treemapZoomRootId,
+    sparseFullSkeleton,
+    filter: {
+      query: treemapQuery,
+      statusFilter: treemapStatusFilter,
+      searchMode: treemapSearchMode,
+      semanticScores: treemapSemanticScores ?? undefined,
+    },
+  });
+  treemapSearchHits = collectTreemapSearchHits(filteredTree, {
+    query: treemapQuery,
+    statusFilter: treemapStatusFilter,
+    searchMode: treemapSearchMode,
+    semanticScores: treemapSemanticScores ?? undefined,
+    sort: treemapSearchSort,
+  });
+  if (treemapSearchHits.length === 0) {
+    treemapActiveHitIdx = 0;
+  } else {
+    treemapActiveHitIdx = ((treemapActiveHitIdx % treemapSearchHits.length) + treemapSearchHits.length) %
+      treemapSearchHits.length;
+  }
+  const activeHit = treemapSearchHits[treemapActiveHitIdx] ?? null;
+
+  if (navEl) navEl.hidden = false;
+  if (countEl) {
+    countEl.textContent = treemapSearchHits.length > 0
+      ? `${treemapActiveHitIdx + 1} / ${treemapSearchHits.length}`
+      : "0 / 0";
+  }
+  const navDisabled = treemapSearchHits.length <= 1;
+  if (prevBtn) prevBtn.disabled = navDisabled;
+  if (nextBtn) nextBtn.disabled = navDisabled;
+  if (sortBtn) {
+    sortBtn.dataset.sort = treemapSearchSort;
+    sortBtn.textContent = treemapSearchSort === "relevance" ? "★ Best" : "↕ Doc";
+    sortBtn.title = treemapSearchSort === "relevance"
+      ? "Hit order: Best match first — click for Document order"
+      : "Hit order: Document order — click for Best match first";
+  }
+  if (panToActive && activeHit) {
+    treemapRenderer?.focusTile(activeHit.id);
+  }
+  return activeHit?.id ?? null;
+}
+
+function stepTreemapSearchHit(delta: number): void {
+  if (treemapSearchHits.length === 0) return;
+  treemapActiveHitIdx =
+    ((treemapActiveHitIdx + delta) % treemapSearchHits.length + treemapSearchHits.length) %
+    treemapSearchHits.length;
+  syncTreemapSearchNav(true);
+}
+
+/**
+ * Fill the center search bar (Treemap search or Blockly find) from a
+ * double-clicked Source Schema / Example Instance row.
+ */
+function fillCenterSearchFromSourceRow(row: HTMLElement): void {
+  const nameText = (
+    row.querySelector<HTMLElement>(".tree-name")?.textContent ??
+      row.querySelector<HTMLElement>(".tree-label")?.textContent ??
+      ""
+  ).trim();
+  const pathAttr = row.dataset.path ?? "";
+  const humanize = (s: string) =>
+    s
+      .replace(/^\$\.?/, "")
+      .replace(/\[[^\]]*\]/g, "")
+      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+      .replace(/[_-]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const rawLeaf = nameText || pathAttr.split(/[/.]+/).at(-1) || "";
+  let query = humanize(rawLeaf);
+  if (!query) return;
+
+  // If the clicked leaf is generic (e.g. `value`, `rate`, `code`, `text`, `id`),
+  // include its nearest parent segment from the path so the search is meaningful.
+  const genericSet = new Set(["value", "rate", "code", "text", "name", "id", "unit", "units", "type"]);
+  if (genericSet.has(query.toLowerCase()) && pathAttr) {
+    const segs = pathAttr
+      .replace(/^\$\.?/, "")
+      .replace(/\[[^\]]*\]/g, "")
+      .split(/[/.]+/)
+      .map(humanize)
+      .filter(Boolean);
+    if (segs.length >= 2) {
+      query = `${segs[segs.length - 2]} ${segs[segs.length - 1]}`;
+    }
+  }
+
+  if (editorMode === "treemap") {
+    const searchInput = document.getElementById("treemap-search") as HTMLInputElement | null;
+    if (!searchInput) return;
+    searchInput.value = query;
+    treemapQuery = query;
+    treemapActiveHitIdx = 0;
+    if (treemapSearchMode !== "lexical") {
+      treemapSemanticScores = null;
+      scheduleTreemapSemanticSearch(true);
+    }
+    renderTreemapAndModeBar();
+    searchInput.focus();
+    searchInput.select();
+  } else {
+    const find = paneFinds["mapping-canvas"];
+    find?.open();
+    const input = document.querySelector<HTMLInputElement>(
+      '.pane-find-panel[data-pane-find="mapping-canvas"] .pane-find-input',
+    );
+    if (input) {
+      input.value = query;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+      input.select();
+    }
+  }
 }
 
 function scheduleTreemapSemanticSearch(immediate = false): void {
@@ -2059,9 +2203,11 @@ function scheduleTreemapSemanticSearch(immediate = false): void {
     const langs = workspaceLanguagePriority();
     setTreemapSemanticStatus("⏳ Loading EmbeddingGemma…");
     try {
-      const info = await index.ensureIndexed("treemap-target", nodes, langs, (p) => {
+      await index.ensureIndexed("treemap-target", nodes, langs, (p) => {
         if (myToken !== treemapSemanticReqToken) return;
-        setTreemapSemanticStatus(p.message);
+        if (!p.cached && p.phase !== "ready") {
+          setTreemapSemanticStatus(p.message);
+        }
       });
       if (myToken !== treemapSemanticReqToken) return;
       const hits = await index.search("treemap-target", q, {
@@ -2069,17 +2215,20 @@ function scheduleTreemapSemanticSearch(immediate = false): void {
         minScore: 0.25,
         onProgress: (p) => {
           if (myToken !== treemapSemanticReqToken) return;
-          setTreemapSemanticStatus(p.message);
+          if (!p.cached && p.phase !== "ready") {
+            setTreemapSemanticStatus(p.message);
+          }
         },
       });
       if (myToken !== treemapSemanticReqToken) return;
       const scores = new Map<string, number>();
       for (const h of hits) scores.set(h.id, h.likelihoodPct);
       treemapSemanticScores = scores;
-      setTreemapSemanticStatus(
-        `🧠 ${hits.length} match${hits.length === 1 ? "" : "es"}${info.cached ? " (cached)" : ""}`,
-      );
+      treemapActiveHitIdx = 0;
+      setTreemapSemanticStatus(null);
       renderTreemapAndModeBar();
+      const firstHit = treemapSearchHits[0];
+      if (firstHit) treemapRenderer?.focusTile(firstHit.id);
     } catch (err) {
       if (myToken !== treemapSemanticReqToken) return;
       treemapSemanticScores = null;
@@ -2619,6 +2768,7 @@ function renderTreemapAndModeBar(): void {
     const aiAuthorBySlot = aiAuthorMarks.size > 0
       ? new Map([...aiAuthorMarks.entries()].map(([slot, mark]) => [slot, mark.by]))
       : undefined;
+    const focusedSearchHitId = syncTreemapSearchNav(false);
     treemapRenderer.render({
       index: canonicalDocIndex,
       zoomRootId: treemapZoomRootId,
@@ -2627,6 +2777,7 @@ function renderTreemapAndModeBar(): void {
       semanticScores: treemapSemanticScores ?? undefined,
       statusFilter: treemapStatusFilter,
       selectedBlockId: treemapSelectedBlockId,
+      focusedSearchHitId,
       sparseFullSkeleton,
       showAiBulkActions: true,
       outerLayout: treemapOuterLayout,
@@ -3121,6 +3272,7 @@ function initTreemapUi(): void {
           label: datum.label,
           localizedLabels: Object.keys(localizedLabels).length > 0 ? localizedLabels : undefined,
           parentLabels,
+          containingAttribute: datum.containingAttribute,
           rmType: datum.valueRmType || datum.rmType,
           units: meta?.units,
           description: meta?.description,
@@ -3219,12 +3371,55 @@ function initTreemapUi(): void {
   const searchInput = document.getElementById("treemap-search") as HTMLInputElement | null;
   searchInput?.addEventListener("input", () => {
     treemapQuery = searchInput.value;
+    treemapActiveHitIdx = 0;
     if (treemapSearchMode !== "lexical") {
       treemapSemanticScores = null;
       scheduleTreemapSemanticSearch(false);
     }
     renderTreemapAndModeBar();
   });
+  searchInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && treemapSearchHits.length > 0) {
+      e.preventDefault();
+      stepTreemapSearchHit(e.shiftKey ? -1 : 1);
+    } else if (e.key === "Escape" && searchInput.value) {
+      e.preventDefault();
+      searchInput.value = "";
+      treemapQuery = "";
+      treemapActiveHitIdx = 0;
+      treemapSemanticScores = null;
+      setTreemapSemanticStatus(null);
+      renderTreemapAndModeBar();
+    }
+  });
+
+  document.getElementById("treemap-hit-prev")?.addEventListener("click", () => {
+    stepTreemapSearchHit(-1);
+  });
+  document.getElementById("treemap-hit-next")?.addEventListener("click", () => {
+    stepTreemapSearchHit(1);
+  });
+  document.getElementById("treemap-hit-sort")?.addEventListener("click", () => {
+    treemapSearchSort = treemapSearchSort === "relevance" ? "document" : "relevance";
+    treemapActiveHitIdx = 0;
+    syncTreemapSearchNav(true);
+  });
+
+  // Double-clicking a node in the Source Schema or Example Instance tree fills
+  // the center search bar (Treemap search or Blockly find) and runs the search.
+  const bindSourceTreeDblClick = (container: HTMLElement) => {
+    container.addEventListener("dblclick", (e) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || target.closest("button, input, select")) return;
+      const row = target.closest<HTMLElement>(".tree-row");
+      if (!row) return;
+      e.preventDefault();
+      e.stopPropagation();
+      fillCenterSearchFromSourceRow(row);
+    });
+  };
+  bindSourceTreeDblClick(schemaTreeEl);
+  bindSourceTreeDblClick(exampleTreeEl);
 
   document.querySelectorAll<HTMLButtonElement>(".tm-search-mode-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -3232,6 +3427,7 @@ function initTreemapUi(): void {
       const next: SemanticSearchMode = raw === "semantic" || raw === "hybrid" ? raw : "lexical";
       if (next === treemapSearchMode) return;
       treemapSearchMode = next;
+      treemapActiveHitIdx = 0;
       document.querySelectorAll<HTMLButtonElement>(".tm-search-mode-btn").forEach((b) => {
         const active = b === btn;
         b.classList.toggle("active", active);

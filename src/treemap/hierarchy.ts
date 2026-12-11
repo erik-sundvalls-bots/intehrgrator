@@ -45,10 +45,26 @@ export interface TreemapDatum {
   hasCondition?: boolean;
   /** Similarity percentage (0–99) when matched by in-browser Semantic/Hybrid search (#399). */
   semanticScorePct?: number;
+  /** Owning attribute name on the parent block (e.g. `protocol`, `state`, `other_context`, `items`). */
+  containingAttribute?: string;
+  /** True when this is a non-leaf structural container (e.g. empty `ITEM_TREE` / `ITEM_LIST` / `CLUSTER`) with 0 children. */
+  isEmptyContainer?: boolean;
   subtreeBlockCount: number;
   isLeaf: boolean;
   isGhost: boolean;
   children: TreemapDatum[];
+}
+
+export type TreemapSearchSort = "relevance" | "document";
+
+export interface TreemapSearchHit {
+  id: string;
+  label: string;
+  slotId: string;
+  /** Unified 0–100 relevance score for sorting (exact lexical > substring > semantic %). */
+  relevanceScore: number;
+  semanticScorePct?: number;
+  documentOrder: number;
 }
 
 export interface TreemapFilterOptions {
@@ -81,6 +97,50 @@ const TRANSPARENT_WRAPPERS = new Set([
   "ITEM_TABLE",
   "ACTIVITY",
 ]);
+
+/** Generic wire/RM labels that benefit from containing-attribute framing (`protocol`, `state`, `other_context`). */
+const GENERIC_CONTAINER_LABELS = new Set([
+  "tree",
+  "list",
+  "items",
+  "item_tree",
+  "item tree",
+  "item_list",
+  "item list",
+  "item_single",
+  "item single",
+  "item_table",
+  "item table",
+  "structure",
+  "state",
+  "protocol",
+  "data",
+  "cluster",
+  "event_context",
+  "history",
+]);
+
+export function isGenericContainerLabel(label: string): boolean {
+  return GENERIC_CONTAINER_LABELS.has(label.trim().toLowerCase());
+}
+
+/**
+ * Format a Treemap tile's concise display title. For generic empty containers
+ * (e.g. `List` under `ATTR_state`, `Tree` under `ATTR_other_context`), frame the
+ * tile with its containing attribute so two sibling `List` slots (`state` vs
+ * `protocol`) are immediately distinguishable.
+ */
+export function treemapTileDisplayLabel(datum: Pick<TreemapDatum, "label" | "containingAttribute" | "isEmptyContainer">): string {
+  const attr = datum.containingAttribute?.trim();
+  if (attr && (datum.isEmptyContainer || isGenericContainerLabel(datum.label))) {
+    const normAttr = attr.toLowerCase().replace(/[_-]+/g, " ");
+    const normLabel = datum.label.trim().toLowerCase().replace(/[_-]+/g, " ");
+    if (normAttr && normAttr !== normLabel && isGenericContainerLabel(datum.label)) {
+      return attr;
+    }
+  }
+  return datum.label;
+}
 
 export function isControlFlowRmType(rmType: string): boolean {
   return rmType === "FOR_EACH_LIST" || rmType === "INCLUDE_WHEN";
@@ -117,7 +177,13 @@ function nodeToDatum(
   }
 
   const isControlFlow = isControlFlowRmType(node.rmType);
-  const isLeaf = !isControlFlow && (isLeafNodeType(node.type) || childData.length === 0);
+  const isValueLeaf = isLeafNodeType(node.type);
+  const isEmptyContainer = !isControlFlow && !isValueLeaf && childData.length === 0;
+  const isLeaf = !isControlFlow && (isValueLeaf || childData.length === 0);
+  const containingAttribute = node.parentInput
+    ? node.parentInput.replace(/^ATTR_/i, "")
+    : undefined;
+
   return [
     {
       id: node.id,
@@ -134,6 +200,8 @@ function nodeToDatum(
       ...(isControlFlow ? { isControlFlow: true } : {}),
       ...(node.rmType === "FOR_EACH_LIST" ? { hasLoop: true } : {}),
       ...(node.rmType === "INCLUDE_WHEN" ? { hasCondition: true } : {}),
+      ...(containingAttribute ? { containingAttribute } : {}),
+      ...(isEmptyContainer ? { isEmptyContainer: true } : {}),
       hasAiDraft: node.hasAiDraft,
       aiConfidence: node.aiConfidence,
       aiNote: node.aiNote,
@@ -218,9 +286,22 @@ function buildGhostFromSkeleton(
 
 function matchesQuery(datum: TreemapDatum, q: string): boolean {
   if (!q) return true;
-  const hay = `${datum.label} ${datum.rmType} ${datum.archetypeNodeId} ${datum.slotId} ${datum.mappingSummary}`
+  const hay = `${datum.label} ${datum.containingAttribute ?? ""} ${datum.rmType} ${datum.archetypeNodeId} ${datum.slotId} ${datum.mappingSummary}`
     .toLowerCase();
   return hay.includes(q);
+}
+
+function lexicalRelevanceScore(datum: TreemapDatum, q: string): number {
+  if (!q) return 0;
+  const disp = treemapTileDisplayLabel(datum).toLowerCase();
+  const lbl = datum.label.toLowerCase();
+  const attr = (datum.containingAttribute ?? "").toLowerCase();
+  if (lbl === q || disp === q || attr === q) return 100;
+  if (lbl.startsWith(q) || disp.startsWith(q)) return 92;
+  if (lbl.includes(q) || disp.includes(q) || attr.includes(q)) return 84;
+  if (datum.mappingSummary.toLowerCase().includes(q)) return 76;
+  if (matchesQuery(datum, q)) return 68;
+  return 0;
 }
 
 function matchesStatus(datum: TreemapDatum, filter: TreemapStatusFilter): boolean {
@@ -297,6 +378,68 @@ export function filterTreemapTree(
   }
 
   return prune(root, true);
+}
+
+/**
+ * Collect ordered search hits from a (filtered) Treemap tree for prev/next
+ * stepping in either Document order or Relevance order (best on top).
+ */
+export function collectTreemapSearchHits(
+  root: TreemapDatum | null,
+  options?: TreemapFilterOptions & { sort?: TreemapSearchSort },
+): TreemapSearchHit[] {
+  const q = (options?.query ?? "").trim().toLowerCase();
+  if (!root || !q) return [];
+  const searchMode = options?.searchMode ?? "lexical";
+  const semanticScores = options?.semanticScores;
+  const hasSemanticMap = Boolean(semanticScores && semanticScores.size > 0);
+  const sort = options?.sort ?? "relevance";
+
+  const hits: TreemapSearchHit[] = [];
+  let order = 0;
+
+  const visit = (node: TreemapDatum, isRoot: boolean) => {
+    if (!isRoot) {
+      const semScore = node.semanticScorePct ??
+        semanticScores?.get(node.id) ??
+        (node.slotId ? semanticScores?.get(node.slotId) : undefined);
+      const lexScore = lexicalRelevanceScore(node, q);
+      const semMatch = typeof semScore === "number";
+      const lexMatch = lexScore > 0;
+      const matched = searchMode === "semantic"
+        ? (hasSemanticMap ? semMatch : lexMatch)
+        : searchMode === "hybrid"
+        ? (lexMatch || semMatch)
+        : lexMatch;
+      if (matched) {
+        let relevanceScore = lexScore;
+        if (searchMode === "semantic" && semMatch) {
+          relevanceScore = semScore;
+        } else if (semMatch && lexMatch) {
+          relevanceScore = Math.min(100, Math.max(lexScore, semScore) + 6);
+        } else if (semMatch) {
+          relevanceScore = semScore;
+        }
+        hits.push({
+          id: node.id,
+          label: treemapTileDisplayLabel(node),
+          slotId: node.slotId,
+          relevanceScore,
+          semanticScorePct: semScore,
+          documentOrder: order++,
+        });
+      }
+    }
+    for (const child of node.children) visit(child, false);
+  };
+
+  visit(root, true);
+  if (sort === "relevance") {
+    hits.sort((a, b) =>
+      b.relevanceScore - a.relevanceScore || a.documentOrder - b.documentOrder
+    );
+  }
+  return hits;
 }
 
 /**
