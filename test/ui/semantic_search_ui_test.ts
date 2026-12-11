@@ -91,13 +91,42 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
       '#treemap-host .tm-tile--leaf[aria-label*="Systolic"]',
     ).first();
     await systolicTile.waitFor({ state: "visible" });
-    const badgeText = await systolicTile.locator(".tm-semantic-badge").innerText();
+    const pie = systolicTile.locator(".tm-semantic-pie");
+    await pie.waitFor({ state: "visible" });
+    const pieScore = Number(await pie.getAttribute("data-tm-semantic-score"));
+    assert(pieScore >= 50, `expected semantic confidence pie score >= 50, got ${pieScore}`);
+    const pieBox = await pie.boundingBox();
+    assert(pieBox && pieBox.width <= 18, `confidence pie must stay compact (<=18px), got ${pieBox?.width}`);
+
+    // Verify compact hit navigator replaced the old "matches (cached)" pill and focuses hit #1.
+    const hitCountText = await page.locator("#treemap-hit-count").innerText();
     assert(
-      badgeText.includes("🧠") && badgeText.includes("%"),
-      `expected semantic score badge, got "${badgeText}"`,
+      /^\d+\s*\/\s*\d+$/.test(hitCountText.trim()) && hitCountText.startsWith("1 /"),
+      `expected compact "1 / N" hit counter, got "${hitCountText}"`,
     );
-    const statusText = await page.locator("#treemap-semantic-status").innerText();
-    assert(statusText.includes("🧠"), `expected semantic match status pill, got "${statusText}"`);
+    const sortBtn = page.locator("#treemap-hit-sort");
+    assertEquals(await sortBtn.getAttribute("data-sort"), "relevance");
+    await sortBtn.click();
+    assertEquals(await sortBtn.getAttribute("data-sort"), "document");
+    await sortBtn.click();
+    assertEquals(await sortBtn.getAttribute("data-sort"), "relevance");
+    assert(
+      await page.locator("#treemap-host .tm-tile--search-focus").count() >= 1,
+      "active search hit must be highlighted with .tm-tile--search-focus",
+    );
+
+    // Double-clicking a node in the Source Schema tree fills #treemap-search and runs the search.
+    const sourceDiastolicRow = page.locator('#schema-tree .tree-row[data-path="$.undertryck_mmhg"]').first();
+    await sourceDiastolicRow.dblclick();
+    await page.waitForFunction(() => {
+      const inp = document.getElementById("treemap-search") as HTMLInputElement | null;
+      return Boolean(inp?.value.includes("undertryck"));
+    }, undefined, { timeout: 5_000 });
+    await page.locator('#treemap-host .tm-tile--leaf[aria-label*="Diastolic"]').first().waitFor({ state: "visible" });
+
+    // Restore "övertryck" search so Step 2 clicks Systolic cleanly.
+    await page.fill("#treemap-search", "övertryck");
+    await systolicTile.waitFor({ state: "visible" });
 
     // 2. Inline Mapping Popover: click English "Systolic" leaf and run 🧠 Semantic
     //    candidate ranking over the Swedish source schema -> ranks $.overtryck_mmhg #1, click to bind.
