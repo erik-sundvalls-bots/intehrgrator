@@ -108,6 +108,21 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
 
     const firstCand = popover.locator(".tm-pop-cand-row").first();
     await firstCand.waitFor({ state: "visible" });
+    // Verify popover is viewport-free (mounted on document.body, fixed, resizable) and shows percentage wording (no raw 'cos ').
+    const popMeta = await popover.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        inBody: el.parentElement === document.body,
+        position: cs.position,
+        resize: cs.resize,
+        text: el.textContent ?? "",
+      };
+    });
+    assertEquals(popMeta.inBody, true, "inline popover must be mounted on document.body (not clipped by treemap host)");
+    assertEquals(popMeta.position, "fixed", "inline popover must use position: fixed for full viewport freedom");
+    assertEquals(popMeta.resize, "both", "inline popover must be resizable");
+    assert(!popMeta.text.includes("cos "), `candidate list must present percentages instead of raw cos: ${popMeta.text}`);
+
     const candPath = await firstCand.getAttribute("data-tm-cand-path");
     assertEquals(
       candPath,

@@ -118,7 +118,7 @@ function confidenceBandClass(pct: number): string {
 }
 
 export function createTreemapInlinePopover(
-  host: HTMLElement,
+  _host: HTMLElement,
   callbacks: InlinePopoverCallbacks,
 ): InlinePopoverController {
   const el = document.createElement("div");
@@ -126,7 +126,7 @@ export function createTreemapInlinePopover(
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", "Inline mapping editor");
   el.hidden = true;
-  host.append(el);
+  (document.body ?? _host).append(el);
 
   let activeDatum: TreemapDatum | null = null;
   let activeAnchor: HTMLElement | null = null;
@@ -141,13 +141,52 @@ export function createTreemapInlinePopover(
   let semanticStatusText: string | null = null;
   let semanticErrorText: string | null = null;
   let semanticReqToken = 0;
+  let userDragged = false;
+  let dragState: { startX: number; startY: number; origLeft: number; origTop: number } | null = null;
+
+  const syncResizedClass = () => {
+    if (el.hidden) return;
+    // CSS `resize: both` sets inline `style.height` when the user drags the resize grip.
+    el.classList.toggle("tm-inline-popover--resized", Boolean(el.style.height));
+  };
+  const resizeObserver = typeof ResizeObserver !== "undefined"
+    ? new ResizeObserver(() => syncResizedClass())
+    : null;
+  resizeObserver?.observe(el);
 
   const onDocKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && !el.hidden) {
       close();
     }
   };
+  const onPointerMove = (e: PointerEvent) => {
+    if (!dragState || el.hidden) return;
+    const vw = globalThis.innerWidth || 1200;
+    const vh = globalThis.innerHeight || 800;
+    const popW = el.offsetWidth || 440;
+    const popH = el.offsetHeight || 320;
+    const nextLeft = Math.max(
+      12,
+      Math.min(vw - Math.min(popW, vw - 24) - 12, dragState.origLeft + (e.clientX - dragState.startX)),
+    );
+    const nextTop = Math.max(
+      12,
+      Math.min(vh - Math.min(popH, vh - 24) - 12, dragState.origTop + (e.clientY - dragState.startY)),
+    );
+    el.style.left = `${Math.round(nextLeft)}px`;
+    el.style.top = `${Math.round(nextTop)}px`;
+    userDragged = true;
+  };
+  const onPointerUp = () => {
+    dragState = null;
+  };
+  const onWindowResize = () => {
+    if (!el.hidden) clampPosition();
+  };
   document.addEventListener("keydown", onDocKeyDown);
+  globalThis.addEventListener("pointermove", onPointerMove);
+  globalThis.addEventListener("pointerup", onPointerUp);
+  globalThis.addEventListener("resize", onWindowResize);
 
   function close(): void {
     el.hidden = true;
@@ -163,24 +202,47 @@ export function createTreemapInlinePopover(
     semanticStatusText = null;
     semanticErrorText = null;
     semanticReqToken++;
+    userDragged = false;
+    dragState = null;
   }
 
   function clampPosition(): void {
-    if (el.hidden || !activeAnchor) return;
-    const hostRect = host.getBoundingClientRect();
+    if (el.hidden) return;
+    const vw = globalThis.innerWidth || 1200;
+    const vh = globalThis.innerHeight || 800;
+    const margin = 12;
+    const popW = Math.min(el.offsetWidth || 440, vw - margin * 2);
+    const popH = Math.min(el.offsetHeight || 340, vh - margin * 2);
+
+    if (userDragged) {
+      const curLeft = parseFloat(el.style.left) || margin;
+      const curTop = parseFloat(el.style.top) || margin;
+      el.style.left = `${Math.round(Math.max(margin, Math.min(vw - popW - margin, curLeft)))}px`;
+      el.style.top = `${Math.round(Math.max(margin, Math.min(vh - popH - margin, curTop)))}px`;
+      return;
+    }
+
+    if (!activeAnchor) return;
     const anchorRect = activeAnchor.getBoundingClientRect();
-    const popW = el.offsetWidth || 360;
-    const popH = el.offsetHeight || 280;
-    const left = Math.max(
-      8,
-      Math.min(hostRect.width - popW - 8, anchorRect.left - hostRect.left + 8),
-    );
-    const top = Math.max(
-      8,
-      Math.min(hostRect.height - popH - 8, anchorRect.bottom - hostRect.top + 6),
-    );
-    el.style.left = `${left}px`;
-    el.style.top = `${top}px`;
+    const hostRect = _host.getBoundingClientRect();
+    let left = anchorRect.left + 8;
+    // Prefer staying horizontally inside the treemap column on initial open so
+    // the adjacent Source Schema tree remains unobstructed for 2-click Click-to-Map
+    // (the user can still drag or resize the popover freely across the full viewport).
+    const minLeft = hostRect.width >= popW + 16 ? Math.max(margin, hostRect.left + 8) : margin;
+    const maxLeft = hostRect.width >= popW + 16
+      ? Math.min(vw - popW - margin, hostRect.right - popW - 8)
+      : vw - popW - margin;
+    left = Math.max(minLeft, Math.min(maxLeft, left));
+
+    // Vertically use the full viewport height (never clipped by the treemap pane).
+    let top = anchorRect.bottom + 6;
+    if (top + popH > vh - margin && anchorRect.top - popH - 6 >= margin) {
+      top = anchorRect.top - popH - 6;
+    }
+    top = Math.max(margin, Math.min(vh - popH - margin, top));
+    el.style.left = `${Math.round(left)}px`;
+    el.style.top = `${Math.round(top)}px`;
   }
 
   function applyWithGuard(
@@ -259,9 +321,22 @@ export function createTreemapInlinePopover(
 
     el.replaceChildren();
 
-    // Header
+    // Header (draggable across the viewport; bottom-right corner is resizable)
     const header = document.createElement("div");
     header.className = "tm-pop-header";
+    header.title = "Drag to move · drag bottom-right corner to resize";
+    header.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      if ((e.target as HTMLElement | null)?.closest("button")) return;
+      const rect = el.getBoundingClientRect();
+      dragState = {
+        startX: e.clientX,
+        startY: e.clientY,
+        origLeft: rect.left,
+        origTop: rect.top,
+      };
+      e.preventDefault();
+    });
     const titleWrap = document.createElement("div");
     titleWrap.className = "tm-pop-title-wrap";
     const h3 = document.createElement("h4");
@@ -531,10 +606,16 @@ export function createTreemapInlinePopover(
           pathSpan.className = "tm-pop-cand-path";
           pathSpan.textContent = cand.sourcePath;
           main.append(pathSpan);
-          if (cand.label || cand.reason) {
+          const leafSeg = cand.sourcePath.replace(/^\$\.?/, "").replace(/\[[^\]]*\]/g, "").split(/[/.]+/).at(-1);
+          const showLabel = Boolean(
+            cand.label &&
+              cand.label.trim().toLowerCase() !== (leafSeg ?? "").trim().toLowerCase(),
+          );
+          const subText = [showLabel ? cand.label : undefined, cand.reason].filter(Boolean).join(" · ");
+          if (subText) {
             const sub = document.createElement("span");
             sub.className = "tm-pop-cand-sub";
-            sub.textContent = [cand.label, cand.reason].filter(Boolean).join(" · ");
+            sub.textContent = subText;
             main.append(sub);
           }
 
@@ -872,6 +953,8 @@ export function createTreemapInlinePopover(
       semanticStatusText = null;
       semanticErrorText = null;
       semanticReqToken++;
+      userDragged = false;
+      dragState = null;
       const existing = readLeafMappingFromJson(callbacks.getCanonicalState(), datum.id);
       const hint = datum.slotId ? callbacks.getValueSetHint?.(datum.slotId) : undefined;
       if (existing.kind === "literal" || existing.kind === "terminology") {
@@ -887,6 +970,7 @@ export function createTreemapInlinePopover(
       }
       renderContent();
       el.hidden = false;
+      syncResizedClass();
       clampPosition();
     },
     applySourceFromClick(xpath: string): boolean {
@@ -907,6 +991,10 @@ export function createTreemapInlinePopover(
     isOpen: () => !el.hidden,
     destroy() {
       document.removeEventListener("keydown", onDocKeyDown);
+      globalThis.removeEventListener("pointermove", onPointerMove);
+      globalThis.removeEventListener("pointerup", onPointerUp);
+      globalThis.removeEventListener("resize", onWindowResize);
+      resizeObserver?.disconnect();
       el.remove();
     },
   };
