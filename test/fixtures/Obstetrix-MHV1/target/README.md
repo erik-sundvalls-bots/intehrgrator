@@ -9,4 +9,4 @@ https://github.com/regionstockholm/CKM-mirror-via-modellbibliotek/blob/Obstetrix
 
 **In-repo file:** `mhv1-prenatal-visit.encounter.v1.opt`
 
-Example sets `obx-mhv1-*` point at this OPT.
+The OPT has no term definitions, so it shows at-codes. Example sets `obx-mhv1-*` now target the labelled Web Template in `Obstetric-legacy-via-generic-entry/MHV1/target-schema/` instead; the OPT is kept for the term-label tests.
