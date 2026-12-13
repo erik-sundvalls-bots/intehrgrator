@@ -190,7 +190,7 @@ Deno.test("parseExampleSetCatalog resolves in-repo fixture URIs against the cata
   );
   assertEquals(
     obx.target,
-    `${localFixtures}Obstetric-legacy-via-generic-entry/MHV1/target-schema/mhv1-prenatal-visit.encounter.v1.wt.json`,
+    `${localFixtures}Obstetrix-MHV1/target/mhv1-prenatal-visit.encounter.v1.opt`,
   );
   const kardaOrd = catalog.sets.find((set) => set.id === "karda-ordinationsdata-to-openehr-flat");
   if (!kardaOrd) throw new Error("expected karda ordination example set");

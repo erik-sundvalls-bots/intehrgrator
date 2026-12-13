@@ -11,8 +11,11 @@ import {
   type GitHubTemplateLoadProgress,
 } from "ehrtslib/parser/mod.ts";
 import { OptXmlSerializer } from "ehrtslib/generation/opt_xml_serializer.ts";
+import type { OperationalTemplateWithTermScopes } from "ehrtslib/generation/term_scope.ts";
 import { collectTemplateJsonExternalRefsFromText } from "ehrtslib/parser/template_json_dependencies.ts";
 import { buildWebTemplate } from "ehrtslib/serialization/simplified/web_template_builder.ts";
+import type { WebTemplate } from "ehrtslib/serialization/simplified/types.ts";
+import * as openehr_am from "ehrtslib/am/openehr_am.ts";
 import { generateSkeletonFromOperational } from "../skeleton/generate_skeleton.ts";
 import {
   DEFAULT_OPENEHR_FLAT_DIALECT,
@@ -149,6 +152,90 @@ export function operationalFromFileset(fileset: ClinicalModelFileset): unknown {
   return workspace.resolveOperational().operationalTemplate;
 }
 
+export function serializeOperationalTemplateToOptXml(
+  opt: openehr_am.OPERATIONAL_TEMPLATE,
+  webTemplate?: WebTemplate,
+  options?: { languages?: string[] },
+): string {
+  let optForXml = opt;
+  let rootArchId = opt.definition instanceof openehr_am.C_ARCHETYPE_ROOT
+    ? (opt.definition.archetype_ref || opt.archetype_id?.value || undefined)
+    : (opt.archetype_id?.value || undefined);
+
+  if (opt.definition && !(opt.definition instanceof openehr_am.C_ARCHETYPE_ROOT)) {
+    const root = new openehr_am.C_ARCHETYPE_ROOT();
+    Object.assign(root, opt.definition);
+    if (rootArchId) root.archetype_ref = rootArchId;
+    const clone = Object.create(
+      Object.getPrototypeOf(opt),
+      Object.getOwnPropertyDescriptors(opt),
+    ) as openehr_am.OPERATIONAL_TEMPLATE;
+    clone.definition = root;
+    optForXml = clone;
+    rootArchId = root.archetype_ref || rootArchId;
+  }
+
+  const xml = new OptXmlSerializer(
+    webTemplate ? { l10nFromWebTemplate: webTemplate } : undefined,
+  ).serialize(optForXml);
+
+  const archMap = (opt as OperationalTemplateWithTermScopes).archetype_term_definitions ?? {};
+  const escapeXml = (s: string): string =>
+    s.replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  let ontXml = "";
+  const emitOntologyBlock = (
+    tag: "ontology" | "component_ontologies",
+    archId: string,
+    langTable: Record<string, Record<string, { text?: string; description?: string }> | undefined> | undefined,
+  ): void => {
+    if (!langTable) return;
+    const langs = options?.languages ?? Object.keys(langTable);
+    const tds: string[] = [];
+    for (const lang of langs) {
+      const bag = langTable[lang];
+      if (!bag) continue;
+      const items: string[] = [];
+      for (const [code, def] of Object.entries(bag)) {
+        if (!def || (!def.text && !def.description)) continue;
+        items.push(`      <items code="${escapeXml(code)}">`);
+        if (def.text) items.push(`        <items id="text">${escapeXml(def.text)}</items>`);
+        if (def.description) {
+          items.push(`        <items id="description">${escapeXml(def.description)}</items>`);
+        }
+        items.push("      </items>");
+      }
+      if (items.length) {
+        tds.push(
+          `    <term_definitions language="${escapeXml(lang)}">\n${items.join("\n")}\n    </term_definitions>`,
+        );
+      }
+    }
+    if (tds.length) {
+      ontXml += `  <${tag} archetype_id="${escapeXml(archId)}">\n${tds.join("\n")}\n  </${tag}>\n`;
+    }
+  };
+
+  if (rootArchId && archMap[rootArchId]) {
+    emitOntologyBlock("ontology", rootArchId, archMap[rootArchId]);
+  }
+  for (const [archId, langTable] of Object.entries(archMap)) {
+    if (archId === rootArchId) continue;
+    emitOntologyBlock("component_ontologies", archId, langTable);
+  }
+
+  if (!ontXml) return xml;
+  const annIdx = xml.indexOf("  <annotations ");
+  if (annIdx >= 0) return `${xml.slice(0, annIdx)}${ontXml}${xml.slice(annIdx)}`;
+  const closeIdx = xml.lastIndexOf("</template>");
+  return closeIdx >= 0
+    ? `${xml.slice(0, closeIdx)}${ontXml}${xml.slice(closeIdx)}`
+    : `${xml}${ontXml}`;
+}
+
 function scaffoldWorkspace(
   workspace: ClinicalModelWorkspace,
   rootPath: string,
@@ -160,10 +247,6 @@ function scaffoldWorkspace(
 > {
   const resolved = workspace.resolveOperational();
   const opt = resolved.operationalTemplate;
-  const rootFile = rootPath ? workspace.getFile(rootPath) : undefined;
-  const optXml = rootFile && isOptXml(rootFile.content)
-    ? rootFile.content
-    : new OptXmlSerializer().serialize(opt);
   const ontologyLanguage = resolveOptLanguage(opt, preferredLanguage);
   const webTemplate = buildWebTemplate(
     opt,
@@ -174,6 +257,10 @@ function scaffoldWorkspace(
       idLanguage: "original",
     }),
   );
+  const rootFile = rootPath ? workspace.getFile(rootPath) : undefined;
+  const optXml = rootFile && isOptXml(rootFile.content)
+    ? rootFile.content
+    : serializeOperationalTemplateToOptXml(opt, webTemplate);
   const generated = generateSkeletonFromOperational(opt, undefined, { language: ontologyLanguage });
   const templateId = generated.templateId !== "unknown"
     ? generated.templateId

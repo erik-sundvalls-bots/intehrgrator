@@ -264,7 +264,7 @@ Deno.test("OBX MHV1: the completed loop the model was writing (M1TidigareGravidi
   c.loadTemplateContent("t.opt", await read("target/mhv1-prenatal-visit.encounter.v1.opt"));
   c.loadSchemaContent("s.json", await read("source-schema/obx-mhv1.review-1.schema.json"));
   c.addExampleContent("2.json", await read("source-instance/2-ivf-multipara.json"));
-  const container = "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.48/items/at0.6";
+  const container = "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6";
   const envelope = {
     format: "intehrgrator-suggestions",
     version: "2",
@@ -280,7 +280,7 @@ Deno.test("OBX MHV1: the completed loop the model was writing (M1TidigareGravidi
       },
     }],
     suggestions: [{
-      slotId: `${container}/items/at0.8/data/at0001/items/at0083.1/value/value`,
+      slotId: `${container}/items/at0.8/data/at0001/items/at0083.1/value/DV_TEXT/value`,
       loopVar: "graviditet",
       block: { type: "source_query", fields: { EXPRESSION: "Ar" } },
     }],

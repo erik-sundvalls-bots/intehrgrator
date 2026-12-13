@@ -279,3 +279,81 @@ Deno.test("GitHub OPT in sv: labels in Swedish, Web Template ids from the origin
   assert(systolic, "id from the English original");
   assertEquals(systolic.name, "Systoliskt");
 });
+
+Deno.test("GitHub .t.json optXml preserves root label and multilingual ontologies standalone", async () => {
+  const { generateSkeleton } = await import("@intehrgrator/core/skeleton/generate_skeleton.ts");
+  const rootJson = JSON.stringify({
+    "@type": "TEMPLATE",
+    "templateId": "CollidingRoot.v1",
+    "archetypeId": {
+      "@type": "ARCHETYPE_HRID",
+      "value": "openEHR-EHR-COMPOSITION.colliding_root.v1",
+    },
+    "definition": {
+      "@type": "C_COMPLEX_OBJECT",
+      "rmTypeName": "COMPOSITION",
+      "nodeId": "at0000.1",
+      "attributes": [{
+        "@type": "C_ATTRIBUTE",
+        "rmAttributeName": "content",
+        "children": [templateSlot("at0039.1", "ChildSection.v1")],
+      }],
+    },
+    "terminology": {
+      "@type": "ARCHETYPE_TERMINOLOGY",
+      "termDefinitions": {
+        "en": { "at0000.1": { "text": "Root Encounter EN", "code": "at0000.1" } },
+        "sv": { "at0000.1": { "text": "Vardkontakt SV", "code": "at0000.1" } },
+      },
+    },
+  });
+  const childJson = JSON.stringify({
+    "@type": "TEMPLATE",
+    "templateId": "ChildSection.v1",
+    "archetypeId": {
+      "@type": "ARCHETYPE_HRID",
+      "value": "openEHR-EHR-CLUSTER.child_section.v1",
+    },
+    "definition": {
+      "@type": "C_COMPLEX_OBJECT",
+      "rmTypeName": "CLUSTER",
+      "nodeId": "at0000.1",
+      "attributes": [{
+        "@type": "C_ATTRIBUTE",
+        "rmAttributeName": "items",
+        "children": [{ "@type": "C_COMPLEX_OBJECT", "rmTypeName": "ELEMENT", "nodeId": "at0005.1" }],
+      }],
+    },
+    "terminology": {
+      "@type": "ARCHETYPE_TERMINOLOGY",
+      "termDefinitions": {
+        "en": {
+          "at0000.1": { "text": "Child Leaf EN", "code": "at0000.1" },
+          "at0005.1": { "text": "Question EN", "code": "at0005.1" },
+        },
+        "sv": {
+          "at0000.1": { "text": "Barnblad SV", "code": "at0000.1" },
+          "at0005.1": { "text": "Fraga SV", "code": "at0005.1" },
+        },
+      },
+    },
+  });
+
+  const url = "https://github.com/org/repo/blob/main/local/CollidingRoot.v1.t.json";
+  const loaded = await loadGitHubClinicalModel(url, {
+    fetch: mockGithubFetch({
+      "local/CollidingRoot.v1.t.json": rootJson,
+      "local/ChildSection.v1.t.json": childJson,
+    }),
+  });
+
+  const skelEn = generateSkeleton(loaded.optXml, { language: "en" });
+  const skelSv = generateSkeleton(loaded.optXml, { language: "sv" });
+  assertEquals(skelEn.languages.includes("sv"), true, `expected sv in ${skelEn.languages.join(",")}`);
+  assertEquals(skelEn.skeleton[0]?.label, "Root Encounter EN");
+  assertEquals(skelSv.skeleton[0]?.label, "Vardkontakt SV");
+  assertEquals(clusterByNodeId(skelEn.skeleton, "at0039.1")?.label, "Child Leaf EN");
+  assertEquals(clusterByNodeId(skelSv.skeleton, "at0039.1")?.label, "Barnblad SV");
+  assertEquals(questionLabel(clusterByNodeId(skelEn.skeleton, "at0039.1")), "Question EN");
+  assertEquals(questionLabel(clusterByNodeId(skelSv.skeleton, "at0039.1")), "Fraga SV");
+});
