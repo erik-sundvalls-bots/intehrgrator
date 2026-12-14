@@ -97,7 +97,7 @@
     {
       "id": "obx-mhv1-unmapped-json-to-openehr",
       "title": "OBX MHV1 (JSON → openEHR) — unmapped",
-      "description": "Obstetrix MHV1 JSON Schema and maternity-care registration instances, targeting the MHV1 Prenatal visit openEHR Web Template. No mapping.",
+      "description": "Obstetrix MHV1 JSON Schema and maternity-care registration instances, targeting the MHV1 Prenatal visit openEHR template. No mapping.",
       "source": {
         "schema": "../test/fixtures/Obstetrix-MHV1/source-schema/obx-mhv1.review-1.schema.json",
         "instances": [
@@ -107,12 +107,12 @@
           "../test/fixtures/Obstetrix-MHV1/source-instance/4-nightly-primigravida.json"
         ]
       },
-      "target": "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/target-schema/mhv1-prenatal-visit.encounter.v1.wt.json"
+      "target": "../test/fixtures/Obstetrix-MHV1/target/mhv1-prenatal-visit.encounter.v1.opt"
     },
     {
       "id": "obx-mhv1-mapped-json-to-openehr",
       "title": "OBX MHV1 (JSON → openEHR) — mapped",
-      "description": "Obstetrix MHV1 JSON Schema and maternity-care registration instances, targeting the MHV1 Prenatal visit openEHR Web Template. Partial mapping: only part of the source is mapped. Preview and TypeScript Test Runs are valid.",
+      "description": "Obstetrix MHV1 JSON Schema and maternity-care registration instances, targeting the MHV1 Prenatal visit openEHR template. Partial mapping: only part of the source is mapped. Preview and TypeScript Test Runs are valid.",
       "source": {
         "schema": "../test/fixtures/Obstetrix-MHV1/source-schema/obx-mhv1.review-1.schema.json",
         "instances": [
@@ -122,7 +122,7 @@
           "../test/fixtures/Obstetrix-MHV1/source-instance/4-nightly-primigravida.json"
         ]
       },
-      "target": "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/target-schema/mhv1-prenatal-visit.encounter.v1.wt.json",
+      "target": "../test/fixtures/Obstetrix-MHV1/target/mhv1-prenatal-visit.encounter.v1.opt",
       "mapping": "../test/fixtures/Obstetrix-MHV1/mapping/mapping.blockly.json",
       "sheets": "../test/fixtures/Obstetrix-MHV1/mapping/mapping.sheets.json"
     },

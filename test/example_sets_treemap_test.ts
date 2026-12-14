@@ -273,6 +273,35 @@ Deno.test("OBX MHV1 preserves HISTORY labels, MHV1 WT has zero Ad hoc heading/Ru
     assert(!BARE_AT_RE.test(name), `HISTORY block header must not downgrade to bare at-code, got "${name}"`);
   }
 
+  // 1b. OBX MHV1 unmapped OPT target loads EN and SV template labels (not bare at-codes or Ad hoc heading/Rubrik).
+  const obxOptText = await Deno.readTextFile(obxOptPath);
+  for (
+    const [lang, expectedSection, expectedWeight] of [
+      ["en", "General information", "Weight"],
+      ["sv", "Allmän information", "Vikt"],
+    ] as const
+  ) {
+    const def = getTargetFormatHandler("openehr-template").load(obxOptPath, obxOptText, { language: lang });
+    assertEquals(def.skeleton[0]?.label, "MHV1- Encounter.v1", `OBX OPT (${lang}) root`);
+    const sections = def.skeleton[0]?.children.filter((c) => c.rmType === "SECTION").map((c) => c.label) ?? [];
+    assert(sections.includes(expectedSection), `OBX OPT (${lang}) expected "${expectedSection}", got: ${sections.join(", ")}`);
+    assertEquals(sections.filter((l) => BARE_AT_RE.test(l.trim())), [], `OBX OPT (${lang}) bare depth-1 sections`);
+    assertEquals(sections.filter((l) => l === "Ad hoc heading" || l === "Rubrik"), [], `OBX OPT (${lang}) generic headings`);
+    const findNode = (nodes: typeof def.skeleton, suffix: string): (typeof def.skeleton)[number] | undefined => {
+      for (const n of nodes) {
+        if (n.slotId.endsWith(suffix)) return n;
+        const hit = findNode(n.children, suffix);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+    const weightNode = findNode(
+      def.skeleton,
+      "/content/at0.6/items/at0.2/data/at0002/events/at0003.1/data/at0001.1/items/at0004.1",
+    );
+    assertEquals(weightNode?.label, expectedWeight, `OBX OPT (${lang}) body weight element`);
+  }
+
   // 2. MHV1 WT has zero "Ad hoc heading" (EN) and zero "Rubrik" (SV), including nested Current pregnancy sections.
   const mhv1WtPath = resolve(
     CATALOG_DIR,

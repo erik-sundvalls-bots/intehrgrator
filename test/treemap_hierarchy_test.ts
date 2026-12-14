@@ -162,20 +162,34 @@ Deno.test("#374 relabelBlocklyJsonFromSkeleton preserves human labels over bare 
     "@intehrgrator/core/target/format_handler.ts"
   );
 
-  // 1. OBX MHV1 — mapped: OPT lacks term definitions (at0.6, at0.2, ...), saved mapping has real clinical names.
+  // 1. OBX MHV1 — mapped: real OPT resolves template labels; a term-less stripped OPT still preserves saved clinical names (#374).
   const obxOpt = await Deno.readTextFile(
     new URL("./fixtures/Obstetrix-MHV1/target/mhv1-prenatal-visit.encounter.v1.opt", import.meta.url),
   );
-  const obxDef = getTargetFormatHandler(detectTargetFormat("t.opt", obxOpt)).load("t.opt", obxOpt);
   const obxSaved = JSON.parse(
     await Deno.readTextFile(
       new URL("./fixtures/Obstetrix-MHV1/mapping/mapping.blockly.json", import.meta.url),
     ),
   ) as BlocklyWorkspaceJson;
+  const obxRealDef = getTargetFormatHandler(detectTargetFormat("t.opt", obxOpt)).load("t.opt", obxOpt);
+  const obxRealRoot = buildTreemapHierarchy(indexDocument(relabelBlocklyJsonFromSkeleton(obxSaved, obxRealDef.skeleton)))!;
+  assertEquals(obxRealRoot.label, "MHV1- Encounter.v1");
+  assertEquals(obxRealRoot.children[0].label, "General information");
+  assertEquals(obxRealRoot.children[0].children[0].label, "Body weight during registration");
+  assertEquals(obxRealRoot.children[1].label, "Social summary");
+
+  const termLessObxOpt = obxOpt
+    .replace(/<term_definitions\b[\s\S]*?<\/term_definitions>/g, "")
+    .replace(/<ontology\b[\s\S]*?<\/ontology>/g, "")
+    .replace(/<component_ontologies\b[\s\S]*?<\/component_ontologies>/g, "")
+    .replace(/<annotations\b[\s\S]*?<\/annotations>/g, "")
+    .replace(/<archetype_id\b[\s\S]*?<\/archetype_id>/g, "")
+    .replaceAll("C_ARCHETYPE_ROOT", "C_COMPLEX_OBJECT");
+  const obxDef = getTargetFormatHandler(detectTargetFormat("t.opt", termLessObxOpt)).load("t.opt", termLessObxOpt);
   const obxRelabeled = relabelBlocklyJsonFromSkeleton(obxSaved, obxDef.skeleton);
   const obxRoot = buildTreemapHierarchy(indexDocument(obxRelabeled))!;
   assertEquals(obxRoot.children[0].label, "General information");
-  assertEquals(obxRoot.children[0].children[0].label, "Body weight");
+  assertEquals(obxRoot.children[0].children[0].label, "Body weight during registration");
   assertEquals(obxRoot.children[1].label, "Social summary");
 
   // 2. MHV1 Web Template: path-exact labels avoid cross-archetype at0.2/at0004.1 collisions.
