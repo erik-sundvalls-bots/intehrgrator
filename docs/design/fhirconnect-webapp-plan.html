@@ -648,7 +648,7 @@
       <a href="#framing">1. Why Separate Webapp</a>
       <a href="#alternatives">2. Design Alternatives</a>
       <a href="#matrix">3. Matrix</a>
-      <a href="#fhirconnect-ts">4. fhirconnect-ts Extensions</a>
+      <a href="#fhirconnect-ts">4. fhirconnect-ts Foundation (✓)</a>
       <a href="#reuse">5. intEHRgrator Reuse</a>
       <a href="#ai-workflows">6. AI &amp; Validation</a>
       <a href="#roadmap">7. Roadmap &amp; Decisions</a>
@@ -656,7 +656,7 @@
     <div>
       <span class="pill pill-openehr">openEHR</span>
       <span>⇄</span>
-      <span class="pill pill-fhir">FHIR R4</span>
+      <span class="pill pill-fhir">FHIR R4 / R4B / R5</span>
     </div>
   </nav>
 
@@ -665,7 +665,7 @@
       <span>Architecture &amp; UX Plan</span>
       <span>·</span>
       <span class="pill pill-teal">intEHRgrator companion app</span>
-      <span class="pill pill-ok">Powered by fhirconnect-ts</span>
+      <span class="pill pill-ok">fhirconnect-ts #69 &amp; #72–#76 Shipped ✓</span>
     </div>
     <h1>AI-Assisted Bidirectional FHIRconnect Creator, Inspector &amp; Validator</h1>
     <p class="lead">
@@ -677,9 +677,9 @@
     </p>
     <div class="kpi-grid">
       <div class="kpi-card">
-        <div class="kpi-label">Engine Ready Today</div>
-        <div class="kpi-value">561 Golden Pairs</div>
-        <div class="kpi-sub"><code>fhirconnect-ts</code>: 0.822 F1 (<code>spec</code>), 0.951 F1 (<code>openfhir-compat</code>), Deno + browser</div>
+        <div class="kpi-label">Engine &amp; Editor Hooks Shipped</div>
+        <div class="kpi-value">561 Goldens · R4/R4B/R5</div>
+        <div class="kpi-sub"><code>fhirconnect-ts</code> (#69, #72–#76 merged): 0.822/0.951 F1, CST edit, <code>FhirProfileIndex</code>, trace &amp; round-trip</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Core Paradigm</div>
@@ -776,8 +776,8 @@
         <text x="656" y="183" text-anchor="middle" font-size="11" font-weight="700" fill="#762a83">Round-Trip ⇄</text>
 
         <rect x="699" y="166" width="191" height="68" rx="8" fill="#e7d4e8" stroke="#762a83" stroke-width="1.8"/>
-        <text x="794" y="191" text-anchor="middle" font-size="13" font-weight="700" fill="#762a83">HL7 FHIR R4 Side</text>
-        <text x="794" y="209" text-anchor="middle" font-size="11" fill="#17201e">StructureDefinition &amp; Tables</text>
+        <text x="794" y="191" text-anchor="middle" font-size="13" font-weight="700" fill="#762a83">HL7 FHIR R4 / R4B / R5</text>
+        <text x="794" y="209" text-anchor="middle" font-size="11" fill="#17201e">FhirProfileIndex &amp; Tables</text>
         <text x="794" y="224" text-anchor="middle" font-size="11" fill="#52605d">Resource &amp; Bundle JSON</text>
       </svg>
     </div>
@@ -1436,137 +1436,155 @@ mappings:
 
   <!-- SECTION 4: fhirconnect-ts Deep Dive -->
   <section id="fhirconnect-ts" class="card-section">
-    <h2>4. Using &amp; Extending <code>erik-sundvalls-bots/fhirconnect-ts</code></h2>
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem;">
+      <h2 style="margin:0;">4. Shipped <code>erik-sundvalls-bots/fhirconnect-ts</code> Foundation (<code>#69</code> &amp; Wave 1–2 ✓)</h2>
+      <span class="pill pill-ok">All Phase 0 Hooks Merged on <code>main</code> (<code>69d67cf</code>)</span>
+    </div>
     <p>
-      As the author noted, <code>fhirconnect-ts</code> already ships 7 modular packages and a working browser demo.
-      Importantly, <strong>can we use its parsed model for editing too?</strong>
-      <strong>Yes — for reading, compiling, validating, and locating line/column ranges today; and with a lightweight CST retention layer for comment-preserving YAML writes.</strong>
+      All planned upstream work in <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts"><code>erik-sundvalls-bots/fhirconnect-ts</code></a>
+      is now implemented, CI-green, and merged on <code>main</code> (layered on <code>ehrtslib v0.23</code>, fixing <code>#366</code> &amp; minification-safe <code>#369</code>):
     </p>
+    <div class="callout">
+      <strong>Completion Wave Summary on <code>fhirconnect-ts@main</code>:</strong>
+      <ul>
+        <li><strong>Core Spec Completeness (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/69">#69</a> / PR #77):</strong> <code>LINK</code>ed compositions (composition-root &amp; child nodes), <code>PARTICIPATION</code> / <code>participationsFunction</code>, FHIR <strong>R4B &amp; R5</strong> element-table overlays + <code>integer64</code> + Builder + FHIRPath R5, <code>split.unique</code> &amp; nested reverse splits, <code>Range</code> ↔ <code>normal_range</code>, divergence <code>D150</code> (<code>quantityPrecision</code>), <code>fhirCondition</code> on <code>manual</code> rules, and both compile-time &amp; runtime <code>^</code> caret semantics (<code>D07</code>).</li>
+        <li><strong>Parallel Wave 1 (Disjoint packages — all ✓ closed):</strong> <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/72">#72</a> (<code>@fhirconnect/model/edit</code> CST patcher), <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/73">#73</a> (<code>@fhirconnect/fhir/profile</code> <code>FhirProfileIndex</code> &amp; zero-JVM validator), and <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/74">#74</a> (<code>@fhirconnect/engine/trace</code> <code>EngineOptions.trace</code> &amp; provenance).</li>
+        <li><strong>Wave 2 (Consuming Wave 1 interfaces — all ✓ closed):</strong> <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/75">#75</a> (<code>@fhirconnect/compile/coverage</code> consuming #73's <code>FhirProfileIndex</code>, <code>CompiledRule.extensionChain</code>, <code>TemplateNode.label</code>/<code>labels</code>, <code>CodecRegistry.isCompatiblePair</code> / <code>openehrTypesFor</code>) and <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/76">#76</a> (<code>@fhirconnect/engine/roundtrip</code> consuming #74's trace hooks).</li>
+      </ul>
+    </div>
 
     <div tabindex="0" role="region" aria-labelledby="pkg-caption" class="table-wrapper">
       <table>
-        <caption id="pkg-caption">Current <code>fhirconnect-ts</code> packages mapped to webapp roles &amp; targeted extensions</caption>
+        <caption id="pkg-caption"><code>fhirconnect-ts</code> packages &amp; newly shipped subpath APIs mapped to <code>intehrgrator</code> companion webapp roles</caption>
         <thead>
           <tr>
-            <th>Package</th>
-            <th>Today in <code>fhirconnect-ts</code></th>
+            <th>Package &amp; Subpaths</th>
+            <th>Core Runtime Capabilities</th>
             <th>Webapp Role</th>
-            <th>Needed Extension (Low-Risk / Additive)</th>
+            <th>Shipped Editor &amp; Validator APIs (✓ Merged on <code>main</code>)</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td><code>@fhirconnect/model</code></td>
+            <td><code>@fhirconnect/model</code><br/><code>@fhirconnect/model/edit</code></td>
             <td><code>parseMappingFile</code> → <code>MappingFile</code> (<code>MappingAst</code> + <code>locate(yamlPath, key?)</code> + <code>Diagnostic[]</code>); <code>checkMappingSet</code></td>
-            <td>Canonical AST for Treemap projection, CodeMirror squiggles, and jump-to-line</td>
-            <td><strong>Ext 1: Comment-preserving CST Patcher</strong> (<code>keepDocument: true</code> retaining <code>yaml.Document.Parsed</code> + surgical mutators)</td>
+            <td>Canonical AST for Treemap projection, CodeMirror squiggles, jump-to-line &amp; comment-preserving writes</td>
+            <td><strong>✓ Wave 1 (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/72">#72</a> / PR #79):</strong> <code>keepDocument: true</code>, <code>parseEditableMappingFile(text, filename)</code>, <code>upsertRule</code>, <code>removeRule</code>, <code>setRuleDirection</code>, <code>upsertCondition</code>, <code>scaffoldMappingFile</code></td>
           </tr>
           <tr>
             <td><code>@fhirconnect/schema</code></td>
             <td>CSP-safe draft-07 <code>validateSchema</code> against vendored contextual &amp; model JSON Schemas</td>
-            <td>Instant browser schema linting with zero <code>eval</code></td>
-            <td>Already ready (wire <code>SchemaViolation.instancePath</code> + <code>file.locate()</code> to CodeMirror lint)</td>
+            <td>Instant browser schema linting with zero <code>eval</code> + Alt A2 scoped rule validation</td>
+            <td><strong>✓ Ready:</strong> Wire <code>SchemaViolation.instancePath</code> + <code>file.locate()</code> to CodeMirror &amp; Scoped JSON Card lint</td>
           </tr>
           <tr>
             <td><code>@fhirconnect/openehr</code></td>
-            <td><code>indexOptXml</code>, <code>indexWebTemplate</code>, <code>OpenEhrTemplateIndex</code>, Canonical/FLAT converters</td>
-            <td>Populates openEHR Treemap / Tree, ValueSet hints, FLAT/Canonical test inputs &amp; outputs</td>
-            <td>Expose parent/child adjacency helper &amp; node display descriptions for EmbeddingGemma indexing</td>
+            <td><code>indexOptXml</code>, <code>indexWebTemplate</code>, <code>OpenEhrTemplateIndex</code>, Canonical/FLAT converters (<code>ehrtslib v0.23</code>)</td>
+            <td>Populates openEHR Treemap, ValueSet/referenceSet hints, FLAT/Canonical test tabs &amp; outputs</td>
+            <td><strong>✓ Wave 2 (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/75">#75</a> / PR #81):</strong> Localized ontology <code>TemplateNode.label</code>, <code>description</code>, and multilingual <code>labels</code> for EmbeddingGemma</td>
           </tr>
           <tr>
-            <td><code>@fhirconnect/fhir</code></td>
-            <td>~145 R4 structural tables (<code>FhirTable.resolve</code>, <code>isRequiredPath</code>), <code>fhirpath.js</code> source &amp; Bundle builder</td>
-            <td>Validates FHIR paths &amp; drives base FHIR Resource tree + choice <code>[x]</code> expansion</td>
-            <td><strong>Ext 3: <code>indexStructureDefinition</code></strong> (<code>FhirProfileIndex</code> for profile slices, <code>mustSupport</code>, extensions &amp; bindings)</td>
+            <td><code>@fhirconnect/fhir</code><br/><code>@fhirconnect/fhir/profile</code></td>
+            <td>R4 + <strong>R4B/R5</strong> structural tables (<code>FhirTable.resolve</code>, <code>isRequiredPath</code>), <code>fhirpath.js</code> source &amp; Bundle builder</td>
+            <td>Drives base &amp; profiled FHIR trees, choice <code>[x]</code> expansion, and zero-JVM Bundle validation</td>
+            <td><strong>✓ Wave 1 (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/73">#73</a> / PR #78):</strong> <code>indexStructureDefinition</code> (<code>FhirProfileIndex</code> for slices, discriminators, <code>mustSupport</code>, bindings) + <code>validateAgainstProfile</code></td>
           </tr>
           <tr>
-            <td><code>@fhirconnect/compile</code></td>
+            <td><code>@fhirconnect/compile</code><br/><code>@fhirconnect/compile/coverage</code></td>
             <td><code>compile()</code> merges <code>context</code> + <code>model</code> + <code>extension</code> + <code>hierarchy</code> → <code>CompiledProgram</code></td>
-            <td>Resolves inheritance chains, direction filters, and path resolution diagnostics</td>
-            <td><strong>Ext 4: Typed Compiler Introspection</strong> (<code>extensionChain</code>, <code>followedBy</code> tree, <code>computeBidirectionalCoverage</code>)</td>
+            <td>Resolves inheritance chains, direction filters, and bidirectional unmapped/mandatory/prohibited coverage</td>
+            <td><strong>✓ Wave 2 (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/75">#75</a> / PR #81):</strong> <code>CompiledRule</code> (<code>parentId</code>, <code>ruleKind</code>, <code>extensionChain</code>, <code>openehrResolution</code>, <code>conditions</code>) + <code>computeBidirectionalCoverage</code></td>
           </tr>
           <tr>
             <td><code>@fhirconnect/datatypes</code></td>
-            <td>Bidirectional <code>DV_*</code> ↔ FHIR R4 converters (<code>registry</code>, <code>quantity</code>, <code>temporal</code>, <code>text</code>, …)</td>
-            <td>Powers datatype compatibility gating in EmbeddingGemma &amp; datatype badges on tiles</td>
-            <td>Export static compatibility table <code>compatiblePairs(openEhrRmType, fhirType)</code></td>
+            <td>Bidirectional <code>DV_*</code> ↔ FHIR converters (incl. <code>Range</code> ↔ <code>normal_range</code> &amp; <code>D150</code>)</td>
+            <td>Powers datatype compatibility gating in EmbeddingGemma &amp; chip/tile datatype pills</td>
+            <td><strong>✓ Wave 2 (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/75">#75</a> / PR #81):</strong> <code>CodecRegistry.openehrTypesFor(fhirType)</code> &amp; <code>isCompatiblePair(openehrType, fhirType)</code></td>
           </tr>
           <tr>
-            <td><code>@fhirconnect/engine</code></td>
-            <td><code>initEngine</code>, <code>toFhir</code>/<code>toFhirAsync</code>, <code>toOpenEhr</code>/<code>toOpenEhrAsync</code>, <code>D01</code>–<code>D149</code> profiles</td>
-            <td>In-browser bidirectional execution, <code>spec</code> vs <code>openfhir-compat</code> toggle, narrative preview</td>
-            <td><strong>Ext 2: Execution Trace</strong> (<code>RuleExecutionTrace[]</code>) + <strong>Ext 5: Browser Round-Trip Semantic Diff</strong></td>
+            <td><code>@fhirconnect/engine</code><br/><code>.../trace</code> · <code>.../roundtrip</code></td>
+            <td><code>initEngine</code>, <code>toFhir</code>/<code>toOpenEhr</code> (Sync + Async), <code>D01</code>–<code>D150</code>, <code>LINK</code>, <code>PARTICIPATION</code>, <code>split.unique</code>, R4/R4B/R5</td>
+            <td>Browser execution, <code>spec</code> vs <code>openfhir-compat</code> toggle, output provenance click-to-highlight &amp; loss diff</td>
+            <td><strong>✓ Wave 1 (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/74">#74</a>) &amp; Wave 2 (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/76">#76</a>):</strong> Opt-in <code>EngineOptions.trace</code>, <code>rulesForOutputPointer</code>, <code>semanticDiff</code>, and <code>validateRoundTrip</code></td>
           </tr>
         </tbody>
       </table>
     </div>
 
     <details>
-      <summary>Extension 1 Sketch — Why <code>@fhirconnect/model</code> Needs CST Retention for Editing (not raw AST re-serialization)</summary>
+      <summary>Shipped <code>@fhirconnect/model/edit</code> API — Comment-Preserving CST Patchers (<code>#72</code> ✓)</summary>
       <p>
-        Today, <code>parseMappingFile</code> in <code>packages/model/loader.ts</code> parses YAML using the <code>yaml</code> package's
-        <code>parseDocument(text, { lineCounter })</code>, extracts <code>MappingAst</code> and the <code>locate</code> closure, and then
-        lets the <code>Document.Parsed</code> CST be garbage-collected. Serializing <code>MappingAst</code> back to YAML would strip human comments,
-        reorder keys, and reformat untouched mappings — causing noisy Git diffs.
+        With <code>ParseOptions.keepDocument: true</code>, <code>parseEditableMappingFile(text, filename)</code> retains <code>yaml</code>'s
+        <code>Document.Parsed</code> CST alongside the existing <code>MappingAst</code> and <code>locate()</code> closure.
+        Every rule mutation updates only the target YAML node at <code>origin.yamlPath</code> while leaving human comments and untouched rules byte-for-byte intact:
       </p>
-      <pre><code>// Proposed additive module in fhirconnect-ts: @fhirconnect/model/edit
+      <pre><code>// Shipped in @fhirconnect/model/edit (fhirconnect-ts PR #79)
 export interface EditableMappingFile extends MappingFile {
   readonly doc: import("yaml").Document.Parsed;
 }
 
-export function upsertRuleAt(
+export function parseEditableMappingFile(text: string, filename: string, opts?: ParseOptions): EditableMappingFile;
+export function upsertRule(
   file: EditableMappingFile,
-  parentYamlPath: string,   // "/mappings" or "/mappings/2/followedBy/mappings"
-  rule: MappingRulePatch,   // structured patch preserving unmentioned sibling fields
-  mode: "insert" | "replace" | "appendToExtension"
-): { text: string; file: EditableMappingFile; affectedYamlPath: string };</code></pre>
-      <p>
-        Because <code>@fhirconnect/compile</code> already stamps <code>origin: { file, yamlPath }</code> onto every <code>CompiledRule</code>,
-        a Treemap inline edit or AI suggestion can update the exact node at <code>origin.yamlPath</code> inside <code>yaml.Document.Parsed</code>
-        while leaving every comment and untouched rule byte-for-byte identical.
-      </p>
+  parentYamlPath: string,   // "/mappings" or "/mappings/0/followedBy/mappings"
+  rulePatch: RulePatch,
+  opts?: { mode?: "insert" | "replace" | "appendToExtension"; index?: number },
+): EditResult;
+export function removeRule(file: EditableMappingFile, ruleYamlPath: string): EditResult;
+export function setRuleDirection(file: EditableMappingFile, ruleYamlPath: string, direction: DirectionFilter): EditResult;
+export function upsertCondition(file: EditableMappingFile, ruleYamlPath: string, side: "openehr" | "fhir", patch: ConditionSpec | ConditionSpec[]): EditResult;
+export function scaffoldMappingFile(kind: FileKind, init: { name: string; version?: string; [k: string]: unknown }): string;</code></pre>
     </details>
 
     <details>
-      <summary>Extensions 2–5 Sketches — Execution Trace, <code>FhirProfileIndex</code>, Coverage &amp; In-Browser Round-Trip Diff</summary>
+      <summary>Shipped Profile Validation, Execution Trace, Coverage &amp; Round-Trip APIs (<code>#73</code>–<code>#76</code> ✓)</summary>
       <div class="grid-2">
         <div>
-          <h4>Ext 2: Rule Execution Trace</h4>
-          <pre><code>export interface RuleTraceEntry {
+          <h4><code>#73</code> FhirProfileIndex &amp; <code>#74</code> Engine Trace</h4>
+          <pre><code>// @fhirconnect/fhir/profile (PR #78)
+export function indexStructureDefinition(sd: unknown, opts?: IndexStructureDefinitionOptions): FhirProfileIndex;
+export function validateAgainstProfile(resourceOrBundle: unknown, profileIndex: FhirProfileIndex): Diagnostic[];
+
+// @fhirconnect/engine/trace (PR #80) — enabled via EngineOptions { trace: true }
+export interface RuleTraceEntry {
   ruleId: string;
   origin: { file: string; yamlPath: string };
   direction: "openehr->fhir" | "fhir->openehr";
-  outcome: "applied" | "skipped-condition" | "skipped-empty" | "error";
+  outcome: "applied" | "skipped-condition" | "skipped-empty" | "skipped-direction" | "error";
+  conditionVerdicts?: { side: "openehr" | "fhir"; operator?: string; passed: boolean }[];
   readPaths: string[];
-  writtenPointers: string[]; // JSON pointers in output
-  datatypeConverter?: string;
-}</code></pre>
-          <p>Enables clicking any JSON field in the generated FHIR Bundle or openEHR Composition to highlight the exact rule(s) and source inputs that produced it.</p>
+  writtenPointers: string[]; // RFC 6901 JSON pointers (plus FLAT keys when emitFlat: true)
+  codec?: string;
+}
+export function rulesForOutputPointer(trace: ReadonlyArray&lt;RuleTraceEntry&gt;, pointer: string): RuleTraceEntry[];</code></pre>
         </div>
         <div>
-          <h4>Ext 3 &amp; 4: <code>FhirProfileIndex</code> &amp; Coverage</h4>
-          <pre><code>export interface FhirProfileNode {
-  path: string;        // e.g. Observation.component:systolic.value[x]
-  sliceName?: string;
-  types: string[];
-  min: number; max: string;
-  mustSupport: boolean;
-  fixedOrPattern?: unknown;
-  binding?: { strength: string; valueSet: string };
-}</code></pre>
-          <p>Mirrors <code>OpenEhrTemplateIndex</code> so the FHIR treemap knows profile slices, prohibitions (<code>0..0</code>), and value-set hints.</p>
+          <h4><code>#75</code> Coverage &amp; <code>#76</code> Round-Trip Loss Classifier</h4>
+          <pre><code>// @fhirconnect/compile/coverage (PR #81 — consumes #73 FhirProfileIndex)
+export function computeBidirectionalCoverage(
+  program: CompiledProgram,
+  openEhrTemplate: OpenEhrTemplateIndex,
+  fhirProfile?: FhirProfileIndex,
+): BidirectionalCoverageReport;
+
+// @fhirconnect/engine/roundtrip (PR #82 — consumes #74 EngineOptions.trace)
+export type LossClassification =
+  | "exact"
+  | "expected-unidirectional"
+  | "unmapped-input"
+  | "known-divergence"
+  | "unexpected-loss";
+
+export function semanticDiff(expected: unknown, actual: unknown, opts?: SemanticDiffOptions): SemanticDiffResult;
+export function validateRoundTrip(
+  input: unknown,
+  direction: "from-openehr" | "from-fhir",
+  program: CompiledProgram,
+  template: OpenEhrTemplateIndex,
+  engineOpts?: EngineOptions,
+): RoundTripReport;</code></pre>
         </div>
       </div>
-      <h4>Ext 5: Browser-Safe Semantic Round-Trip Diff</h4>
-      <p>
-        Ports the core logic of <code>fhirconnect-ts/bench/semdiff.py</code> into TypeScript (<code>@fhirconnect/engine/roundtrip</code>):
-        runs <code>openEHR → FHIR → openEHR'</code> and <code>FHIR → openEHR → FHIR'</code>, cross-referencing <code>CompiledProgram.rules</code>
-        so differences are classified cleanly as:
-        <span class="pill pill-ok">Exact Match</span>
-        <span class="pill pill-teal">Expected (unidirectional rule)</span>
-        <span class="pill pill-warm">Known Divergence (D-id)</span>
-        <span class="pill">Unexpected Loss / Bug</span>.
-      </p>
     </details>
   </section>
 
@@ -1619,12 +1637,12 @@ export function upsertRuleAt(
 
         <!-- External Foundation Row -->
         <rect x="20" y="212" width="430" height="52" rx="9" fill="#d9f0d3" stroke="#1b7837" stroke-width="1.5"/>
-        <text x="235" y="235" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b7837">ehrtslib (v0.22+)</text>
+        <text x="235" y="235" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b7837">ehrtslib (v0.23+)</text>
         <text x="235" y="252" text-anchor="middle" font-size="11" fill="#17201e">RM classes, OPT/WebTemplate parser, Canonical/FLAT/STRUCTURED</text>
 
         <rect x="470" y="212" width="430" height="52" rx="9" fill="#e7d4e8" stroke="#762a83" stroke-width="1.5"/>
         <text x="685" y="235" text-anchor="middle" font-size="12.5" font-weight="700" fill="#762a83">erik-sundvalls-bots/fhirconnect-ts</text>
-        <text x="685" y="252" text-anchor="middle" font-size="11" fill="#17201e">@fhirconnect/{model, schema, openehr, fhir, compile, datatypes, engine}</text>
+        <text x="685" y="252" text-anchor="middle" font-size="10.5" fill="#17201e">@fhirconnect/{model/edit, schema, openehr, fhir/profile, compile/coverage, datatypes, engine/trace+roundtrip}</text>
       </svg>
     </div>
 
@@ -1633,7 +1651,7 @@ export function upsertRuleAt(
         <h4>1. Treemap Generalization</h4>
         <p>
           <code>src/treemap/renderer.ts</code> &amp; <code>hierarchy.ts</code> currently consume <code>TreemapDatum</code> built by <code>src/core/slice_engine.ts</code> from Blockly JSON.
-          Adding two thin pure adapters — <code>openEhrToTreemapDatum(opt, compiledProgram, trace)</code> and <code>fhirToTreemapDatum(profile, compiledProgram, trace)</code> — unlocks cascaded tiling, Depth slider, Search navigator, status rollup, and confidence pie charts with zero Blockly dependency.
+          Adding two thin pure adapters — <code>openEhrToTreemapDatum(opt, coverage, trace)</code> and <code>fhirToTreemapDatum(profileIndex, coverage, trace)</code> using <code>#73</code> &amp; <code>#75</code> — unlocks cascaded tiling, Depth slider, Search navigator, status rollup, and confidence pie charts with zero Blockly dependency.
         </p>
       </div>
       <div class="subcard">
@@ -1641,14 +1659,14 @@ export function upsertRuleAt(
         <p>
           <code>WorkerEmbeddingGemmaProvider</code> (<code>dist/semantic_worker.js</code>), <code>ai_chat_panel.ts</code>, <code>provider_configs.ts</code>,
           <code>stored_prompts.ts</code>, <code>history_panel.ts</code>, and <code>pane_find.ts</code> can be reused directly.
-          Note: <code>src/core/semantic/node_text.ts</code> already supports openEHR clinical descriptions and datatype compatibility gating — we add a FHIR <code>StructureDefinition</code> node serializer alongside it.
+          <code>TemplateNode.label</code>/<code>description</code> (<code>#75</code>) and <code>CodecRegistry.isCompatiblePair</code> / <code>openehrTypesFor</code> feed EmbeddingGemma alongside a <code>FhirProfileNode</code> text serializer.
         </p>
       </div>
       <div class="subcard">
         <h4>3. Dual Build &amp; Storage</h4>
         <p>
           <code>scripts/build.ts</code> bundles <code>web/fhirconnect.html</code> + <code>dist/fhirconnect.js</code> alongside <code>web/index.html</code> (linked in top toolbar + launcher),
-          plus a dedicated IndexedDB database/store (<code>intehrgrator-fhirconnect</code>) and multi-file mapping bundle export (<code>.zip</code> via bundled <code>fflate</code> or folder via File System Access / VS Code <code>HostAdapter</code>).
+          plus a dedicated IndexedDB store (<code>intehrgrator-fhirconnect</code>), ADR 0014 multi-file Undo wrapping <code>upsertRule</code>, and multi-file mapping bundle export (<code>.zip</code> via bundled <code>fflate</code> or folder via File System Access / VS Code <code>HostAdapter</code>).
         </p>
       </div>
     </div>
@@ -1661,63 +1679,95 @@ export function upsertRuleAt(
       <div class="subcard">
         <h3>A. Zero-Cloud Semantic Candidate Discovery</h3>
         <ul>
-          <li>Index every node in <code>OpenEhrTemplateIndex</code> and <code>FhirProfileIndex</code> (with ancestor clinical context, e.g. <code>Blood pressure &gt; Systolic</code>) using intEHRgrator's in-browser <strong>EmbeddingGemma</strong> worker.</li>
-          <li>Gate candidate scores with <code>@fhirconnect/datatypes</code> compatibility (e.g., <code>DV_QUANTITY ↔ Quantity</code> boosts score; <code>DV_BOOLEAN ↔ Period</code> suppressed).</li>
-          <li>Show candidates inline as percentage pies on the opposite tree or Treemap popover, usable completely offline and privacy-safe (no patient data sent).</li>
+          <li>Index every node in <code>OpenEhrTemplateIndex</code> (via localized <code>TemplateNode.label</code> / <code>description</code> / <code>labels</code>, <code>#75</code>) and <code>FhirProfileIndex</code> (<code>#73</code>) with ancestor clinical context using intEHRgrator's in-browser <strong>EmbeddingGemma</strong> worker.</li>
+          <li>Gate candidate scores with <code>CodecRegistry.isCompatiblePair</code> / <code>openehrTypesFor</code> (<code>#75</code>) so compatible pairs (<code>DV_QUANTITY ↔ Quantity</code>) rank high while incompatible pairs are suppressed.</li>
+          <li>Show ranked candidates inline as percentage pies or in Alt A2's <code>◀ ✦ 1/N ▶</code> stepper, completely offline and privacy-safe (no patient data sent).</li>
         </ul>
       </div>
       <div class="subcard">
         <h3>B. Layer-Aware AI Chat &amp; Draft Triage</h3>
         <ul>
-          <li>Right-click any openEHR archetype or FHIR profile slice → <strong>Add to AI chat</strong> attaches a compact <strong>Context Chip</strong> showing only unmapped nodes in that subtree plus inherited base rules.</li>
-          <li>When extending an upstream library (e.g. <code>SevKohler/FHIRconnect-mapping-lib</code>), AI tools automatically emit <code>extension: add | append | overwrite</code> rules into the active <code>extension.yml</code> rather than mutating base files.</li>
-          <li>Every AI-proposed rule renders as a <code>✦ AI Draft</code> tile/badge with rationale, confidence %, and one-click <strong>Accept / Reject / Flip Direction</strong> under one ADR 0014 Undo step.</li>
+          <li>Right-click any openEHR archetype or FHIR profile slice → <strong>Add to AI chat</strong> attaches a compact <strong>Context Chip</strong> showing only unmapped nodes from <code>computeBidirectionalCoverage</code> plus inherited base rules.</li>
+          <li>When extending an upstream library (e.g. <code>SevKohler/FHIRconnect-mapping-lib</code>), AI tools automatically emit <code>extension: add | append | overwrite</code> rules into the active <code>extension.yml</code> via <code>upsertRule</code> rather than mutating base files.</li>
+          <li>Every AI-proposed rule renders as a <code>✦ AI Draft</code> chip/tile with ranked candidates to audition live against synced test cases before clicking <strong>Accept</strong> under one ADR 0014 Undo step.</li>
         </ul>
       </div>
     </div>
 
     <h3>C. Self-Healing AI &amp; MCP Validation Loop</h3>
     <p>
-      Exposing dedicated FHIRconnect tools in <code>src/agent/tools.ts</code> (for both in-app AI Chat tool-calling and external MCP clients like Cursor / Claude / Antigravity) lets the AI verify its own mappings before presenting them:
+      Exposing dedicated FHIRconnect tools in <code>src/agent/tools.ts</code> (for both in-app AI Chat tool-calling and external MCP clients like Cursor / Claude / Antigravity) lets the AI verify its own mappings using the shipped <code>fhirconnect-ts</code> APIs before presenting candidates:
     </p>
-    <pre><code>1. fc_get_coverage(scope)      → inspects unmapped openEHR &amp; FHIR mandatory/mustSupport slots + existing base rules
-2. fc_upsert_rules(layer, ...) → applies CST YAML patches into model or extension file (preserving comments)
-3. fc_compile_and_test(input)  → runs @fhirconnect/schema + @fhirconnect/compile + toFhir + toOpenEhr + roundtripDiff
-4. AI self-repairs             → reads exact line/column diagnostics &amp; lost fields, patches rule, re-verifies → presents ✓ verified drafts</code></pre>
+    <pre><code>1. fc_get_coverage(scope)      → runs computeBidirectionalCoverage(program, opt, fhirProfileIndex) + CompiledRule.extensionChain
+2. fc_upsert_rules(layer, ...) → calls upsertRule / setRuleDirection / upsertCondition into model or extension CST YAML
+3. fc_compile_and_test(input)  → runs validateSchema + compile + toFhir/toOpenEhr(trace:true) + validateAgainstProfile + validateRoundTrip
+4. AI self-repairs             → reads exact trace &amp; LossClassification ("unexpected-loss" / D-ids), patches rule, re-verifies → emits ranked drafts</code></pre>
   </section>
 
   <!-- SECTION 7: Roadmap & Open Decisions -->
   <section id="roadmap" class="card-section">
-    <h2>7. Phased Roadmap &amp; Open Decisions</h2>
+    <h2>7. Phased Roadmap, Execution Waves &amp; Open Decisions</h2>
+
+    <div class="roadmap-phase" style="border-left-color: var(--openehr-9); background: var(--ok-bg);">
+      <strong>✅ Phase 0 Completed in <code>fhirconnect-ts</code> (<code>#69</code> + Parallel Wave 1 <code>#72</code>–<code>#74</code> + Wave 2 <code>#75</code>–<code>#76</code> Merged on <code>main</code>)</strong>
+      <p style="margin:0.25rem 0 0;">
+        All <code>fhirconnect-ts</code> prerequisites are now shipped: WP12/R4B/R5 spec completeness (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/69">#69</a>),
+        <strong>Wave 1</strong> (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/72">#72</a> <code>@fhirconnect/model/edit</code>, <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/73">#73</a> <code>@fhirconnect/fhir/profile</code>, <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/74">#74</a> <code>@fhirconnect/engine/trace</code>), and
+        <strong>Wave 2</strong> (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/75">#75</a> <code>@fhirconnect/compile/coverage</code> consuming <code>#73</code>, <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/76">#76</a> <code>@fhirconnect/engine/roundtrip</code> consuming <code>#74</code>).
+        Companion webapp implementation in <code>intehrgrator</code> is now <strong>100% unblocked</strong>.
+      </p>
+    </div>
+
+    <div class="grid-3" style="margin:0.9rem 0 1.1rem;">
+      <div class="subcard" style="border-top: 3px solid var(--teal);">
+        <h4>Parallel Wave A · Core Adapters (Concurrent)</h4>
+        <p style="font-size:12.5px; margin:0 0 0.4rem;">Disjoint modules under <code>src/fhirconnect/*</code> with zero UI coupling:</p>
+        <ul style="font-size:12.5px; margin:0; padding-left:1.1rem;">
+          <li><strong>A1 (<code>deno.json</code> + <code>workspace.ts</code>):</strong> Pin all 12 <code>@fhirconnect/*</code> imports (<code>@69d67cf</code>+) &amp; <code>ehrtslib@v0.23</code>; wrap <code>parseEditableMappingFile</code>, <code>upsertRule</code>, and <code>compile</code> in an ADR 0014 multi-file Undo stack.</li>
+          <li><strong>A2 (<code>treemap_adapters.ts</code> + <code>semantic_nodes.ts</code>):</strong> Pure <code>openEhrToTreemapDatum</code> &amp; <code>fhirToTreemapDatum</code> using <code>#73</code> &amp; <code>#75</code>, plus <code>CodecRegistry.isCompatiblePair</code> gating for <code>EmbeddingGemma</code>.</li>
+          <li><strong>A3 (<code>runner.ts</code>):</strong> Synced test-case runner wrapping <code>toFhir</code>/<code>toOpenEhr</code> (<code>trace: true</code>, <code>#74</code>), <code>validateAgainstProfile</code> (<code>#73</code>), <code>validateRoundTrip</code> (<code>#76</code>), and <code>rulesForOutputPointer</code>.</li>
+        </ul>
+      </div>
+      <div class="subcard" style="border-top: 3px solid var(--fhir-9);">
+        <h4>Wave B · Companion UI &amp; D3 Bridge</h4>
+        <p style="font-size:12.5px; margin:0 0 0.4rem;">Consumes Wave A inside <code>web/fhirconnect.html</code>:</p>
+        <ul style="font-size:12.5px; margin:0; padding-left:1.1rem;">
+          <li><strong>B1 (Phase 1 MVP, Live YAML Studio):</strong> <code>scripts/build.ts</code> multi-entry bundle, CodeMirror 6 with <code>@fhirconnect/schema</code> + compiler diagnostics, synced test-case tabs, and click-to-trace highlighting.</li>
+          <li><strong>B2 (Phases 2 &amp; 4, Visual Authoring):</strong> <code>⇄ Pivot Anchor</code> / <code>⇄ Swap Sides</code>, <code>Base Model | Extension</code> layer guard, and <code>&ge; 1280px</code> <strong>Alt A2 Elastic D3 Bridge</strong> (bundled multi-container ribbons ↔ minimal chips ↔ Scoped Rule JSON Card).</li>
+        </ul>
+      </div>
+      <div class="subcard" style="border-top: 3px solid var(--warm);">
+        <h4>Wave C · Multi-Candidate AI &amp; MCP</h4>
+        <p style="font-size:12.5px; margin:0 0 0.4rem;">Consumes Wave A + B (Phase 3):</p>
+        <ul style="font-size:12.5px; margin:0; padding-left:1.1rem;">
+          <li><strong>C1 (AI Chat &amp; Stepper):</strong> Section-scoped Context Chips + inline <code>◀ ✦ 1/N ▶</code> multi-candidate stepper &amp; comparison bar auditioning candidates live against <code>validateRoundTrip</code> + <code>validateAgainstProfile</code> before <code>✓ Accept</code>.</li>
+          <li><strong>C2 (MCP Agent Loop):</strong> Expose <code>fc_get_coverage</code>, <code>fc_upsert_rules</code>, and <code>fc_compile_and_test</code> in <code>src/agent/tools.ts</code> with slot leases.</li>
+        </ul>
+      </div>
+    </div>
 
     <div class="roadmap-phase">
-      <strong>Phase 0 — <code>fhirconnect-ts</code> Editor Hooks (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/72">#72</a>–<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/76">#76</a>)</strong>
+      <strong>Phase 1 — Read-Only Bidirectional Inspector &amp; Validator (Live YAML Studio MVP · Wave B1)</strong>
       <p style="margin:0.25rem 0 0;">
-        Add optional <code>keepDocument: true</code> + <code>@fhirconnect/model/edit</code> CST patchers (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/72">#72</a>), <code>indexStructureDefinition</code> (<code>FhirProfileIndex</code>, <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/73">#73</a>), <code>EngineOptions.trace</code> (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/74">#74</a>), typed <code>CompiledRule</code> extension-chain &amp; coverage metadata (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/75">#75</a>), and browser <code>roundtripDiff</code> (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/76">#76</a>) in <code>erik-sundvalls-bots/fhirconnect-ts</code>.
+        Add <code>web/fhirconnect.html</code> build target in <code>intehrgrator</code>. Load mapping sets (from ZIP, folder, GitHub URL, or bundled <code>fhirconnect-ts</code> examples), show Multi-File Inheritance + CodeMirror YAML with schema/compiler diagnostics, run <code>toFhir</code>, <code>toOpenEhr</code>, and <code>validateRoundTrip</code> with <code>rulesForOutputPointer</code> click-to-trace provenance and narrative/Better-form preview.
       </p>
     </div>
     <div class="roadmap-phase">
-      <strong>Phase 1 — Read-Only Bidirectional Inspector &amp; Validator (Live YAML Studio MVP)</strong>
+      <strong>Phase 2 — Visual Pivot Treemap &amp; Bidirectional Authoring (Wave B2)</strong>
       <p style="margin:0.25rem 0 0;">
-        Add <code>web/fhirconnect.html</code> build target in <code>intehrgrator</code>. Load mapping sets (from ZIP, folder, GitHub URL, or bundled <code>fhirconnect-ts</code> examples), show Multi-File Inheritance + CodeMirror YAML with schema/compiler diagnostics, run <code>toFhir</code>, <code>toOpenEhr</code>, and <code>⇄ Round-Trip Diff</code> with click-to-trace provenance and narrative/Better-form preview.
+        Wire <code>openEhrToTreemapDatum</code> &amp; <code>fhirToTreemapDatum</code> into <code>src/treemap/*</code> with the <code>⇄ Anchor</code> pivot toggle, <code>Base Model | Extension</code> target switch, Symmetric Click-to-Bind popover (writing via <code>@fhirconnect/model/edit</code> <code>upsertRule</code>), and multi-file ADR 0014 Undo/Redo.
       </p>
     </div>
     <div class="roadmap-phase">
-      <strong>Phase 2 — Visual Pivot Treemap &amp; Bidirectional Authoring</strong>
+      <strong>Phase 3 — EmbeddingGemma, Multi-Candidate AI &amp; MCP Self-Healing Loop (Wave C)</strong>
       <p style="margin:0.25rem 0 0;">
-        Wire <code>openEhrToTreemapDatum</code> &amp; <code>fhirToTreemapDatum</code> into <code>src/treemap/*</code> with the <code>⇄ Anchor</code> pivot toggle, <code>Base Model | Extension</code> target switch, Symmetric Click-to-Bind popover (writing via <code>@fhirconnect/model/edit</code>), and multi-file ADR 0014 Undo/Redo.
+        Extend EmbeddingGemma indexing to <code>FhirProfileIndex</code> using <code>isCompatiblePair</code> gating, wire <code>ai_chat_panel.ts</code> Context Chips + <code>◀ ✦ 1/N ▶</code> draft try-out, and expose <code>fc_*</code> MCP tools with slot leases.
       </p>
     </div>
     <div class="roadmap-phase">
-      <strong>Phase 3 — EmbeddingGemma, Section-Scoped AI &amp; MCP Self-Healing Loop</strong>
+      <strong>Phase 4 — Wide-Screen Alt A2 Elastic D3 Bridge, Context Graph &amp; VS Code Editor (Wave B2 + Ecosystem)</strong>
       <p style="margin:0.25rem 0 0;">
-        Extend EmbeddingGemma indexing to FHIR profiles, wire <code>ai_chat_panel.ts</code> Context Chips + <code>✦ AI Draft</code> triage, and expose <code>fc_*</code> MCP tools with slot leases for parallel human/agent authoring.
-      </p>
-    </div>
-    <div class="roadmap-phase">
-      <strong>Phase 4 — Wide-Screen Alt A2 Elastic D3 Bridge, Context Graph &amp; VS Code Editor</strong>
-      <p style="margin:0.25rem 0 0;">
-        Add <code>&ge; 1280px</code> <strong>Alt A2 Elastic D3 Bridge</strong> (clustered ribbons ↔ minimal chips ↔ in-place scoped JSON rule editor), visual Context Graph for multi-resource <code>reference</code> / <code>slotContext</code> / <code>hierarchy</code> rules, direct import from <code>SevKohler/FHIRconnect-mapping-lib</code>, and VS Code custom editor support for <code>*.context.yml</code>.
+        Add <code>&ge; 1280px</code> <strong>Alt A2 Elastic D3 Bridge</strong> (multi-container clustered ribbons ↔ minimal chips ↔ in-place scoped JSON rule editor, synced test data tabs, <code>⇄ Swap Sides</code>), visual Context Graph for multi-resource <code>reference</code> / <code>slotContext</code> / <code>hierarchy</code> rules, direct import from <code>SevKohler/FHIRconnect-mapping-lib</code>, and VS Code custom editor support for <code>*.context.yml</code>.
       </p>
     </div>
 
@@ -1725,8 +1775,8 @@ export function upsertRuleAt(
     <ul class="checklist">
       <li><input type="checkbox" disabled /> <span><strong>Default visual landing mode:</strong> Open loaded projects in <em>Pivot Treemap + Bottom YAML</em> (Alt B) or <em>Live YAML Studio</em> (Alt C), with <strong>Alt A2 Elastic D3 Bridge</strong> auto-offered on wide screens (<code>&ge; 1280px</code>)?</span></li>
       <li><input type="checkbox" disabled /> <span><strong>Layer safety policy:</strong> Require an explicit toggle/confirmation before editing an inherited upstream <code>model.yml</code> instead of emitting an <code>extension.yml</code> delta?</span></li>
-      <li><input type="checkbox" disabled /> <span><strong>FHIR profile input ergonomics:</strong> Support loading raw FHIR JSON <code>StructureDefinition</code> snapshots + Simplifier/IG <code>.tgz</code> packages + core R4 fallback tables directly?</span></li>
-      <li><input type="checkbox" disabled /> <span><strong><code>fhirconnect-ts</code> consumption mode:</strong> Consume via pinned JSR/GitHub commit URL in <code>deno.json</code> import map or workspace symlink during rapid co-development?</span></li>
+      <li><input type="checkbox" disabled /> <span><strong>FHIR profile input ergonomics:</strong> Support loading raw FHIR JSON <code>StructureDefinition</code> snapshots + Simplifier/IG <code>.tgz</code> packages + core R4/R4B/R5 fallback tables directly?</span></li>
+      <li><input type="checkbox" disabled /> <span><strong><code>fhirconnect-ts</code> consumption mode (all 12 exports live at <code>@69d67cf</code>+):</strong> Pin exact commit-SHA CDN URLs for all 12 <code>@fhirconnect/*</code> entries in <code>deno.json</code> (with an optional local sibling-workspace override map during co-development)?</span></li>
       <li><input type="checkbox" disabled /> <span><strong>Divergence profile defaults:</strong> Default the validator/test-runner to strict <code>spec</code> (catching silent gaps early) with a one-click <code>openfhir-compat</code> comparison toggle?</span></li>
     </ul>
   </section>
