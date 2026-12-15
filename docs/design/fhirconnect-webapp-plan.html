@@ -807,6 +807,7 @@
     <div id="design-tablist" class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Design alternatives">
       <button type="button" role="tab" id="tab-hybrid" aria-selected="true" focusgroupstart>★ Recommended Hybrid</button>
       <button type="button" role="tab" id="tab-a" aria-selected="false">Alt A: Dual-Treemap Bridge</button>
+      <button type="button" role="tab" id="tab-a2" aria-selected="false">Alt A2: Elastic D3 Chips &amp; Scoped JSON</button>
       <button type="button" role="tab" id="tab-b" aria-selected="false">Alt B: Pivot Anchor Treemap</button>
       <button type="button" role="tab" id="tab-c" aria-selected="false">Alt C: YAML Live Layer Studio</button>
       <button type="button" role="tab" id="tab-d" aria-selected="false">Alt D: Card-Canvas &amp; Rule Tree</button>
@@ -1057,6 +1058,103 @@
         </div>
       </div>
 
+      <!-- PANEL: ALT A2 -->
+      <div class="tabpanel-wrap" role="tabpanel" aria-labelledby="tab-a2" hidden="until-found">
+        <div class="panel-inner">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <h3 style="margin:0;">Alternative A2: Elastic D3 Chip-Ribbon, Hierarchical Clustering &amp; Scoped JSON Bridge</h3>
+            <div style="display:flex; flex-wrap:wrap; gap:0.35rem;">
+              <span class="pill pill-teal">Elastic Density</span>
+              <span class="pill pill-ok">Live D3.js Sketch Built</span>
+            </div>
+          </div>
+          <p>
+            Refines Alternative A's middle bridge column into an <strong>elastic density spectrum</strong> backed by real
+            <strong>D3.js</strong> (<code>d3-selection</code> + <code>d3-shape</code> <code>linkHorizontal()</code>) cubic Bézier splines running across
+            dedicated <code>54 px</code> column gutters from left <strong>openEHR OPT</strong> tiles through middle rule chips/clusters to right <strong>FHIR Profile</strong> tiles.
+            Every block in the middle column can smoothly scale between three states:
+          </p>
+          <p>
+            <a class="btn-subtle" href="fhirconnect-alt-a2-d3-sketch.html" target="_blank" rel="noopener">
+              ↗ Open Playable Interactive D3.js Sketch (<code>fhirconnect-alt-a2-d3-sketch.html</code>)
+            </a>
+          </p>
+
+          <div class="grid-3" style="margin:0.85rem 0;">
+            <div class="subcard">
+              <h4>1. Clustered Pill (Macro)</h4>
+              <p style="font-size:13px; margin:0;">
+                Hierarchically related rules (<code>followedBy</code>, <code>slotArchetype</code>, <code>slotContext</code>, <code>reference</code>)
+                collapse to one summary pill (<code>▸ pulseObservation · 2 rules [2⇄]</code>) while D3 replaces N leaf wires with
+                <strong>one thick bundled container-to-container ribbon</strong>.
+              </p>
+            </div>
+            <div class="subcard">
+              <h4>2. Minimal Chip (Triage)</h4>
+              <p style="font-size:13px; margin:0;">
+                Expanding a cluster fans the bundled ribbon out into crisp <strong>leaf-to-leaf D3 splines</strong> via minimal ~29 px chips
+                (<code>[⇄ systolicBp · Qty · ext]</code>, <code>[✦ 89% diastolicBp]</code>, <code>[→ bodyPosition]</code>).
+                Color &amp; dash encode direction and AI draft status.
+              </p>
+            </div>
+            <div class="subcard">
+              <h4>3. Scoped Rule JSON (Edit)</h4>
+              <p style="font-size:13px; margin:0;">
+                Clicking any chip or <code>{ }</code> expands <strong>only that block</strong> in place into a focused
+                <strong>Scoped Rule JSON Editor</strong> (validated against <code>#/$defs/mapping</code>) with live CST preview writing back to YAML via
+                <code>@fhirconnect/model/edit</code>, while sibling rules stay compact chips.
+              </p>
+            </div>
+          </div>
+
+          <figure style="margin:1rem 0;">
+            <img src="fhirconnect-plan-assets/alt-a2-clustered-vs-expanded.png"
+              alt="Alternative A2 D3 sketch showing bpReading cluster expanded into minimal chips with leaf-to-leaf curved splines alongside collapsed pulseObservation and contextAndMetadata cluster pills with bundled container ribbons"
+              style="width:100%; height:auto; border-radius:10px; border:1px solid var(--border-strong);" />
+            <figcaption style="font-size:12.5px; color:var(--text-muted); margin-top:0.4rem;">
+              <strong>Mixed Cluster State (Rendered in Chrome with D3.js):</strong> <code>bpReading</code> (<code>followedBy</code>) is expanded into minimal chips with green-to-teal-to-purple cubic Bézier splines (<code>diastolicBp</code> dashed amber for <code>✦ 89%</code> AI draft; <code>bodyPosition</code> dashed with purple arrowhead for <code>openehr→fhir</code>), while <code>pulseObservation</code> and <code>contextAndMetadata</code> stay collapsed with bundled container ribbons.
+            </figcaption>
+          </figure>
+
+          <figure style="margin:1rem 0;">
+            <img src="fhirconnect-plan-assets/alt-a2-scoped-json-editor.png"
+              alt="Alternative A2 D3 sketch with diastolicBp expanded in place into a Scoped Rule JSON Editor card while sibling systolicBp, meanArterialBp, and bodyPosition remain minimal chips with routed D3 splines"
+              style="width:100%; height:auto; border-radius:10px; border:1px solid var(--border-strong);" />
+            <figcaption style="font-size:12.5px; color:var(--text-muted); margin-top:0.4rem;">
+              <strong>In-Place Scoped JSON Rule Expansion:</strong> Clicking <code>diastolicBp</code> expands only that block into a full Scoped JSON Editor (<code>#/$defs/mapping</code> valid ✓, direction switcher, Base Model vs Extension toggle, AI Draft accept banner, and live <code>@fhirconnect/model/edit</code> YAML CST output preview) while D3 keeps all splines anchored via <code>ResizeObserver</code>.
+            </figcaption>
+          </figure>
+
+          <figure style="margin:1rem 0;">
+            <img src="fhirconnect-plan-assets/alt-a2-all-clustered-macro.png"
+              alt="Alternative A2 D3 sketch with all clusters collapsed into 3 summary pills connected by bundled container-to-container D3 ribbons and bpReading highlighted on hover"
+              style="width:100%; height:auto; border-radius:10px; border:1px solid var(--border-strong);" />
+            <figcaption style="font-size:12.5px; color:var(--text-muted); margin-top:0.4rem;">
+              <strong>All-Clustered Macro Mode + Hover Focus:</strong> Collapsing every hierarchy leaves 3 ultra-clean cluster pills connected by 3 bundled ribbons. Hovering <code>bpReading</code> highlights its container chain (turning amber to flag the unreviewed <code>1✦</code> draft inside) while dimming unrelated wires to <code>14%</code> opacity.
+            </figcaption>
+          </figure>
+
+          <div class="grid-2">
+            <div class="subcard">
+              <h4>Why Scoped JSON Editing Over YAML CST Works Well</h4>
+              <ul>
+                <li><strong>No YAML indentation traps:</strong> A single <code>MappingRule</code> (from <code>MappingAst</code>) is pure JSON data — CodeMirror 6 validates it directly against FHIRconnect's <code>#/$defs/mapping</code> schema with autocomplete for <code>unidirectional</code>, <code>openehrCondition</code>, and <code>extension</code>.</li>
+                <li><strong>Lossless YAML preservation:</strong> Applying the scoped JSON updates only the target node at <code>origin.yamlPath</code> inside <code>yaml.Document.Parsed</code> via <code>@fhirconnect/model/edit</code> (<code>fhirconnect-ts#72</code>), leaving every human comment and sibling rule untouched.</li>
+                <li><strong>Dual granularity:</strong> If a rule has nested <code>followedBy.mappings[]</code>, users can expand either the parent cluster (to inspect individual child chips) or open the parent's scoped JSON to refactor the subtree together.</li>
+              </ul>
+            </div>
+            <div class="subcard">
+              <h4>Clustering &amp; Anti-Hairball Rules</h4>
+              <ul>
+                <li><strong>Natural FHIRconnect cluster boundaries:</strong> (1) <code>followedBy.mappings[]</code> scopes, (2) <code>slotArchetype</code> / <code>slotContext</code> boundaries, (3) <code>reference.mappings[]</code> Bundle targets, and (4) <code>context</code> / <code>manual</code> composition metadata.</li>
+                <li><strong>Hover/focus dimming:</strong> Resting splines sit at <code>0.78</code> opacity inside dedicated <code>54 px</code> gutters; hovering any tile, chip, or cluster dims unrelated wires to <code>0.14</code> and illuminates the full <code>openEHR ↔ Rule ↔ FHIR</code> chain.</li>
+                <li><strong>Scroll-clamped off-screen routing (full app):</strong> When left/right treemaps scroll independently on 200+ node templates, off-screen endpoints clamp cleanly to top/bottom gutter badges or auto-collapse into their parent cluster ribbon.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- PANEL: ALT B -->
       <div class="tabpanel-wrap" role="tabpanel" aria-labelledby="tab-b" hidden="until-found">
         <div class="panel-inner">
@@ -1208,6 +1306,7 @@ mappings:
           <tr>
             <th>Criterion</th>
             <th>Alt A: Dual-Treemap Bridge</th>
+            <th>Alt A2: Elastic D3 Chips + JSON</th>
             <th>Alt B: Pivot Anchor Treemap</th>
             <th>Alt C: YAML Live Layer Studio</th>
             <th>Alt D: Card-Canvas Composer</th>
@@ -1218,22 +1317,25 @@ mappings:
           <tr>
             <th>Large Template Scalability (200+ nodes)</th>
             <td data-label="Alt A">★★★★☆ Dual overview</td>
+            <td data-label="Alt A2">★★★★★ Clustered ribbons + chips</td>
             <td data-label="Alt B">★★★★★ Crisp spatial tiles</td>
             <td data-label="Alt C">★★★☆☆ Scroll-heavy YAML</td>
             <td data-label="Alt D">★★★☆☆ Long card lists</td>
-            <td data-label="Hybrid">★★★★★ Pivot + Optional Dual</td>
+            <td data-label="Hybrid">★★★★★ Pivot + Optional Alt A2</td>
           </tr>
           <tr>
             <th>Bidirectional Symmetry Clarity</th>
             <td data-label="Alt A">★★★★★ Both sides visible</td>
+            <td data-label="Alt A2">★★★★★ Direct curved visual trace</td>
             <td data-label="Alt B">★★★★☆ Instant pivot flip</td>
             <td data-label="Alt C">★★★☆☆ Text-level only</td>
             <td data-label="Alt D">★★★★☆ Two-rail pills</td>
-            <td data-label="Hybrid">★★★★★ Pivot + Wide Bridge</td>
+            <td data-label="Hybrid">★★★★★ Pivot + Wide Alt A2</td>
           </tr>
           <tr>
             <th>Multi-File Layers (<code>model</code> / <code>extension</code>)</th>
             <td data-label="Alt A">★★★☆☆ Badge-only</td>
+            <td data-label="Alt A2">★★★★☆ Chip pills + scoped JSON</td>
             <td data-label="Alt B">★★★☆☆ Layer pill + drawer</td>
             <td data-label="Alt C">★★★★★ Native tree + diff</td>
             <td data-label="Alt D">★★★★☆ Explicit target pill</td>
@@ -1242,6 +1344,7 @@ mappings:
           <tr>
             <th>Lossless YAML Round-Trip</th>
             <td data-label="Alt A">★★★★☆ Via CST patcher</td>
+            <td data-label="Alt A2">★★★★★ Scoped JSON → CST patch</td>
             <td data-label="Alt B">★★★★☆ Via CST patcher</td>
             <td data-label="Alt C">★★★★★ Direct CST text</td>
             <td data-label="Alt D">★★★★☆ Via CST patcher</td>
@@ -1250,6 +1353,7 @@ mappings:
           <tr>
             <th>13" Laptop / Tablet Usability</th>
             <td data-label="Alt A">★★☆☆☆ Too wide (4 cols)</td>
+            <td data-label="Alt A2">★★★☆☆ Better when clustered; best ≥1280px</td>
             <td data-label="Alt B">★★★★★ 3-pane slide-away</td>
             <td data-label="Alt C">★★★★☆ Standard IDE split</td>
             <td data-label="Alt D">★★★★☆ Card drill-down</td>
@@ -1258,22 +1362,25 @@ mappings:
           <tr>
             <th>Clinician Approachability</th>
             <td data-label="Alt A">★★★★★ Visual + Click-to-Map</td>
+            <td data-label="Alt A2">★★★★★ Visual wires + optional JSON</td>
             <td data-label="Alt B">★★★★★ Lean inline popover</td>
             <td data-label="Alt C">★★☆☆☆ YAML/FHIRPath heavy</td>
             <td data-label="Alt D">★★★★☆ Guided forms</td>
-            <td data-label="Hybrid">★★★★★ Visual first, YAML open</td>
+            <td data-label="Hybrid">★★★★★ Visual first, JSON/YAML open</td>
           </tr>
           <tr>
             <th>Complex Rules (<code>hierarchy</code>, <code>slotContext</code>)</th>
             <td data-label="Alt A">★★★☆☆ Needs fallback panel</td>
+            <td data-label="Alt A2">★★★★☆ Cluster + inline JSON edit</td>
             <td data-label="Alt B">★★★☆☆ Opens YAML slice</td>
             <td data-label="Alt C">★★★★★ Full YAML power</td>
             <td data-label="Alt D">★★★★☆ Visual graph cards</td>
-            <td data-label="Hybrid">★★★★★ Visual cards + YAML</td>
+            <td data-label="Hybrid">★★★★★ Visual cards + JSON/YAML</td>
           </tr>
           <tr>
             <th>Code Reuse from <code>intehrgrator</code></th>
             <td data-label="Alt A">★★★★☆ 2x Treemap + AI</td>
+            <td data-label="Alt A2">★★★★☆ 2x Treemap + D3 overlay</td>
             <td data-label="Alt B">★★★★★ Exact 3-pane + Treemap</td>
             <td data-label="Alt C">★★★☆☆ CodeMirror + AI</td>
             <td data-label="Alt D">★★☆☆☆ New graph UI</td>
@@ -1282,6 +1389,7 @@ mappings:
           <tr>
             <th>AI Draft Review &amp; EmbeddingGemma</th>
             <td data-label="Alt A">★★★★★ Opposite-tree pies</td>
+            <td data-label="Alt A2">★★★★★ Amber splines + draft banner</td>
             <td data-label="Alt B">★★★★★ Confidence pies + chips</td>
             <td data-label="Alt C">★★★★☆ Inline diff + chat</td>
             <td data-label="Alt D">★★★★☆ Card-level accept</td>
@@ -1290,10 +1398,11 @@ mappings:
           <tr class="highlight-row">
             <th>MVP Time-to-Value</th>
             <td data-label="Alt A">Medium (new bridge UI)</td>
+            <td data-label="Alt A2">Medium (D3 wires + JSON card)</td>
             <td data-label="Alt B">Fast (reuses Treemap)</td>
             <td data-label="Alt C">Very Fast (inspector first)</td>
             <td data-label="Alt D">Slower (new form/graph)</td>
-            <td data-label="Hybrid"><strong>Very Fast (C → B → A phased)</strong></td>
+            <td data-label="Hybrid"><strong>Very Fast (C → B → A2 phased)</strong></td>
           </tr>
         </tbody>
       </table>
@@ -1557,9 +1666,9 @@ export function upsertRuleAt(
     <h2>7. Phased Roadmap &amp; Open Decisions</h2>
 
     <div class="roadmap-phase">
-      <strong>Phase 0 — <code>fhirconnect-ts</code> Editor Hooks</strong>
+      <strong>Phase 0 — <code>fhirconnect-ts</code> Editor Hooks (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/72">#72</a>–<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/76">#76</a>)</strong>
       <p style="margin:0.25rem 0 0;">
-        Add optional <code>keepDocument: true</code> + <code>@fhirconnect/model/edit</code> CST patchers, <code>EngineOptions.trace</code>, <code>indexStructureDefinition</code> (<code>FhirProfileIndex</code>), typed <code>CompiledRule</code> extension-chain metadata, and browser <code>roundtripDiff</code> in <code>erik-sundvalls-bots/fhirconnect-ts</code>.
+        Add optional <code>keepDocument: true</code> + <code>@fhirconnect/model/edit</code> CST patchers (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/72">#72</a>), <code>indexStructureDefinition</code> (<code>FhirProfileIndex</code>, <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/73">#73</a>), <code>EngineOptions.trace</code> (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/74">#74</a>), typed <code>CompiledRule</code> extension-chain &amp; coverage metadata (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/75">#75</a>), and browser <code>roundtripDiff</code> (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/76">#76</a>) in <code>erik-sundvalls-bots/fhirconnect-ts</code>.
       </p>
     </div>
     <div class="roadmap-phase">
@@ -1581,15 +1690,15 @@ export function upsertRuleAt(
       </p>
     </div>
     <div class="roadmap-phase">
-      <strong>Phase 4 — Context Graph, Wide-Screen Dual Bridge &amp; VS Code Custom Editor</strong>
+      <strong>Phase 4 — Wide-Screen Alt A2 Elastic D3 Bridge, Context Graph &amp; VS Code Editor</strong>
       <p style="margin:0.25rem 0 0;">
-        Add <code>&ge; 1280px</code> Dual-Treemap Bridge view, visual Context Graph for multi-resource <code>reference</code> / <code>slotContext</code> / <code>hierarchy</code> rules, direct import from <code>SevKohler/FHIRconnect-mapping-lib</code>, and VS Code custom editor support for <code>*.context.yml</code>.
+        Add <code>&ge; 1280px</code> <strong>Alt A2 Elastic D3 Bridge</strong> (clustered ribbons ↔ minimal chips ↔ in-place scoped JSON rule editor), visual Context Graph for multi-resource <code>reference</code> / <code>slotContext</code> / <code>hierarchy</code> rules, direct import from <code>SevKohler/FHIRconnect-mapping-lib</code>, and VS Code custom editor support for <code>*.context.yml</code>.
       </p>
     </div>
 
     <h3>Open Design Decisions to Settle</h3>
     <ul class="checklist">
-      <li><input type="checkbox" disabled /> <span><strong>Default visual landing mode:</strong> Open loaded projects in <em>Pivot Treemap + Bottom YAML</em> (Alt B) or <em>Live YAML Studio</em> (Alt C), with Dual-Treemap Bridge (Alt A) auto-offered on wide screens?</span></li>
+      <li><input type="checkbox" disabled /> <span><strong>Default visual landing mode:</strong> Open loaded projects in <em>Pivot Treemap + Bottom YAML</em> (Alt B) or <em>Live YAML Studio</em> (Alt C), with <strong>Alt A2 Elastic D3 Bridge</strong> auto-offered on wide screens (<code>&ge; 1280px</code>)?</span></li>
       <li><input type="checkbox" disabled /> <span><strong>Layer safety policy:</strong> Require an explicit toggle/confirmation before editing an inherited upstream <code>model.yml</code> instead of emitting an <code>extension.yml</code> delta?</span></li>
       <li><input type="checkbox" disabled /> <span><strong>FHIR profile input ergonomics:</strong> Support loading raw FHIR JSON <code>StructureDefinition</code> snapshots + Simplifier/IG <code>.tgz</code> packages + core R4 fallback tables directly?</span></li>
       <li><input type="checkbox" disabled /> <span><strong><code>fhirconnect-ts</code> consumption mode:</strong> Consume via pinned JSR/GitHub commit URL in <code>deno.json</code> import map or workspace symlink during rapid co-development?</span></li>

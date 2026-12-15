@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Alternative A2 Sketch: Elastic D3 Chip-Ribbon, Clustering & Scoped JSON Bridge</title>
+  <style>
+    :root {
+      color-scheme: light;
+      interpolate-size: allow-keywords;
+      --bg: #f3f6f4;
+      --surface: #ffffff;
+      --surface-alt: #f6f8f7;
+      --text: #16201e;
+      --muted: #51615d;
+      --border: #cdd9d5;
+      --border-strong: #94aba3;
+      --teal: #005C53;
+      --teal-deep: #003B49;
+      --teal-soft: #e5f3f0;
+      --oe: #1b7837;
+      --oe-soft: #e6f5e8;
+      --oe-border: #7bc77f;
+      --fh: #762a83;
+      --fh-soft: #f4eaf6;
+      --fh-border: #b88bc4;
+      --ai: #E87722;
+      --ai-soft: #fff3e6;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      font-size: 13px;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.4;
+    }
+    code, pre, textarea { font-family: var(--mono); }
+    .sketch-shell {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 14px 18px 24px;
+    }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 8px rgb(0 0 0 / 0.05);
+    }
+    .eyebrow-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--teal);
+      background: var(--teal-soft);
+      border: 1px solid var(--teal);
+      border-radius: 999px;
+      padding: 1px 8px;
+      margin-bottom: 3px;
+    }
+    h1 {
+      margin: 2px 0 4px;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+    .sub {
+      margin: 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tb-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tb-btn:hover { background: var(--teal-soft); }
+    .tb-btn[aria-pressed="true"] {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #fff;
+    }
+    .legend-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      padding: 7px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .legend-right {
+      margin-left: auto;
+      font-weight: 600;
+      color: var(--teal);
+    }
+    .swatch {
+      display: inline-block;
+      width: 14px;
+      height: 4px;
+      border-radius: 2px;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+    .sw-oe { background: var(--oe); height: 8px; width: 8px; border-radius: 2px; }
+    .sw-bi { background: var(--teal); }
+    .sw-uni { background: repeating-linear-gradient(90deg, var(--fh) 0 4px, transparent 4px 7px); }
+    .sw-ai { background: var(--ai); }
+    .sw-fh { background: var(--fh); height: 8px; width: 8px; border-radius: 2px; }
+
+    .bridge-stage {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(270px, 1fr) minmax(360px, 1.25fr) minmax(270px, 1fr);
+      gap: 54px;
+      align-items: start;
+      padding: 6px 2px 10px;
+    }
+    #d3-wires {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+      z-index: 4;
+    }
+    .wire-path {
+      transition: opacity 150ms ease, filter 150ms ease;
+    }
+    .wire-path.wire-dim { opacity: 0.14 !important; }
+    .wire-path.wire-hl {
+      opacity: 1 !important;
+      filter: drop-shadow(0 0 3px rgb(0 92 83 / 0.45));
+    }
+
+    .col {
+      position: relative;
+      z-index: 2;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      box-shadow: 0 2px 8px rgb(0 0 0 / 0.04);
+    }
+    .col-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      margin-bottom: 9px;
+      border-bottom: 1px solid var(--border);
+    }
+    .col-title {
+      font-weight: 700;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .col-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .badge-oe { background: var(--oe-soft); color: var(--oe); border: 1px solid var(--oe-border); }
+    .badge-fh { background: var(--fh-soft); color: var(--fh); border: 1px solid var(--fh-border); }
+    .badge-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal); }
+
+    .container-box {
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--surface-alt);
+      padding: 7px;
+      margin-bottom: 10px;
+      transition: box-shadow 150ms ease, border-color 150ms ease;
+    }
+    .container-box:last-child { margin-bottom: 0; }
+    .oe-box { border-left: 4px solid var(--oe); }
+    .fh-box { border-right: 4px solid var(--fh); }
+    .container-box.is-hl {
+      box-shadow: 0 0 0 2px var(--teal);
+    }
+    .container-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 11.5px;
+      margin-bottom: 6px;
+    }
+    .cnt-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0 6px;
+    }
+
+    .tile-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .tile-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+    }
+    .oe-tile { border-left: 3px solid var(--oe); }
+    .fh-tile { border-right: 3px solid var(--fh); }
+    .tile-row.is-ai {
+      border-color: var(--ai);
+      background: var(--ai-soft);
+    }
+    .tile-row.is-unmapped {
+      border-style: dashed;
+      opacity: 0.72;
+    }
+    .tile-row.is-hl {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 2px color-mix(in oklab, var(--teal) 32%, transparent);
+    }
+    .t-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t-type { font-family: var(--mono); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+
+    /* Middle Column: Clusters, Minimal Chips & Expanded JSON Card */
+    .middle-rules-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cluster-box {
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: var(--surface-alt);
+      padding: 6px 8px;
+      transition: box-shadow 150ms ease, border-color 150ms ease;
+    }
+    .cluster-box.is-collapsed {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+    }
+    .cluster-box.is-hl {
+      box-shadow: 0 0 0 2px var(--teal);
+    }
+    .cluster-head {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 2px 4px;
+    }
+    .cluster-toggle {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      padding: 2px 0;
+      text-align: left;
+    }
+    .chev { font-family: var(--mono); font-size: 13px; color: var(--teal); font-weight: 700; }
+    .kind-pill {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 0 5px;
+    }
+    .cluster-stats {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .stat-pill {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .stat-ok { color: var(--oe); border-color: var(--oe-border); background: var(--oe-soft); }
+    .stat-ai { color: #b45309; border-color: var(--ai); background: var(--ai-soft); }
+    .stat-uni { color: var(--fh); border-color: var(--fh-border); background: var(--fh-soft); }
+
+    .cluster-children {
+      margin-top: 7px;
+      padding-left: 10px;
+      border-left: 2px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .port-dot {
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 2px solid var(--teal);
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 6;
+    }
+    .port-left { left: -13px; border-color: var(--oe); }
+    .port-right { right: -13px; border-color: var(--fh); }
+    .const-pin {
+      position: absolute;
+      left: -14px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      color: var(--teal);
+    }
+
+    /* Minimal Chip */
+    .rule-chip {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 3px 6px 3px 8px;
+      min-height: 29px;
+      transition: border-color 140ms ease, box-shadow 140ms ease, block-size 220ms ease;
+    }
+    .rule-chip.is-ai {
+      border-color: var(--ai);
+      background: var(--ai-soft);
+    }
+    .rule-chip.is-hl {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 2px color-mix(in oklab, var(--teal) 32%, transparent);
+    }
+    .chip-main {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+      padding: 0;
+      text-align: left;
+    }
+    .chip-name {
+      font-weight: 700;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chip-meta {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-left: auto;
+      white-space: nowrap;
+    }
+    .dir-badge {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 11.5px;
+      padding: 0 5px;
+      border-radius: 999px;
+    }
+    .dir-bi { background: var(--teal-soft); color: var(--teal); }
+    .dir-uni { background: var(--fh-soft); color: var(--fh); }
+    .dir-manual { background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border); }
+    .ai-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #9a3412;
+      background: #fed7aa;
+      border-radius: 999px;
+      padding: 0 5px;
+      white-space: nowrap;
+    }
+    .layer-pill {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+    .layer-ext { background: var(--ai-soft); color: #9a3412; border: 1px solid var(--ai); }
+    .layer-model { background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border); }
+    .btn-json-mini, .btn-json {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      color: var(--teal);
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 10.5px;
+      border-radius: 999px;
+      padding: 1px 6px;
+      cursor: pointer;
+    }
+    .btn-json-mini:hover, .btn-json:hover {
+      background: var(--teal);
+      color: #fff;
+      border-color: var(--teal);
+    }
+
+    /* Summary Card Baseline (A1) */
+    .rule-summary-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .sum-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+    .sum-head .btn-json { margin-left: auto; }
+    .sum-paths {
+      font-size: 10.5px;
+      color: var(--muted);
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .sum-paths code {
+      background: var(--surface-alt);
+      padding: 1px 4px;
+      border-radius: 4px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Expanded Scoped JSON Block Editor */
+    .rule-editor-card {
+      position: relative;
+      background: var(--surface);
+      border: 2px solid var(--teal);
+      border-radius: 10px;
+      padding: 9px 10px;
+      box-shadow: 0 6px 20px rgb(0 59 73 / 0.14);
+      block-size: auto;
+      transition: block-size 220ms ease;
+    }
+    .rule-editor-card .port-dot {
+      top: 22px;
+      transform: none;
+    }
+    .editor-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .editor-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .btn-shrink {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 6px;
+      padding: 3px 7px;
+      cursor: pointer;
+    }
+    .btn-shrink:hover { background: var(--teal-soft); }
+    .ai-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--ai-soft);
+      border: 1px solid var(--ai);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      margin-bottom: 7px;
+    }
+    .btn-accept-ai {
+      appearance: none;
+      border: 0;
+      background: var(--oe);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 5px;
+      padding: 4px 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .editor-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 7px;
+    }
+    .seg-group {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .seg-btn {
+      appearance: none;
+      border: 0;
+      border-right: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 7px;
+      cursor: pointer;
+    }
+    .seg-btn:last-child { border-right: 0; }
+    .seg-btn.active { background: var(--teal); color: #fff; }
+    .json-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .schema-ok { color: var(--oe); font-weight: 700; }
+    .schema-err { color: #c62828; font-weight: 700; }
+    .scoped-json-input {
+      width: 100%;
+      min-height: 168px;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 7px 8px;
+      font-size: 11px;
+      line-height: 1.4;
+      background: #101917;
+      color: #e2efec;
+      resize: vertical;
+    }
+    .editor-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 6px 0;
+    }
+    .btn-apply {
+      appearance: none;
+      border: 0;
+      background: var(--teal);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 700;
+      border-radius: 6px;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+    .dt-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .yaml-cst-box {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface-alt);
+      padding: 5px 7px;
+    }
+    .yaml-cst-head {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .yaml-cst-pre {
+      margin: 0;
+      font-size: 10.5px;
+      line-height: 1.38;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--text);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .rule-chip, .rule-editor-card, .wire-path {
+        transition: none !important;
+      }
+    }
+    @media (max-width: 1080px) {
+      .bridge-stage {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      #d3-wires, .port-dot, .const-pin { display: none; }
+    }
+</style>
+</head>
+<body>
+
+  <div class="sketch-shell">
+    <header class="top-bar">
+      <div class="brand-group">
+        <span class="eyebrow-pill">Alternative A2 · D3.js Interactive Sketch</span>
+        <h1>Elastic Chip-Ribbon, Hierarchical Clustering &amp; Scoped JSON Bridge</h1>
+        <p class="sub">
+          Example: <code>KDS_Vitalstatus_BP.context.yaml</code> ·
+          Click <strong>▸ / ▾</strong> on any cluster to bundle or fan out D3 curves ·
+          Click any chip or <code>{ }</code> to expand its <strong>Scoped Rule JSON Editor</strong> in place ·
+          Hover any tile or chip to trace its chain.
+        </p>
+      </div>
+      <div class="toolbar" role="toolbar" aria-label="Sketch density presets">
+        <button type="button" class="tb-btn" data-preset="mixed" aria-pressed="true">Chips + Mixed Clusters</button>
+        <button type="button" class="tb-btn" data-preset="all-expanded" aria-pressed="false">Expand All Clusters</button>
+        <button type="button" class="tb-btn" data-preset="all-clustered" aria-pressed="false">Collapse All (Macro)</button>
+        <button type="button" class="tb-btn" data-preset="scoped-json" aria-pressed="false">Scoped JSON Editor</button>
+        <button type="button" class="tb-btn" data-preset="cards" aria-pressed="false">Cards Baseline (A1)</button>
+      </div>
+    </header>
+
+    <div class="legend-strip">
+      <span><i class="swatch sw-oe"></i> openEHR OPT (PRGn green)</span>
+      <span><i class="swatch sw-bi"></i> Bidirectional (<code>⇄</code> solid)</span>
+      <span><i class="swatch sw-uni"></i> Unidirectional (<code>→</code> / <code>←</code> dashed)</span>
+      <span><i class="swatch sw-ai"></i> AI Draft (<code>✦</code> amber)</span>
+      <span><i class="swatch sw-fh"></i> FHIR R4 Profile (PRGn purple)</span>
+      <span class="legend-right" id="footer-yaml-status">Preset: mixed · Hover any tile/chip to trace</span>
+    </div>
+
+    <main id="bridge-stage" class="bridge-stage">
+      <svg id="d3-wires" aria-hidden="true">
+        <defs>
+          <linearGradient id="grad-oe" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#1b7837" />
+            <stop offset="100%" stop-color="#005C53" />
+          </linearGradient>
+          <linearGradient id="grad-fh" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#005C53" />
+            <stop offset="100%" stop-color="#762a83" />
+          </linearGradient>
+          <linearGradient id="grad-ai" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#E87722" />
+            <stop offset="100%" stop-color="#d97706" />
+          </linearGradient>
+          <marker id="arrow-fh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#762a83" />
+          </marker>
+          <marker id="arrow-oe" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 10 1.5 L 1.5 5 L 10 8.5 z" fill="#1b7837" />
+          </marker>
+        </defs>
+        <g class="wires-layer"></g>
+      </svg>
+
+      <!-- LEFT COLUMN: openEHR OPT Treemap -->
+      <section class="col col-openehr" aria-label="openEHR OPT Treemap">
+        <div class="col-header">
+          <span class="col-title">openEHR OPT Treemap</span>
+          <span class="col-badge badge-oe">KDS_Vitalstatus.opt</span>
+        </div>
+
+        <div class="container-box oe-box" id="oe-bp-event">
+          <div class="container-head">
+            <span>OBSERVATION.blood_pressure.v2 › Any event [at0006]</span>
+            <span class="cnt-pill">4/5</span>
+          </div>
+          <div class="tile-list">
+            <div class="tile-row oe-tile" id="oe-systolic">
+              <span class="t-name">Systolic [at0004]</span>
+              <span class="t-type">DV_QUANTITY</span>
+            </div>
+            <div class="tile-row oe-tile is-ai" id="oe-diastolic">
+              <span class="t-name">Diastolic [at0005]</span>
+              <span class="t-type">DV_QUANTITY · ✦</span>
+            </div>
+            <div class="tile-row oe-tile" id="oe-map">
+              <span class="t-name">Mean arterial pressure [at1006]</span>
+              <span class="t-type">DV_QUANTITY</span>
+            </div>
+            <div class="tile-row oe-tile" id="oe-position">
+              <span class="t-name">Position [at0008]</span>
+              <span class="t-type">DV_CODED_TEXT</span>
+            </div>
+            <div class="tile-row oe-tile is-unmapped" id="oe-tilt">
+              <span class="t-name">○ Tilt [at1005]</span>
+              <span class="t-type">DV_QUANTITY · 0..1</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="container-box oe-box" id="oe-pulse">
+          <div class="container-head">
+            <span>OBSERVATION.pulse.v1 › Any event [at0003]</span>
+            <span class="cnt-pill">2/2</span>
+          </div>
+          <div class="tile-list">
+            <div class="tile-row oe-tile" id="oe-hr">
+              <span class="t-name">Rate [at0004]</span>
+              <span class="t-type">DV_QUANTITY</span>
+            </div>
+            <div class="tile-row oe-tile" id="oe-reg">
+              <span class="t-name">Regularity [at0005]</span>
+              <span class="t-type">DV_CODED_TEXT</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="container-box oe-box" id="oe-ctx">
+          <div class="container-head">
+            <span>COMPOSITION › EVENT_CONTEXT</span>
+            <span class="cnt-pill">3/3</span>
+          </div>
+          <div class="tile-list">
+            <div class="tile-row oe-tile" id="oe-time">
+              <span class="t-name">context/start_time</span>
+              <span class="t-type">DV_DATE_TIME</span>
+            </div>
+            <div class="tile-row oe-tile" id="oe-setting">
+              <span class="t-name">context/setting</span>
+              <span class="t-type">DV_CODED_TEXT</span>
+            </div>
+            <div class="tile-row oe-tile" id="oe-composer">
+              <span class="t-name">composer</span>
+              <span class="t-type">PARTY_PROXY</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MIDDLE COLUMN: Elastic Rule Bridge (Clusters -> Minimal Chips <-> Scoped JSON Block) -->
+      <section class="col col-bridge" aria-label="Elastic Rule Bridge">
+        <div class="col-header">
+          <span class="col-title">Elastic Rule Bridge</span>
+          <span class="col-badge badge-teal">Chips ↔ Scoped JSON</span>
+        </div>
+        <div id="middle-rules-col" class="middle-rules-col"></div>
+      </section>
+
+      <!-- RIGHT COLUMN: FHIR R4 Profile Treemap -->
+      <section class="col col-fhir" aria-label="FHIR Profile Treemap">
+        <div class="col-header">
+          <span class="col-title">FHIR R4 Profile Treemap</span>
+          <span class="col-badge badge-fh">MII KDS Bundle</span>
+        </div>
+
+        <div class="container-box fh-box" id="fh-obs-bp">
+          <div class="container-head">
+            <span>Observation (KDS Blood Pressure)</span>
+            <span class="cnt-pill">6/7</span>
+          </div>
+          <div class="tile-list">
+            <div class="tile-row fh-tile" id="fh-status">
+              <span class="t-name">status (1..1 MS)</span>
+              <span class="t-type">code · ★ const</span>
+            </div>
+            <div class="tile-row fh-tile" id="fh-eff">
+              <span class="t-name">effectiveDateTime (1..1 MS)</span>
+              <span class="t-type">dateTime</span>
+            </div>
+            <div class="tile-row fh-tile" id="fh-sys">
+              <span class="t-name">component:systolic.valueQuantity</span>
+              <span class="t-type">Quantity</span>
+            </div>
+            <div class="tile-row fh-tile is-ai" id="fh-dia">
+              <span class="t-name">component:diastolic.valueQuantity</span>
+              <span class="t-type">Quantity · ✦</span>
+            </div>
+            <div class="tile-row fh-tile" id="fh-map">
+              <span class="t-name">component:map.valueQuantity</span>
+              <span class="t-type">Quantity</span>
+            </div>
+            <div class="tile-row fh-tile" id="fh-pos">
+              <span class="t-name">ext:bodyPosition.value[x]</span>
+              <span class="t-type">CodeableConcept</span>
+            </div>
+            <div class="tile-row fh-tile is-unmapped" id="fh-interp">
+              <span class="t-name">○ interpretation (0..1 MS)</span>
+              <span class="t-type">CodeableConcept</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="container-box fh-box" id="fh-obs-hr">
+          <div class="container-head">
+            <span>Observation (Heart Rate · entry[1])</span>
+            <span class="cnt-pill">2/2</span>
+          </div>
+          <div class="tile-list">
+            <div class="tile-row fh-tile" id="fh-hr-val">
+              <span class="t-name">valueQuantity (1..1 MS)</span>
+              <span class="t-type">Quantity</span>
+            </div>
+            <div class="tile-row fh-tile" id="fh-hr-reg">
+              <span class="t-name">component:regularity.value[x]</span>
+              <span class="t-type">CodeableConcept</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="container-box fh-box" id="fh-enc">
+          <div class="container-head">
+            <span>Encounter &amp; Performer References</span>
+            <span class="cnt-pill">2/2</span>
+          </div>
+          <div class="tile-list">
+            <div class="tile-row fh-tile" id="fh-enc-class">
+              <span class="t-name">Encounter.class</span>
+              <span class="t-type">Coding</span>
+            </div>
+            <div class="tile-row fh-tile" id="fh-perf">
+              <span class="t-name">Observation.performer[0]</span>
+              <span class="t-type">Reference</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script>(()=>{var et="http://www.w3.org/1999/xhtml",pt={svg:"http://www.w3.org/2000/svg",xhtml:et,xlink:"http://www.w3.org/1999/xlink",xml:"http://www.w3.org/XML/1998/namespace",xmlns:"http://www.w3.org/2000/xmlns/"};function yt(t){var e=t+="",n=e.indexOf(":");return n>=0&&(e=t.slice(0,n))!=="xmlns"&&(t=t.slice(n+1)),pt.hasOwnProperty(e)?{space:pt[e],local:t}:t}function zt(t){return function(){var e=this.ownerDocument,n=this.namespaceURI;return n===et&&e.documentElement.namespaceURI===et?e.createElement(t):e.createElementNS(n,t)}}function Kt(t){return function(){return this.ownerDocument.createElementNS(t.space,t.local)}}function mt(t){var e=yt(t);return(e.local?Kt:zt)(e)}function Ut(){}function gt(t){return t==null?Ut:function(){return this.querySelector(t)}}function Wt(t){typeof t!="function"&&(t=gt(t));for(var e=this._groups,n=e.length,i=new Array(n),s=0;s<n;++s)for(var r=e[s],o=r.length,h=i[s]=new Array(o),f,u,y=0;y<o;++y)(f=r[y])&&(u=t.call(f,f.__data__,y,r))&&("__data__"in f&&(u.__data__=f.__data__),h[y]=u);return new R(i,this._parents)}function Gt(t){return t==null?[]:Array.isArray(t)?t:Array.from(t)}function Zt(){return[]}function jt(t){return t==null?Zt:function(){return this.querySelectorAll(t)}}function te(t){return function(){return Gt(t.apply(this,arguments))}}function ee(t){typeof t=="function"?t=te(t):t=jt(t);for(var e=this._groups,n=e.length,i=[],s=[],r=0;r<n;++r)for(var o=e[r],h=o.length,f,u=0;u<h;++u)(f=o[u])&&(i.push(t.call(f,f.__data__,u,o)),s.push(f));return new R(i,s)}function ne(t){return function(){return this.matches(t)}}function vt(t){return function(e){return e.matches(t)}}var ie=Array.prototype.find;function se(t){return function(){return ie.call(this.children,t)}}function re(){return this.firstElementChild}function oe(t){return this.select(t==null?re:se(typeof t=="function"?t:vt(t)))}var ae=Array.prototype.filter;function le(){return Array.from(this.children)}function ce(t){return function(){return ae.call(this.children,t)}}function ue(t){return this.selectAll(t==null?le:ce(typeof t=="function"?t:vt(t)))}function he(t){typeof t!="function"&&(t=ne(t));for(var e=this._groups,n=e.length,i=new Array(n),s=0;s<n;++s)for(var r=e[s],o=r.length,h=i[s]=[],f,u=0;u<o;++u)(f=r[u])&&t.call(f,f.__data__,u,r)&&h.push(f);return new R(i,this._parents)}function xt(t){return new Array(t.length)}function fe(){return new R(this._enter||this._groups.map(xt),this._parents)}function U(t,e){this.ownerDocument=t.ownerDocument,this.namespaceURI=t.namespaceURI,this._next=null,this._parent=t,this.__data__=e}U.prototype={constructor:U,appendChild:function(t){return this._parent.insertBefore(t,this._next)},insertBefore:function(t,e){return this._parent.insertBefore(t,e)},querySelector:function(t){return this._parent.querySelector(t)},querySelectorAll:function(t){return this._parent.querySelectorAll(t)}};function de(t){return function(){return t}}function _e(t,e,n,i,s,r){for(var o=0,h,f=e.length,u=r.length;o<u;++o)(h=e[o])?(h.__data__=r[o],i[o]=h):n[o]=new U(t,r[o]);for(;o<f;++o)(h=e[o])&&(s[o]=h)}function pe(t,e,n,i,s,r,o){var h,f,u=new Map,y=e.length,b=r.length,v=new Array(y),x;for(h=0;h<y;++h)(f=e[h])&&(v[h]=x=o.call(f,f.__data__,h,e)+"",u.has(x)?s[h]=f:u.set(x,f));for(h=0;h<b;++h)x=o.call(t,r[h],h,r)+"",(f=u.get(x))?(i[h]=f,f.__data__=r[h],u.delete(x)):n[h]=new U(t,r[h]);for(h=0;h<y;++h)(f=e[h])&&u.get(v[h])===f&&(s[h]=f)}function ye(t){return t.__data__}function me(t,e){if(!arguments.length)return Array.from(this,ye);var n=e?pe:_e,i=this._parents,s=this._groups;typeof t!="function"&&(t=de(t));for(var r=s.length,o=new Array(r),h=new Array(r),f=new Array(r),u=0;u<r;++u){var y=i[u],b=s[u],v=b.length,x=ge(t.call(y,y&&y.__data__,u,i)),$=x.length,C=h[u]=new Array($),O=o[u]=new Array($),E=f[u]=new Array(v);n(y,b,C,O,E,x,e);for(var N=0,a=0,c,l;N<$;++N)if(c=C[N]){for(N>=a&&(a=N+1);!(l=O[a])&&++a<$;);c._next=l||null}}return o=new R(o,i),o._enter=h,o._exit=f,o}function ge(t){return typeof t=="object"&&"length"in t?t:Array.from(t)}function ve(){return new R(this._exit||this._groups.map(xt),this._parents)}function xe(t,e,n){var i=this.enter(),s=this,r=this.exit();return typeof t=="function"?(i=t(i),i&&(i=i.selection())):i=i.append(t+""),e!=null&&(s=e(s),s&&(s=s.selection())),n==null?r.remove():n(r),i&&s?i.merge(s).order():s}function be(t){for(var e=t.selection?t.selection():t,n=this._groups,i=e._groups,s=n.length,r=i.length,o=Math.min(s,r),h=new Array(s),f=0;f<o;++f)for(var u=n[f],y=i[f],b=u.length,v=h[f]=new Array(b),x,$=0;$<b;++$)(x=u[$]||y[$])&&(v[$]=x);for(;f<s;++f)h[f]=n[f];return new R(h,this._parents)}function we(){for(var t=this._groups,e=-1,n=t.length;++e<n;)for(var i=t[e],s=i.length-1,r=i[s],o;--s>=0;)(o=i[s])&&(r&&o.compareDocumentPosition(r)^4&&r.parentNode.insertBefore(o,r),r=o);return this}function Te(t){t||(t=$e);function e(b,v){return b&&v?t(b.__data__,v.__data__):!b-!v}for(var n=this._groups,i=n.length,s=new Array(i),r=0;r<i;++r){for(var o=n[r],h=o.length,f=s[r]=new Array(h),u,y=0;y<h;++y)(u=o[y])&&(f[y]=u);f.sort(e)}return new R(s,this._parents).order()}function $e(t,e){return t<e?-1:t>e?1:t>=e?0:NaN}function Se(){var t=arguments[0];return arguments[0]=this,t.apply(null,arguments),this}function Ae(){return Array.from(this)}function Ee(){for(var t=this._groups,e=0,n=t.length;e<n;++e)for(var i=t[e],s=0,r=i.length;s<r;++s){var o=i[s];if(o)return o}return null}function ke(){let t=0;for(let e of this)++t;return t}function Ce(){return!this.node()}function Ie(t){for(var e=this._groups,n=0,i=e.length;n<i;++n)for(var s=e[n],r=0,o=s.length,h;r<o;++r)(h=s[r])&&t.call(h,h.__data__,r,s);return this}function Re(t){return function(){this.removeAttribute(t)}}function Ne(t){return function(){this.removeAttributeNS(t.space,t.local)}}function Me(t,e){return function(){this.setAttribute(t,e)}}function Pe(t,e){return function(){this.setAttributeNS(t.space,t.local,e)}}function Le(t,e){return function(){var n=e.apply(this,arguments);n==null?this.removeAttribute(t):this.setAttribute(t,n)}}function De(t,e){return function(){var n=e.apply(this,arguments);n==null?this.removeAttributeNS(t.space,t.local):this.setAttributeNS(t.space,t.local,n)}}function Oe(t,e){var n=yt(t);if(arguments.length<2){var i=this.node();return n.local?i.getAttributeNS(n.space,n.local):i.getAttribute(n)}return this.each((e==null?n.local?Ne:Re:typeof e=="function"?n.local?De:Le:n.local?Pe:Me)(n,e))}function bt(t){return t.ownerDocument&&t.ownerDocument.defaultView||t.document&&t||t.defaultView}function Be(t){return function(){this.style.removeProperty(t)}}function qe(t,e,n){return function(){this.style.setProperty(t,e,n)}}function Ve(t,e,n){return function(){var i=e.apply(this,arguments);i==null?this.style.removeProperty(t):this.style.setProperty(t,i,n)}}function Ye(t,e,n){return arguments.length>1?this.each((e==null?Be:typeof e=="function"?Ve:qe)(t,e,n??"")):Je(this.node(),t)}function Je(t,e){return t.style.getPropertyValue(e)||bt(t).getComputedStyle(t,null).getPropertyValue(e)}function Fe(t){return function(){delete this[t]}}function He(t,e){return function(){this[t]=e}}function Xe(t,e){return function(){var n=e.apply(this,arguments);n==null?delete this[t]:this[t]=n}}function Qe(t,e){return arguments.length>1?this.each((e==null?Fe:typeof e=="function"?Xe:He)(t,e)):this.node()[t]}function wt(t){return t.trim().split(/^|\s+/)}function it(t){return t.classList||new Tt(t)}function Tt(t){this._node=t,this._names=wt(t.getAttribute("class")||"")}Tt.prototype={add:function(t){var e=this._names.indexOf(t);e<0&&(this._names.push(t),this._node.setAttribute("class",this._names.join(" ")))},remove:function(t){var e=this._names.indexOf(t);e>=0&&(this._names.splice(e,1),this._node.setAttribute("class",this._names.join(" ")))},contains:function(t){return this._names.indexOf(t)>=0}};function $t(t,e){for(var n=it(t),i=-1,s=e.length;++i<s;)n.add(e[i])}function St(t,e){for(var n=it(t),i=-1,s=e.length;++i<s;)n.remove(e[i])}function ze(t){return function(){$t(this,t)}}function Ke(t){return function(){St(this,t)}}function Ue(t,e){return function(){(e.apply(this,arguments)?$t:St)(this,t)}}function We(t,e){var n=wt(t+"");if(arguments.length<2){for(var i=it(this.node()),s=-1,r=n.length;++s<r;)if(!i.contains(n[s]))return!1;return!0}return this.each((typeof e=="function"?Ue:e?ze:Ke)(n,e))}function Ge(){this.textContent=""}function Ze(t){return function(){this.textContent=t}}function je(t){return function(){var e=t.apply(this,arguments);this.textContent=e??""}}function tn(t){return arguments.length?this.each(t==null?Ge:(typeof t=="function"?je:Ze)(t)):this.node().textContent}function en(){this.innerHTML=""}function nn(t){return function(){this.innerHTML=t}}function sn(t){return function(){var e=t.apply(this,arguments);this.innerHTML=e??""}}function rn(t){return arguments.length?this.each(t==null?en:(typeof t=="function"?sn:nn)(t)):this.node().innerHTML}function on(){this.nextSibling&&this.parentNode.appendChild(this)}function an(){return this.each(on)}function ln(){this.previousSibling&&this.parentNode.insertBefore(this,this.parentNode.firstChild)}function cn(){return this.each(ln)}function un(t){var e=typeof t=="function"?t:mt(t);return this.select(function(){return this.appendChild(e.apply(this,arguments))})}function hn(){return null}function fn(t,e){var n=typeof t=="function"?t:mt(t),i=e==null?hn:typeof e=="function"?e:gt(e);return this.select(function(){return this.insertBefore(n.apply(this,arguments),i.apply(this,arguments)||null)})}function dn(){var t=this.parentNode;t&&t.removeChild(this)}function _n(){return this.each(dn)}function pn(){var t=this.cloneNode(!1),e=this.parentNode;return e?e.insertBefore(t,this.nextSibling):t}function yn(){var t=this.cloneNode(!0),e=this.parentNode;return e?e.insertBefore(t,this.nextSibling):t}function mn(t){return this.select(t?yn:pn)}function gn(t){return arguments.length?this.property("__data__",t):this.node().__data__}function vn(t){return function(e){t.call(this,e,this.__data__)}}function xn(t){return t.trim().split(/^|\s+/).map(function(e){var n="",i=e.indexOf(".");return i>=0&&(n=e.slice(i+1),e=e.slice(0,i)),{type:e,name:n}})}function bn(t){return function(){var e=this.__on;if(e){for(var n=0,i=-1,s=e.length,r;n<s;++n)r=e[n],(!t.type||r.type===t.type)&&r.name===t.name?this.removeEventListener(r.type,r.listener,r.options):e[++i]=r;++i?e.length=i:delete this.__on}}}function wn(t,e,n){return function(){var i=this.__on,s,r=vn(e);if(i){for(var o=0,h=i.length;o<h;++o)if((s=i[o]).type===t.type&&s.name===t.name){this.removeEventListener(s.type,s.listener,s.options),this.addEventListener(s.type,s.listener=r,s.options=n),s.value=e;return}}this.addEventListener(t.type,r,n),s={type:t.type,name:t.name,value:e,listener:r,options:n},i?i.push(s):this.__on=[s]}}function Tn(t,e,n){var i=xn(t+""),s,r=i.length,o;if(arguments.length<2){var h=this.node().__on;if(h){for(var f=0,u=h.length,y;f<u;++f)for(s=0,y=h[f];s<r;++s)if((o=i[s]).type===y.type&&o.name===y.name)return y.value}return}for(h=e?wn:bn,s=0;s<r;++s)this.each(h(i[s],e,n));return this}function At(t,e,n){var i=bt(t),s=i.CustomEvent;typeof s=="function"?s=new s(e,n):(s=i.document.createEvent("Event"),n?(s.initEvent(e,n.bubbles,n.cancelable),s.detail=n.detail):s.initEvent(e,!1,!1)),t.dispatchEvent(s)}function $n(t,e){return function(){return At(this,t,e)}}function Sn(t,e){return function(){return At(this,t,e.apply(this,arguments))}}function An(t,e){return this.each((typeof e=="function"?Sn:$n)(t,e))}function*En(){for(var t=this._groups,e=0,n=t.length;e<n;++e)for(var i=t[e],s=0,r=i.length,o;s<r;++s)(o=i[s])&&(yield o)}var Et=[null];function R(t,e){this._groups=t,this._parents=e}function kn(){return new R([[document.documentElement]],Et)}function Cn(){return this}R.prototype=kn.prototype={constructor:R,select:Wt,selectAll:ee,selectChild:oe,selectChildren:ue,filter:he,data:me,enter:fe,exit:ve,join:xe,merge:be,selection:Cn,order:we,sort:Te,call:Se,nodes:Ae,node:Ee,size:ke,empty:Ce,each:Ie,attr:Oe,style:Ye,property:Qe,classed:We,text:tn,html:rn,raise:an,lower:cn,append:un,insert:fn,remove:_n,clone:mn,datum:gn,on:Tn,dispatch:An,[Symbol.iterator]:En};function W(t){return typeof t=="string"?new R([[document.querySelector(t)]],[document.documentElement]):new R([[t]],Et)}var In=0;function Rn(){return new nt}function nt(){this._="@"+(++In).toString(36)}nt.prototype=Rn.prototype={constructor:nt,get:function(t){for(var e=this._;!(e in t);)if(!(t=t.parentNode))return;return t[e]},set:function(t,e){return t[this._]=e},remove:function(t){return this._ in t&&delete t[this._]},toString:function(){return this._}};var K=Math.PI,st=2*K,D=1e-6,Nn=st-D;function kt(t){this._+=t[0];for(let e=1,n=t.length;e<n;++e)this._+=arguments[e]+t[e]}function Mn(t){let e=Math.floor(t);if(!(e>=0))throw new Error(`invalid digits: ${t}`);if(e>15)return kt;let n=10**e;return function(i){this._+=i[0];for(let s=1,r=i.length;s<r;++s)this._+=Math.round(arguments[s]*n)/n+i[s]}}function Ct(t,e,n,i){return t===n&&e===i}function Pn(t){let e=Math.floor(t);if(!(e<=15))return Ct;let n=10**e,i=function(s){return Math.round(s*n)};return function(s,r,o,h){return i(s)===i(o)&&i(r)===i(h)}}var Y=class{constructor(e){this._x0=this._y0=this._x1=this._y1=null,this._="",this._append=e==null?kt:Mn(e),this._equal=e==null?Ct:Pn(e)}moveTo(e,n){this._append`M${this._x0=this._x1=+e},${this._y0=this._y1=+n}`}closePath(){this._x1!==null&&(this._x1=this._x0,this._y1=this._y0,this._append`Z`)}lineTo(e,n){this._append`L${this._x1=+e},${this._y1=+n}`}quadraticCurveTo(e,n,i,s){this._append`Q${+e},${+n},${this._x1=+i},${this._y1=+s}`}bezierCurveTo(e,n,i,s,r,o){this._append`C${+e},${+n},${+i},${+s},${this._x1=+r},${this._y1=+o}`}arcTo(e,n,i,s,r){if(e=+e,n=+n,i=+i,s=+s,r=+r,r<0)throw new Error(`negative radius: ${r}`);let o=this._x1,h=this._y1,f=i-e,u=s-n,y=o-e,b=h-n,v=y*y+b*b;if(this._x1===null)this._append`M${this._x1=e},${this._y1=n}`;else if(v>D)if(!(Math.abs(b*f-u*y)>D)||!r)this._append`L${this._x1=e},${this._y1=n}`;else{let x=i-o,$=s-h,C=f*f+u*u,O=x*x+$*$,E=Math.sqrt(C),N=Math.sqrt(v),a=r*Math.tan((K-Math.acos((C+v-O)/(2*E*N)))/2),c=a/N,l=a/E;Math.abs(c-1)>D&&this._append`L${e+c*y},${n+c*b}`,this._append`A${r},${r},0,0,${+(b*x>y*$)},${this._x1=e+l*f},${this._y1=n+l*u}`}}arc(e,n,i,s,r,o){if(e=+e,n=+n,i=+i,o=!!o,i<0)throw new Error(`negative radius: ${i}`);let h=i*Math.cos(s),f=i*Math.sin(s),u=e+h,y=n+f,b=1^o,v=o?s-r:r-s;if(this._x1===null?this._append`M${u},${y}`:(Math.abs(this._x1-u)>D||Math.abs(this._y1-y)>D)&&this._append`L${u},${y}`,!!i){if(v<0&&(v=v%st+st),v>Nn)this._append`A${i},${i},0,1,${b},${e-h},${n-f}A${i},${i},0,1,${b},${this._x1=u},${this._y1=y}`;else if(v>D){let x=e+i*Math.cos(r),$=n+i*Math.sin(r);if(v>=K&&this._equal(u,y,x,$)){v/=2;let C=s+v;this._append`A${i},${i},0,${+(v>=K)},${b},${e+i*Math.cos(C)},${n+i*Math.sin(C)}`}this._append`A${i},${i},0,${+(v>=K)},${b},${this._x1=x},${this._y1=$}`}}}rect(e,n,i,s){this._append`M${this._x0=this._x1=+e},${this._y0=this._y1=+n}h${i=+i}v${+s}h${-i}Z`}toString(){return this._}};function Ln(){return new Y}Ln.prototype=Y.prototype;function It(t){return function(){return t}}var Dn=Math.cos;var ot=Math.sin,J=Math.sqrt,Rt=1e-12,G=Math.PI,si=G/2,Dt=2*G;function On(t){let e=3;return t.digits=function(n){if(!arguments.length)return e;if(n==null)e=null;else{let i=Math.floor(n);if(!(i>=0))throw new RangeError(`invalid digits: ${n}`);e=i}return t},()=>new Y(e)}var Bn=Array.prototype.slice;function Ot(t){this._context=t}Ot.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._point=0},lineEnd:function(){(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;default:this._context.lineTo(t,e);break}}};function qn(t){return new Ot(t)}function Vn(t){return t[0]}function Yn(t){return t[1]}var ri=Jn(qn);function Bt(t){this._curve=t}Bt.prototype={areaStart:function(){this._curve.areaStart()},areaEnd:function(){this._curve.areaEnd()},lineStart:function(){this._curve.lineStart()},lineEnd:function(){this._curve.lineEnd()},point:function(t,e){this._curve.point(e*Math.sin(t),e*-Math.cos(t))}};function Jn(t){function e(n){return new Bt(t(n))}return e._curve=t,e}var at=class{constructor(e,n){this._context=e,this._x=n}areaStart(){this._line=0}areaEnd(){this._line=NaN}lineStart(){this._point=0}lineEnd(){(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line}point(e,n){switch(e=+e,n=+n,this._point){case 0:{this._point=1,this._line?this._context.lineTo(e,n):this._context.moveTo(e,n);break}case 1:this._point=2;default:{this._x?this._context.bezierCurveTo(this._x0=(this._x0+e)/2,this._y0,this._x0,n,e,n):this._context.bezierCurveTo(this._x0,this._y0=(this._y0+n)/2,e,this._y0,e,n);break}}this._x0=e,this._y0=n}};function Fn(t){return new at(t,!0)}function Hn(t){return t.source}function Xn(t){return t.target}function Qn(t){let e=Hn,n=Xn,i=Vn,s=Yn,r=null,o=null,h=On(f);function f(){let u,y=Bn.call(arguments),b=e.apply(this,y),v=n.apply(this,y);if(r==null&&(o=t(u=h())),o.lineStart(),y[0]=b,o.point(+i.apply(this,y),+s.apply(this,y)),y[0]=v,o.point(+i.apply(this,y),+s.apply(this,y)),o.lineEnd(),u)return o=null,u+""||null}return f.source=function(u){return arguments.length?(e=u,f):e},f.target=function(u){return arguments.length?(n=u,f):n},f.x=function(u){return arguments.length?(i=typeof u=="function"?u:It(+u),f):i},f.y=function(u){return arguments.length?(s=typeof u=="function"?u:It(+u),f):s},f.context=function(u){return arguments.length?(u==null?r=o=null:o=t(r=u),f):r},f}function qt(){return Qn(Fn)}var oi=J(3);var zn=J(1/3),ai=zn*2;var Vt=ot(G/10)/ot(7*G/10),li=ot(Dt/10)*Vt,ci=-Dn(Dt/10)*Vt;var ui=J(3);var hi=J(3);var fi=J(3)/2,Kn=1/J(12),di=(Kn/2+1)*3;function P(){}function Z(t,e,n){t._context.bezierCurveTo((2*t._x0+t._x1)/3,(2*t._y0+t._y1)/3,(t._x0+2*t._x1)/3,(t._y0+2*t._y1)/3,(t._x0+4*t._x1+e)/6,(t._y0+4*t._y1+n)/6)}function ct(t){this._context=t}ct.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._y0=this._y1=NaN,this._point=0},lineEnd:function(){switch(this._point){case 3:Z(this,this._x1,this._y1);case 2:this._context.lineTo(this._x1,this._y1);break}(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;break;case 2:this._point=3,this._context.lineTo((5*this._x0+this._x1)/6,(5*this._y0+this._y1)/6);default:Z(this,t,e);break}this._x0=this._x1,this._x1=t,this._y0=this._y1,this._y1=e}};function Un(t){this._context=t}Un.prototype={areaStart:P,areaEnd:P,lineStart:function(){this._x0=this._x1=this._x2=this._x3=this._x4=this._y0=this._y1=this._y2=this._y3=this._y4=NaN,this._point=0},lineEnd:function(){switch(this._point){case 1:{this._context.moveTo(this._x2,this._y2),this._context.closePath();break}case 2:{this._context.moveTo((this._x2+2*this._x3)/3,(this._y2+2*this._y3)/3),this._context.lineTo((this._x3+2*this._x2)/3,(this._y3+2*this._y2)/3),this._context.closePath();break}case 3:{this.point(this._x2,this._y2),this.point(this._x3,this._y3),this.point(this._x4,this._y4);break}}},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._x2=t,this._y2=e;break;case 1:this._point=2,this._x3=t,this._y3=e;break;case 2:this._point=3,this._x4=t,this._y4=e,this._context.moveTo((this._x0+4*this._x1+t)/6,(this._y0+4*this._y1+e)/6);break;default:Z(this,t,e);break}this._x0=this._x1,this._x1=t,this._y0=this._y1,this._y1=e}};function Wn(t){this._context=t}Wn.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._y0=this._y1=NaN,this._point=0},lineEnd:function(){(this._line||this._line!==0&&this._point===3)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1;break;case 1:this._point=2;break;case 2:this._point=3;var n=(this._x0+4*this._x1+t)/6,i=(this._y0+4*this._y1+e)/6;this._line?this._context.lineTo(n,i):this._context.moveTo(n,i);break;case 3:this._point=4;default:Z(this,t,e);break}this._x0=this._x1,this._x1=t,this._y0=this._y1,this._y1=e}};function Yt(t,e){this._basis=new ct(t),this._beta=e}Yt.prototype={lineStart:function(){this._x=[],this._y=[],this._basis.lineStart()},lineEnd:function(){var t=this._x,e=this._y,n=t.length-1;if(n>0)for(var i=t[0],s=e[0],r=t[n]-i,o=e[n]-s,h=-1,f;++h<=n;)f=h/n,this._basis.point(this._beta*t[h]+(1-this._beta)*(i+f*r),this._beta*e[h]+(1-this._beta)*(s+f*o));this._x=this._y=null,this._basis.lineEnd()},point:function(t,e){this._x.push(+t),this._y.push(+e)}};var _i=(function t(e){function n(i){return e===1?new ct(i):new Yt(i,e)}return n.beta=function(i){return t(+i)},n})(.85);function j(t,e,n){t._context.bezierCurveTo(t._x1+t._k*(t._x2-t._x0),t._y1+t._k*(t._y2-t._y0),t._x2+t._k*(t._x1-e),t._y2+t._k*(t._y1-n),t._x2,t._y2)}function ut(t,e){this._context=t,this._k=(1-e)/6}ut.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._x2=this._y0=this._y1=this._y2=NaN,this._point=0},lineEnd:function(){switch(this._point){case 2:this._context.lineTo(this._x2,this._y2);break;case 3:j(this,this._x1,this._y1);break}(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2,this._x1=t,this._y1=e;break;case 2:this._point=3;default:j(this,t,e);break}this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var pi=(function t(e){function n(i){return new ut(i,e)}return n.tension=function(i){return t(+i)},n})(0);function ht(t,e){this._context=t,this._k=(1-e)/6}ht.prototype={areaStart:P,areaEnd:P,lineStart:function(){this._x0=this._x1=this._x2=this._x3=this._x4=this._x5=this._y0=this._y1=this._y2=this._y3=this._y4=this._y5=NaN,this._point=0},lineEnd:function(){switch(this._point){case 1:{this._context.moveTo(this._x3,this._y3),this._context.closePath();break}case 2:{this._context.lineTo(this._x3,this._y3),this._context.closePath();break}case 3:{this.point(this._x3,this._y3),this.point(this._x4,this._y4),this.point(this._x5,this._y5);break}}},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._x3=t,this._y3=e;break;case 1:this._point=2,this._context.moveTo(this._x4=t,this._y4=e);break;case 2:this._point=3,this._x5=t,this._y5=e;break;default:j(this,t,e);break}this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var yi=(function t(e){function n(i){return new ht(i,e)}return n.tension=function(i){return t(+i)},n})(0);function ft(t,e){this._context=t,this._k=(1-e)/6}ft.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._x2=this._y0=this._y1=this._y2=NaN,this._point=0},lineEnd:function(){(this._line||this._line!==0&&this._point===3)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1;break;case 1:this._point=2;break;case 2:this._point=3,this._line?this._context.lineTo(this._x2,this._y2):this._context.moveTo(this._x2,this._y2);break;case 3:this._point=4;default:j(this,t,e);break}this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var mi=(function t(e){function n(i){return new ft(i,e)}return n.tension=function(i){return t(+i)},n})(0);function dt(t,e,n){var i=t._x1,s=t._y1,r=t._x2,o=t._y2;if(t._l01_a>Rt){var h=2*t._l01_2a+3*t._l01_a*t._l12_a+t._l12_2a,f=3*t._l01_a*(t._l01_a+t._l12_a);i=(i*h-t._x0*t._l12_2a+t._x2*t._l01_2a)/f,s=(s*h-t._y0*t._l12_2a+t._y2*t._l01_2a)/f}if(t._l23_a>Rt){var u=2*t._l23_2a+3*t._l23_a*t._l12_a+t._l12_2a,y=3*t._l23_a*(t._l23_a+t._l12_a);r=(r*u+t._x1*t._l23_2a-e*t._l12_2a)/y,o=(o*u+t._y1*t._l23_2a-n*t._l12_2a)/y}t._context.bezierCurveTo(i,s,r,o,t._x2,t._y2)}function Jt(t,e){this._context=t,this._alpha=e}Jt.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._x2=this._y0=this._y1=this._y2=NaN,this._l01_a=this._l12_a=this._l23_a=this._l01_2a=this._l12_2a=this._l23_2a=this._point=0},lineEnd:function(){switch(this._point){case 2:this._context.lineTo(this._x2,this._y2);break;case 3:this.point(this._x2,this._y2);break}(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){if(t=+t,e=+e,this._point){var n=this._x2-t,i=this._y2-e;this._l23_a=Math.sqrt(this._l23_2a=Math.pow(n*n+i*i,this._alpha))}switch(this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;break;case 2:this._point=3;default:dt(this,t,e);break}this._l01_a=this._l12_a,this._l12_a=this._l23_a,this._l01_2a=this._l12_2a,this._l12_2a=this._l23_2a,this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var gi=(function t(e){function n(i){return e?new Jt(i,e):new ut(i,0)}return n.alpha=function(i){return t(+i)},n})(.5);function Ft(t,e){this._context=t,this._alpha=e}Ft.prototype={areaStart:P,areaEnd:P,lineStart:function(){this._x0=this._x1=this._x2=this._x3=this._x4=this._x5=this._y0=this._y1=this._y2=this._y3=this._y4=this._y5=NaN,this._l01_a=this._l12_a=this._l23_a=this._l01_2a=this._l12_2a=this._l23_2a=this._point=0},lineEnd:function(){switch(this._point){case 1:{this._context.moveTo(this._x3,this._y3),this._context.closePath();break}case 2:{this._context.lineTo(this._x3,this._y3),this._context.closePath();break}case 3:{this.point(this._x3,this._y3),this.point(this._x4,this._y4),this.point(this._x5,this._y5);break}}},point:function(t,e){if(t=+t,e=+e,this._point){var n=this._x2-t,i=this._y2-e;this._l23_a=Math.sqrt(this._l23_2a=Math.pow(n*n+i*i,this._alpha))}switch(this._point){case 0:this._point=1,this._x3=t,this._y3=e;break;case 1:this._point=2,this._context.moveTo(this._x4=t,this._y4=e);break;case 2:this._point=3,this._x5=t,this._y5=e;break;default:dt(this,t,e);break}this._l01_a=this._l12_a,this._l12_a=this._l23_a,this._l01_2a=this._l12_2a,this._l12_2a=this._l23_2a,this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var vi=(function t(e){function n(i){return e?new Ft(i,e):new ht(i,0)}return n.alpha=function(i){return t(+i)},n})(.5);function Ht(t,e){this._context=t,this._alpha=e}Ht.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._x2=this._y0=this._y1=this._y2=NaN,this._l01_a=this._l12_a=this._l23_a=this._l01_2a=this._l12_2a=this._l23_2a=this._point=0},lineEnd:function(){(this._line||this._line!==0&&this._point===3)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){if(t=+t,e=+e,this._point){var n=this._x2-t,i=this._y2-e;this._l23_a=Math.sqrt(this._l23_2a=Math.pow(n*n+i*i,this._alpha))}switch(this._point){case 0:this._point=1;break;case 1:this._point=2;break;case 2:this._point=3,this._line?this._context.lineTo(this._x2,this._y2):this._context.moveTo(this._x2,this._y2);break;case 3:this._point=4;default:dt(this,t,e);break}this._l01_a=this._l12_a,this._l12_a=this._l23_a,this._l01_2a=this._l12_2a,this._l12_2a=this._l23_2a,this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var xi=(function t(e){function n(i){return e?new Ht(i,e):new ft(i,0)}return n.alpha=function(i){return t(+i)},n})(.5);function Gn(t){this._context=t}Gn.prototype={areaStart:P,areaEnd:P,lineStart:function(){this._point=0},lineEnd:function(){this._point&&this._context.closePath()},point:function(t,e){t=+t,e=+e,this._point?this._context.lineTo(t,e):(this._point=1,this._context.moveTo(t,e))}};function Nt(t){return t<0?-1:1}function Mt(t,e,n){var i=t._x1-t._x0,s=e-t._x1,r=(t._y1-t._y0)/(i||s<0&&-0),o=(n-t._y1)/(s||i<0&&-0),h=(r*s+o*i)/(i+s);return(Nt(r)+Nt(o))*Math.min(Math.abs(r),Math.abs(o),.5*Math.abs(h))||0}function Pt(t,e){var n=t._x1-t._x0;return n?(3*(t._y1-t._y0)/n-e)/2:e}function rt(t,e,n){var i=t._x0,s=t._y0,r=t._x1,o=t._y1,h=(r-i)/3;t._context.bezierCurveTo(i+h,s+h*e,r-h,o-h*n,r,o)}function lt(t){this._context=t}lt.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._y0=this._y1=this._t0=NaN,this._point=0},lineEnd:function(){switch(this._point){case 2:this._context.lineTo(this._x1,this._y1);break;case 3:rt(this,this._t0,Pt(this,this._t0));break}(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){var n=NaN;if(t=+t,e=+e,!(t===this._x1&&e===this._y1)){switch(this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;break;case 2:this._point=3,rt(this,Pt(this,n=Mt(this,t,e)),n);break;default:rt(this,this._t0,n=Mt(this,t,e));break}this._x0=this._x1,this._x1=t,this._y0=this._y1,this._y1=e,this._t0=n}}};function Zn(t){this._context=new Xt(t)}(Zn.prototype=Object.create(lt.prototype)).point=function(t,e){lt.prototype.point.call(this,e,t)};function Xt(t){this._context=t}Xt.prototype={moveTo:function(t,e){this._context.moveTo(e,t)},closePath:function(){this._context.closePath()},lineTo:function(t,e){this._context.lineTo(e,t)},bezierCurveTo:function(t,e,n,i,s,r){this._context.bezierCurveTo(e,t,i,n,r,s)}};function jn(t){this._context=t}jn.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x=[],this._y=[]},lineEnd:function(){var t=this._x,e=this._y,n=t.length;if(n)if(this._line?this._context.lineTo(t[0],e[0]):this._context.moveTo(t[0],e[0]),n===2)this._context.lineTo(t[1],e[1]);else for(var i=Lt(t),s=Lt(e),r=0,o=1;o<n;++r,++o)this._context.bezierCurveTo(i[0][r],s[0][r],i[1][r],s[1][r],t[o],e[o]);(this._line||this._line!==0&&n===1)&&this._context.closePath(),this._line=1-this._line,this._x=this._y=null},point:function(t,e){this._x.push(+t),this._y.push(+e)}};function Lt(t){var e,n=t.length-1,i,s=new Array(n),r=new Array(n),o=new Array(n);for(s[0]=0,r[0]=2,o[0]=t[0]+2*t[1],e=1;e<n-1;++e)s[e]=1,r[e]=4,o[e]=4*t[e]+2*t[e+1];for(s[n-1]=2,r[n-1]=7,o[n-1]=8*t[n-1]+t[n],e=1;e<n;++e)i=s[e]/r[e-1],r[e]-=i,o[e]-=i*o[e-1];for(s[n-1]=o[n-1]/r[n-1],e=n-2;e>=0;--e)s[e]=(o[e]-s[e+1])/r[e];for(r[n-1]=(t[n]+s[n-1])/2,e=0;e<n-1;++e)r[e]=2*t[e+1]-s[e+1];return[s,r]}function ti(t,e){this._context=t,this._t=e}ti.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x=this._y=NaN,this._point=0},lineEnd:function(){0<this._t&&this._t<1&&this._point===2&&this._context.lineTo(this._x,this._y),(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line>=0&&(this._t=1-this._t,this._line=1-this._line)},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;default:{if(this._t<=0)this._context.lineTo(this._x,e),this._context.lineTo(t,e);else{var n=this._x*(1-this._t)+t*this._t;this._context.lineTo(n,this._y),this._context.lineTo(n,e)}break}}this._x=t,this._y=e}};function Qt(t={}){let n=JSON.parse(JSON.stringify({preset:"mixed",editingRuleId:null,hoveredId:null,clusters:[{id:"cluster-bp",name:"bpReading",kind:"followedBy",file:"KDS_vitalsigns.yml (ext)",openehrContainer:"oe-bp-event",fhirContainer:"fh-obs-bp",collapsed:!1},{id:"cluster-pulse",name:"pulseObservation",kind:"slotArchetype + reference",file:"pulse_rate.v1.yml (model)",openehrContainer:"oe-pulse",fhirContainer:"fh-obs-hr",collapsed:!0},{id:"cluster-ctx",name:"contextAndMetadata",kind:"context + manual",file:"KDS_Vitalstatus.context.yaml",openehrContainer:"oe-ctx",fhirContainer:"fh-enc",collapsed:!0}],rules:[{id:"systolicBp",clusterId:"cluster-bp",direction:"both",layer:"ext",file:"KDS_vitalsigns.yml",yamlPath:"/spec/mappings/0/followedBy/mappings/0",datatypeLabel:"Qty",datatypePair:"DV_QUANTITY \u21C4 Quantity",oeId:"oe-systolic",fhId:"fh-sys",aiDraft:null,json:{name:"systolicBp",extension:"overwrite",appendTo:"bpSystolic",with:{fhir:"$fhirRoot.component.where(code.coding.code='8480-6').value.as(Quantity)",openehr:"$archetype/data[at0001]/events[at0006]/data[at0003]/items[at0004]"}}},{id:"diastolicBp",clusterId:"cluster-bp",direction:"both",layer:"ext",file:"KDS_vitalsigns.yml",yamlPath:"/spec/mappings/0/followedBy/mappings/1",datatypeLabel:"Qty",datatypePair:"DV_QUANTITY \u21C4 Quantity",oeId:"oe-diastolic",fhId:"fh-dia",aiDraft:{confidence:89,rationale:"Matched 'Diastolic' [at0005] (DV_QUANTITY) to LOINC 8462-4 component:diastolic."},json:{name:"diastolicBp",extension:"add",with:{fhir:"$fhirRoot.component.where(code.coding.code='8462-4').value.as(Quantity)",openehr:"$archetype/data[at0001]/events[at0006]/data[at0003]/items[at0005]"}}},{id:"meanArterialBp",clusterId:"cluster-bp",direction:"both",layer:"model",file:"blood_pressure.v2.yml",yamlPath:"/spec/mappings/0/followedBy/mappings/2",datatypeLabel:"Qty",datatypePair:"DV_QUANTITY \u21C4 Quantity",oeId:"oe-map",fhId:"fh-map",aiDraft:null,json:{name:"meanArterialBp",with:{fhir:"$fhirRoot.component.where(code.coding.code='8478-0').value.as(Quantity)",openehr:"$archetype/data[at0001]/events[at0006]/data[at0003]/items[at1006]"}}},{id:"bodyPosition",clusterId:"cluster-bp",direction:"openehr->fhir",layer:"ext",file:"KDS_vitalsigns.yml",yamlPath:"/spec/mappings/0/followedBy/mappings/3",datatypeLabel:"Code ? ",datatypePair:"DV_CODED_TEXT \u2192 CodeableConcept",oeId:"oe-position",fhId:"fh-pos",aiDraft:null,json:{name:"bodyPosition",extension:"add",unidirectional:"openehr->fhir",openehrCondition:{targetRoot:"$archetype/data[at0001]/events[at0006]/state[at0007]/items[at0008]",targetAttribute:"defining_code",operator:"not empty"},with:{fhir:"$fhirRoot.extension('http://hl7.org/fhir/StructureDefinition/observation-bodyPosition').value.as(CodeableConcept)",openehr:"$archetype/data[at0001]/events[at0006]/state[at0007]/items[at0008]"}}},{id:"pulseRate",clusterId:"cluster-pulse",direction:"both",layer:"model",file:"pulse_rate.v1.yml",yamlPath:"/spec/mappings/0",datatypeLabel:"Qty",datatypePair:"DV_QUANTITY \u21C4 Quantity",oeId:"oe-hr",fhId:"fh-hr-val",aiDraft:null,json:{name:"pulseRate",with:{fhir:"$fhirRoot.value.as(Quantity)",openehr:"$archetype/data[at0002]/events[at0003]/data[at0001]/items[at0004]"}}},{id:"pulseRegularity",clusterId:"cluster-pulse",direction:"both",layer:"ext",file:"KDS_vitalsigns.yml",yamlPath:"/spec/mappings/1/followedBy/mappings/1",datatypeLabel:"Code",datatypePair:"DV_CODED_TEXT \u21C4 CodeableConcept",oeId:"oe-reg",fhId:"fh-hr-reg",aiDraft:null,json:{name:"pulseRegularity",extension:"add",with:{fhir:"$fhirRoot.component.where(code.coding.code='8884-9').value.as(CodeableConcept)",openehr:"$archetype/data[at0002]/events[at0003]/data[at0001]/items[at0005]"}}},{id:"effectiveTime",clusterId:"cluster-ctx",direction:"both",layer:"model",file:"KDS_composition.yml",yamlPath:"/spec/mappings/0",datatypeLabel:"Time",datatypePair:"DV_DATE_TIME \u21C4 dateTime",oeId:"oe-time",fhId:"fh-eff",aiDraft:null,json:{name:"effectiveTime",with:{fhir:"$fhirRoot.effective.as(dateTime)",openehr:"$composition/context/start_time"}}},{id:"finalStatus",clusterId:"cluster-ctx",direction:"manual",layer:"model",file:"KDS_composition.yml",yamlPath:"/spec/mappings/1",datatypeLabel:"Const",datatypePair:"manual \u2192 code",oeId:null,fhId:"fh-status",aiDraft:null,json:{name:"finalStatus",manual:[{name:"statusFinal",fhir:"$fhirRoot.status",value:"final"}]}},{id:"encounterClass",clusterId:"cluster-ctx",direction:"both",layer:"ext",file:"KDS_composition.yml",yamlPath:"/spec/mappings/2",datatypeLabel:"Coding",datatypePair:"DV_CODED_TEXT \u21C4 Coding",oeId:"oe-setting",fhId:"fh-enc-class",aiDraft:null,json:{name:"encounterClass",with:{fhir:"$fhirRoot.class",openehr:"$composition/context/setting"},terminology:"ConceptMap/openehr-setting-to-v3-ActCode"}},{id:"composerPerformer",clusterId:"cluster-ctx",direction:"fhir->openehr",layer:"model",file:"KDS_composition.yml",yamlPath:"/spec/mappings/3",datatypeLabel:"Party",datatypePair:"PARTY_PROXY \u2190 Reference",oeId:"oe-composer",fhId:"fh-perf",aiDraft:null,json:{name:"composerPerformer",unidirectional:"fhir->openehr",with:{fhir:"$fhirRoot.performer",openehr:"$composition/composer"}}}]})),i=null,s="# Edit any rule via { } Scoped JSON Editor \u2014 writes back via @fhirconnect/model/edit CST";try{let a=new URLSearchParams(window.location.search),c=a.get("preset"),l=a.get("edit");c&&y(c,!1),l&&(n.editingRuleId=l)}catch{}function r(a){return n.rules.filter(c=>c.clusterId===a)}function o(a){if(a.json.manual&&!a.json.with)return"manual";let c=a.json.unidirectional;return c==="openehr->fhir"?"openehr->fhir":c==="fhir->openehr"?"fhir->openehr":"both"}function h(a){return a==="openehr->fhir"?"\u2192":a==="fhir->openehr"?"\u2190":a==="manual"?"\u2605":"\u21C4"}function f(a){let c=a.json,l=[`- name: ${JSON.stringify(c.name)}`];if(c.extension&&l.push(`  extension: ${c.extension}  # patched via @fhirconnect/model/edit`),c.appendTo&&l.push(`  appendTo: ${JSON.stringify(c.appendTo)}`),c.unidirectional&&l.push(`  unidirectional: ${JSON.stringify(c.unidirectional)}`),c.openehrCondition&&(l.push("  openehrCondition:"),l.push(`    targetAttribute: ${JSON.stringify(c.openehrCondition.targetAttribute||"value")}`),l.push(`    operator: ${JSON.stringify(c.openehrCondition.operator||"not empty")}`)),c.with&&(l.push("  with:"),c.with.fhir&&l.push(`    fhir: ${JSON.stringify(c.with.fhir)}`),c.with.openehr&&l.push(`    openehr: ${JSON.stringify(c.with.openehr)}`)),c.manual){l.push("  manual:");for(let p of c.manual)l.push(`    - name: ${JSON.stringify(p.name||"entry")}`),p.fhir&&l.push(`      fhir: ${JSON.stringify(p.fhir)}`),p.value!==void 0&&l.push(`      value: ${JSON.stringify(p.value)}`)}return l.join(`
+`)}function u(a){return String(a).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}function y(a,c=!0){n.preset=a,a==="mixed"?(n.clusters[0].collapsed=!1,n.clusters[1].collapsed=!0,n.clusters[2].collapsed=!0,n.editingRuleId=null):a==="all-expanded"?(n.clusters.forEach(l=>{l.collapsed=!1}),n.editingRuleId=null):a==="all-clustered"?(n.clusters.forEach(l=>{l.collapsed=!0}),n.editingRuleId=null):a==="cards"?(n.clusters.forEach(l=>{l.collapsed=!1}),n.editingRuleId=null):a==="scoped-json"&&(n.clusters[0].collapsed=!1,n.clusters[1].collapsed=!0,n.clusters[2].collapsed=!0,n.editingRuleId=n.editingRuleId||"diastolicBp"),c&&E()}function b(){let a=document.getElementById("middle-rules-col");if(a){a.innerHTML="";for(let c of n.clusters){let l=r(c.id),p=l.filter(I=>o(I)==="both").length,g=l.filter(I=>!!I.aiDraft).length,_=l.filter(I=>{let d=o(I);return d==="openehr->fhir"||d==="fhir->openehr"}).length,A=document.createElement("div");A.className=`cluster-box ${c.collapsed?"is-collapsed":"is-expanded"}`,A.dataset.clusterId=c.id;let M=document.createElement("div");if(M.className="cluster-head",M.dataset.clusterId=c.id,M.innerHTML=`
+        <span class="port-dot port-left cluster-port-in" data-cluster-port="in" title="Bundled openEHR container port"></span>
+        <button type="button" class="cluster-toggle" aria-expanded="${!c.collapsed}" data-toggle-cluster="${c.id}">
+          <span class="chev">${c.collapsed?"\u25B8":"\u25BE"}</span>
+          <strong class="cluster-name">${u(c.name)}</strong>
+          <span class="kind-pill">${u(c.kind)}</span>
+        </button>
+        <div class="cluster-stats">
+          <span class="stat-pill">${l.length} rules</span>
+          ${p?`<span class="stat-pill stat-ok">${p}\u21C4</span>`:""}
+          ${g?`<span class="stat-pill stat-ai">${g}\u2726</span>`:""}
+          ${_?`<span class="stat-pill stat-uni">${_}\u2192</span>`:""}
+        </div>
+        <span class="port-dot port-right cluster-port-out" data-cluster-port="out" title="Bundled FHIR container port"></span>
+      `,A.appendChild(M),!c.collapsed){let I=document.createElement("div");I.className="cluster-children";for(let d of l){let S=o(d);if(n.editingRuleId===d.id){let k=document.createElement("div");k.className=`rule-editor-card ${d.aiDraft?"is-ai":""}`,k.dataset.ruleId=d.id;let B=JSON.stringify(d.json,null,2),_t=f(d);k.innerHTML=`
+              <span class="port-dot port-left rule-port-in" data-rule-port="${d.id}:in"></span>
+              <span class="port-dot port-right rule-port-out" data-rule-port="${d.id}:out"></span>
+              <div class="editor-head">
+                <div class="editor-title-row">
+                  <span class="dir-badge dir-${S==="both"?"bi":S==="manual"?"manual":"uni"}">${h(S)}</span>
+                  <strong>${u(d.json.name)}</strong>
+                  <span class="layer-pill ${d.layer==="ext"?"layer-ext":"layer-model"}">${d.layer==="ext"?"ext: "+u(d.file):"model: "+u(d.file)}</span>
+                </div>
+                <button type="button" class="btn-shrink" data-shrink-rule="${d.id}" title="Collapse back to minimal chip">\u2715 Shrink to chip</button>
+              </div>
+              ${d.aiDraft?`
+                <div class="ai-banner">
+                  <div><strong>\u2726 AI Draft (${d.aiDraft.confidence}% confidence):</strong> ${u(d.aiDraft.rationale)}</div>
+                  <button type="button" class="btn-accept-ai" data-accept-ai="${d.id}">\u2713 Accept Draft</button>
+                </div>
+              `:""}
+              <div class="editor-controls">
+                <div class="seg-group" role="group" aria-label="Rule direction">
+                  <button type="button" class="seg-btn ${S==="both"?"active":""}" data-set-dir="${d.id}:both">\u21C4 Both</button>
+                  <button type="button" class="seg-btn ${S==="openehr->fhir"?"active":""}" data-set-dir="${d.id}:openehr->fhir">\u2192 toFhir</button>
+                  <button type="button" class="seg-btn ${S==="fhir->openehr"?"active":""}" data-set-dir="${d.id}:fhir->openehr">\u2190 toOpenEhr</button>
+                </div>
+                <div class="seg-group" role="group" aria-label="Target YAML layer">
+                  <button type="button" class="seg-btn ${d.layer==="ext"?"active":""}" data-set-layer="${d.id}:ext">Extension</button>
+                  <button type="button" class="seg-btn ${d.layer==="model"?"active":""}" data-set-layer="${d.id}:model">Base Model</button>
+                </div>
+              </div>
+              <div class="json-label-row">
+                <span>Scoped Rule JSON (<code>#/$defs/mapping</code> \xB7 <code>${u(d.yamlPath)}</code>)</span>
+                <span id="json-status-${d.id}" class="schema-ok">JSON Schema Valid \u2713</span>
+              </div>
+              <textarea class="scoped-json-input" id="json-input-${d.id}" spellcheck="false" aria-label="Scoped MappingRule JSON editor">${u(B)}</textarea>
+              <div class="editor-actions">
+                <button type="button" class="btn-apply" data-apply-json="${d.id}">Apply JSON \u2192 YAML CST</button>
+                <span class="dt-pill">${u(d.datatypePair)}</span>
+              </div>
+              <div class="yaml-cst-box">
+                <div class="yaml-cst-head">Resulting <code>@fhirconnect/model/edit</code> CST Patch (<code>${u(d.file)}</code>)</div>
+                <pre class="yaml-cst-pre" id="yaml-cst-${d.id}">${u(_t)}</pre>
+              </div>
+            `,I.appendChild(k)}else if(n.preset==="cards"){let k=document.createElement("div");k.className=`rule-summary-card ${d.aiDraft?"is-ai":""}`,k.dataset.ruleId=d.id;let B=!!d.oeId;k.innerHTML=`
+              ${B?`<span class="port-dot port-left rule-port-in" data-rule-port="${d.id}:in"></span>`:'<span class="const-pin" title="Constant / manual rule">\u2605</span>'}
+              <span class="port-dot port-right rule-port-out" data-rule-port="${d.id}:out"></span>
+              <div class="sum-head">
+                <span class="dir-badge dir-${S==="both"?"bi":S==="manual"?"manual":"uni"}">${h(S)}</span>
+                <strong>${u(d.json.name)}</strong>
+                ${d.aiDraft?`<span class="ai-pill">\u2726 ${d.aiDraft.confidence}%</span>`:""}
+                <span class="layer-pill ${d.layer==="ext"?"layer-ext":"layer-model"}">${d.layer==="ext"?"ext":"model"}</span>
+                <button type="button" class="btn-json" data-edit-rule="${d.id}">{ } JSON</button>
+              </div>
+              <div class="sum-paths">
+                <code>${u(d.json.with?.openehr||"(manual constant)")}</code>
+                <span>\u2192</span>
+                <code>${u(d.json.with?.fhir||d.json.manual?.[0]?.fhir||"")}</code>
+              </div>
+            `,I.appendChild(k)}else{let k=document.createElement("div");k.className=`rule-chip ${d.aiDraft?"is-ai":""} ${S==="openehr->fhir"||S==="fhir->openehr"?"is-uni":""}`,k.dataset.ruleId=d.id;let B=!!d.oeId;k.innerHTML=`
+              ${B?`<span class="port-dot port-left rule-port-in" data-rule-port="${d.id}:in"></span>`:'<span class="const-pin" title="Manual constant">\u2605</span>'}
+              <button type="button" class="chip-main" data-edit-rule="${d.id}" title="Click to expand Scoped JSON Editor for ${u(d.json.name)}">
+                <span class="dir-badge dir-${S==="both"?"bi":S==="manual"?"manual":"uni"}">${h(S)}</span>
+                <span class="chip-name">${u(d.json.name)}</span>
+                ${d.aiDraft?`<span class="ai-pill">\u2726 ${d.aiDraft.confidence}%</span>`:""}
+                <span class="chip-meta">${u(d.datatypeLabel)}</span>
+                <span class="layer-pill ${d.layer==="ext"?"layer-ext":"layer-model"}">${d.layer==="ext"?"ext":"mod"}</span>
+              </button>
+              <button type="button" class="btn-json-mini" data-edit-rule="${d.id}" title="Open Scoped JSON Editor">{ }</button>
+              <span class="port-dot port-right rule-port-out" data-rule-port="${d.id}:out"></span>
+            `,I.appendChild(k)}}A.appendChild(I)}a.appendChild(A)}v()}}function v(){document.querySelectorAll("[data-toggle-cluster]").forEach(a=>{a.addEventListener("click",()=>{let c=a.getAttribute("data-toggle-cluster"),l=n.clusters.find(p=>p.id===c);l&&(l.collapsed=!l.collapsed,l.collapsed&&n.editingRuleId&&n.rules.find(g=>g.id===n.editingRuleId)?.clusterId===c&&(n.editingRuleId=null),E())})}),document.querySelectorAll("[data-edit-rule]").forEach(a=>{a.addEventListener("click",()=>{let c=a.getAttribute("data-edit-rule");n.editingRuleId=n.editingRuleId===c?null:c,i=null;let l=n.rules.find(p=>p.id===c);if(l){let p=n.clusters.find(g=>g.id===l.clusterId);p&&(p.collapsed=!1),s=f(l)}E()})}),document.querySelectorAll("[data-shrink-rule]").forEach(a=>{a.addEventListener("click",()=>{n.editingRuleId=null,E()})}),document.querySelectorAll("[data-accept-ai]").forEach(a=>{a.addEventListener("click",()=>{let c=a.getAttribute("data-accept-ai"),l=n.rules.find(p=>p.id===c);l&&(l.aiDraft=null,s=f(l),E())})}),document.querySelectorAll("[data-set-dir]").forEach(a=>{a.addEventListener("click",()=>{let[c,l]=a.getAttribute("data-set-dir").split(":"),p=n.rules.find(g=>g.id===c);p&&(l==="both"?delete p.json.unidirectional:p.json.unidirectional=l,p.direction=l,s=f(p),E())})}),document.querySelectorAll("[data-set-layer]").forEach(a=>{a.addEventListener("click",()=>{let[c,l]=a.getAttribute("data-set-layer").split(":"),p=n.rules.find(g=>g.id===c);p&&(p.layer=l,l==="ext"?(p.file="KDS_vitalsigns.yml",p.json.extension||(p.json.extension="overwrite")):(p.file="blood_pressure.v2.yml",delete p.json.extension,delete p.json.appendTo),s=f(p),E())})}),document.querySelectorAll("[data-apply-json]").forEach(a=>{a.addEventListener("click",()=>{let c=a.getAttribute("data-apply-json"),l=n.rules.find(_=>_.id===c),p=document.getElementById(`json-input-${c}`),g=document.getElementById(`json-status-${c}`);if(!(!l||!p))try{let _=JSON.parse(p.value);if(!_||typeof _!="object"||typeof _.name!="string")throw new Error("MappingRule JSON requires a string `name`");l.json=_,l.layer=_.extension?"ext":"model",l.direction=o(l),s=f(l),i=null,E()}catch(_){i=_.message,g&&(g.textContent=`\u2715 ${_.message}`,g.className="schema-err")}})}),document.querySelectorAll("[data-rule-id]").forEach(a=>{let c=a.getAttribute("data-rule-id");a.addEventListener("mouseenter",()=>x({kind:"rule",id:c})),a.addEventListener("mouseleave",()=>x(null))}),document.querySelectorAll(".cluster-box.is-collapsed .cluster-head").forEach(a=>{let c=a.getAttribute("data-cluster-id");a.addEventListener("mouseenter",()=>x({kind:"cluster",id:c})),a.addEventListener("mouseleave",()=>x(null))})}function x(a){n.hoveredId=a,$()}function $(){let a=n.hoveredId,c=W("#d3-wires");if(document.querySelectorAll(".tile-row, .container-box").forEach(_=>{_.classList.remove("is-hl","is-dim")}),document.querySelectorAll(".rule-chip, .rule-editor-card, .rule-summary-card, .cluster-box.is-collapsed").forEach(_=>{_.classList.remove("is-hl","is-dim")}),!a){c.selectAll("path.wire-path").classed("wire-hl",!1).classed("wire-dim",!1);return}let l=new Set,p=new Set,g=new Set;if(a.kind==="rule"){let _=n.rules.find(A=>A.id===a.id);_&&(l.add(_.id),_.oeId&&g.add(_.oeId),_.fhId&&g.add(_.fhId))}else if(a.kind==="cluster"){let _=n.clusters.find(A=>A.id===a.id);_&&(p.add(_.id),g.add(_.openehrContainer),g.add(_.fhirContainer))}else if(a.kind==="node"){g.add(a.id);for(let _ of n.rules)if(_.oeId===a.id||_.fhId===a.id){let A=n.clusters.find(M=>M.id===_.clusterId);A?.collapsed?(p.add(A.id),g.add(A.openehrContainer),g.add(A.fhirContainer)):(l.add(_.id),_.oeId&&g.add(_.oeId),_.fhId&&g.add(_.fhId))}for(let _ of n.clusters)(_.openehrContainer===a.id||_.fhirContainer===a.id)&&(p.add(_.id),g.add(_.openehrContainer),g.add(_.fhirContainer))}for(let _ of g)document.getElementById(_)?.classList.add("is-hl");for(let _ of l)document.querySelector(`[data-rule-id="${_}"]`)?.classList.add("is-hl");for(let _ of p)document.querySelector(`.cluster-box[data-cluster-id="${_}"]`)?.classList.add("is-hl");c.selectAll("path.wire-path").each(function(_){let A=_.kind==="rule"&&l.has(_.ruleId)||_.kind==="bundle"&&p.has(_.clusterId);W(this).classed("wire-hl",A).classed("wire-dim",!A)})}function C(){let a=document.getElementById("bridge-stage"),c=document.getElementById("d3-wires");if(!a||!c)return;let l=a.getBoundingClientRect(),p=Math.max(a.scrollWidth,l.width),g=Math.max(a.scrollHeight,l.height);c.setAttribute("viewBox",`0 0 ${p} ${g}`),c.setAttribute("width",String(p)),c.setAttribute("height",String(g));let _=m=>{let T=m.getBoundingClientRect();return[T.right-l.left,T.top-l.top+T.height/2]},A=m=>{let T=m.getBoundingClientRect();return[T.left-l.left,T.top-l.top+T.height/2]},M=m=>{let T=m.getBoundingClientRect();return[T.left-l.left+T.width/2,T.top-l.top+T.height/2]},I=m=>{let T=m.getBoundingClientRect(),w=(m.querySelector(".container-head")||m).getBoundingClientRect();return[T.right-l.left,w.top-l.top+w.height/2]},d=m=>{let T=m.getBoundingClientRect(),w=(m.querySelector(".container-head")||m).getBoundingClientRect();return[T.left-l.left,w.top-l.top+w.height/2]},S=[],F=qt();for(let m of n.clusters){let T=r(m.id);if(m.collapsed){let w=document.getElementById(m.openehrContainer),H=document.getElementById(m.fhirContainer),X=document.querySelector(`.cluster-box[data-cluster-id="${m.id}"]`),Q=X?.querySelector('[data-cluster-port="in"]'),z=X?.querySelector('[data-cluster-port="out"]');if(w&&Q){let q=I(w),V=M(Q);S.push({id:`bundle-${m.id}-L`,kind:"bundle",clusterId:m.id,side:"left",ai:T.some(L=>!!L.aiDraft),dir:"both",count:T.length,d:F({source:q,target:V})})}if(H&&z){let q=M(z),V=d(H);S.push({id:`bundle-${m.id}-R`,kind:"bundle",clusterId:m.id,side:"right",ai:T.some(L=>!!L.aiDraft),dir:"both",count:T.length,d:F({source:q,target:V})})}}else for(let w of T){let H=o(w),X=n.editingRuleId===w.id,Q=document.querySelector(`[data-rule-port="${w.id}:in"]`),z=document.querySelector(`[data-rule-port="${w.id}:out"]`),q=w.oeId?document.getElementById(w.oeId):null,V=w.fhId?document.getElementById(w.fhId):null;if(q&&Q){let L=_(q),tt=M(Q);S.push({id:`rule-${w.id}-L`,kind:"rule",ruleId:w.id,side:"left",ai:!!w.aiDraft,editing:X,dir:H,d:F({source:L,target:tt})})}if(V&&z){let L=M(z),tt=A(V);S.push({id:`rule-${w.id}-R`,kind:"rule",ruleId:w.id,side:"right",ai:!!w.aiDraft,editing:X,dir:H,d:F({source:L,target:tt})})}}}W(c).select("g.wires-layer").selectAll("path.wire-path").data(S,m=>m.id).join(m=>m.append("path").attr("class","wire-path"),m=>m,m=>m.remove()).attr("d",m=>m.d).attr("fill","none").attr("stroke",m=>m.ai?"url(#grad-ai)":m.side==="left"?"url(#grad-oe)":"url(#grad-fh)").attr("stroke-width",m=>m.kind==="bundle"?4.5:m.editing?2.8:1.85).attr("stroke-dasharray",m=>m.dir==="openehr->fhir"||m.dir==="fhir->openehr"?"6 4":m.ai&&m.kind==="rule"?"4 3":null).attr("stroke-linecap","round").attr("opacity",m=>m.kind==="bundle"?.82:m.editing?.98:.78).attr("marker-end",m=>m.dir==="openehr->fhir"&&m.side==="right"?"url(#arrow-fh)":null).attr("marker-start",m=>m.dir==="fhir->openehr"&&m.side==="left"?"url(#arrow-oe)":null),$()}function O(){document.querySelectorAll("[data-preset]").forEach(c=>{let l=c.getAttribute("data-preset"),p=l==="scoped-json"&&!!n.editingRuleId||!n.editingRuleId&&l===n.preset;c.setAttribute("aria-pressed",p?"true":"false")});let a=document.getElementById("footer-yaml-status");if(a){let c=n.editingRuleId?`Editing scoped JSON: ${n.editingRuleId}`:`Preset: ${n.preset} \xB7 Hover any tile/chip to trace`;a.textContent=c}}function E(){b(),O(),requestAnimationFrame(()=>C())}document.querySelectorAll("[data-preset]").forEach(a=>{a.addEventListener("click",()=>{y(a.getAttribute("data-preset"),!0)})}),document.querySelectorAll(".tile-row, .container-box").forEach(a=>{a.addEventListener("mouseenter",c=>{c.stopPropagation(),x({kind:"node",id:a.id})}),a.addEventListener("mouseleave",()=>x(null)),a.addEventListener("click",c=>{if(a.classList.contains("tile-row")){c.stopPropagation();let l=n.rules.find(p=>p.oeId===a.id||p.fhId===a.id);if(l){let p=n.clusters.find(g=>g.id===l.clusterId);p&&(p.collapsed=!1),n.editingRuleId=l.id,E()}}})});let N=document.getElementById("bridge-stage");return N&&typeof ResizeObserver<"u"&&new ResizeObserver(()=>requestAnimationFrame(C)).observe(N),window.addEventListener("resize",()=>requestAnimationFrame(C)),N?.addEventListener("transitionrun",()=>{let a=0,c=()=>{C(),++a<24&&requestAnimationFrame(c)};requestAnimationFrame(c)}),window.__altA2Debug={applyPreset:y,openRuleEditor:a=>{let c=n.rules.find(l=>l.id===a);if(c){let l=n.clusters.find(p=>p.id===c.clusterId);l&&(l.collapsed=!1)}n.editingRuleId=a,E()},setHover:x,renderWires:C,getState:()=>n},E(),window.__altA2Debug}typeof document<"u"&&(document.readyState==="loading"?document.addEventListener("DOMContentLoaded",()=>Qt()):Qt());})();
+</script>
+</body>
+</html>
