@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Alternative A2 Sketch: Elastic D3 Chip-Ribbon, Clustering & Scoped JSON Bridge</title>
+  <title>Alternative A2 Sketch: Elastic D3 Chip-Ribbon, Cross-Block Clusters, Synced Test Data &amp; Side Swap</title>
   <style>
     :root {
       color-scheme: light;
@@ -42,26 +42,26 @@
     }
     code, pre, textarea { font-family: var(--mono); }
     .sketch-shell {
-      max-width: 1460px;
+      max-width: 1480px;
       margin: 0 auto;
-      padding: 14px 18px 24px;
+      padding: 12px 16px 20px;
     }
     .top-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 12px 16px;
-      margin-bottom: 10px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
       box-shadow: 0 2px 8px rgb(0 0 0 / 0.05);
     }
     .eyebrow-pill {
       display: inline-block;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       letter-spacing: 0.04em;
       text-transform: uppercase;
@@ -70,31 +70,31 @@
       border: 1px solid var(--teal);
       border-radius: 999px;
       padding: 1px 8px;
-      margin-bottom: 3px;
+      margin-bottom: 2px;
     }
-    h1 {
-      margin: 2px 0 4px;
-      font-size: 18px;
-      line-height: 1.2;
-    }
-    .sub {
-      margin: 0;
-      font-size: 12px;
-      color: var(--muted);
+    h1 { margin: 2px 0 3px; font-size: 17px; line-height: 1.2; }
+    .sub { margin: 0; font-size: 11.5px; color: var(--muted); }
+    .toolbar-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
     }
     .toolbar {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      align-items: center;
+      gap: 5px;
     }
+    .tb-sep { font-size: 11px; font-weight: 700; color: var(--muted); margin-right: 2px; }
     .tb-btn {
       appearance: none;
       border: 1px solid var(--border-strong);
       background: var(--surface-alt);
       color: var(--text);
       border-radius: 7px;
-      padding: 6px 10px;
-      font-size: 12px;
+      padding: 4px 9px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
     }
@@ -104,24 +104,26 @@
       border-color: var(--teal);
       color: #fff;
     }
+    .tb-swap[aria-pressed="true"] {
+      background: var(--fh);
+      border-color: var(--fh);
+      color: #fff;
+    }
+
     .legend-strip {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 14px;
-      padding: 7px 12px;
+      gap: 12px;
+      padding: 6px 12px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 9px;
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--muted);
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
-    .legend-right {
-      margin-left: auto;
-      font-weight: 600;
-      color: var(--teal);
-    }
+    .legend-right { margin-left: auto; font-weight: 600; color: var(--teal); }
     .swatch {
       display: inline-block;
       width: 14px;
@@ -136,14 +138,25 @@
     .sw-ai { background: var(--ai); }
     .sw-fh { background: var(--fh); height: 8px; width: 8px; border-radius: 2px; }
 
+    /* 3-column stage with CSS grid-template-areas for instant side swapping */
     .bridge-stage {
       position: relative;
       display: grid;
-      grid-template-columns: minmax(270px, 1fr) minmax(360px, 1.25fr) minmax(270px, 1fr);
+      grid-template-columns: minmax(290px, 1.05fr) minmax(380px, 1.3fr) minmax(290px, 1.05fr);
+      grid-template-areas: "left bridge right";
       gap: 54px;
       align-items: start;
-      padding: 6px 2px 10px;
+      padding: 4px 2px 8px;
     }
+    .col-openehr { grid-area: left; }
+    .col-bridge  { grid-area: bridge; }
+    .col-fhir    { grid-area: right; }
+
+    .bridge-stage.is-swapped .col-fhir { grid-area: left; }
+    .bridge-stage.is-swapped .col-openehr { grid-area: right; }
+    .bridge-stage.is-swapped .port-left { border-color: var(--fh); }
+    .bridge-stage.is-swapped .port-right { border-color: var(--oe); }
+
     #d3-wires {
       position: absolute;
       inset: 0;
@@ -153,9 +166,7 @@
       overflow: visible;
       z-index: 4;
     }
-    .wire-path {
-      transition: opacity 150ms ease, filter 150ms ease;
-    }
+    .wire-path { transition: opacity 150ms ease, filter 150ms ease; }
     .wire-path.wire-dim { opacity: 0.14 !important; }
     .wire-path.wire-hl {
       opacity: 1 !important;
@@ -168,59 +179,96 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 10px;
+      padding: 9px;
       box-shadow: 0 2px 8px rgb(0 0 0 / 0.04);
+      min-width: 0;
     }
     .col-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-bottom: 8px;
-      margin-bottom: 9px;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
       border-bottom: 1px solid var(--border);
     }
     .col-title {
       font-weight: 700;
-      font-size: 12.5px;
+      font-size: 12px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
     .col-badge {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
-      padding: 2px 7px;
+      padding: 1px 7px;
       border-radius: 999px;
     }
     .badge-oe { background: var(--oe-soft); color: var(--oe); border: 1px solid var(--oe-border); }
     .badge-fh { background: var(--fh-soft); color: var(--fh); border: 1px solid var(--fh-border); }
     .badge-teal { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal); }
 
+    /* Synced Test Case Tabs in both columns */
+    .synced-case-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed var(--border);
+      overflow-x: auto;
+    }
+    .case-tab {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .case-tab.active {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+      color: var(--teal);
+    }
+    .sync-pill {
+      margin-left: auto;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
     .container-box {
       border: 1px solid var(--border-strong);
       border-radius: 8px;
       background: var(--surface-alt);
-      padding: 7px;
-      margin-bottom: 10px;
+      padding: 6px 7px;
+      margin-bottom: 8px;
       transition: box-shadow 150ms ease, border-color 150ms ease;
     }
-    .container-box:last-child { margin-bottom: 0; }
+    .container-box:last-of-type { margin-bottom: 0; }
     .oe-box { border-left: 4px solid var(--oe); }
     .fh-box { border-right: 4px solid var(--fh); }
-    .container-box.is-hl {
-      box-shadow: 0 0 0 2px var(--teal);
-    }
+    .bridge-stage.is-swapped .fh-box { border-right-width: 1px; border-left: 4px solid var(--fh); }
+    .bridge-stage.is-swapped .oe-box { border-left-width: 1px; border-right: 4px solid var(--oe); }
+
+    .container-box.is-hl { box-shadow: 0 0 0 2px var(--teal); }
     .container-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 6px;
       font-weight: 700;
-      font-size: 11.5px;
-      margin-bottom: 6px;
+      font-size: 11px;
+      margin-bottom: 5px;
     }
     .cnt-pill {
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--muted);
       background: var(--surface);
       border: 1px solid var(--border);
@@ -228,11 +276,7 @@
       padding: 0 6px;
     }
 
-    .tile-list {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
+    .tile-list { display: flex; flex-direction: column; gap: 4px; }
     .tile-row {
       display: flex;
       justify-content: space-between;
@@ -241,34 +285,66 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 5px 8px;
-      font-size: 12px;
+      padding: 4px 7px;
+      font-size: 11.5px;
       cursor: pointer;
-      transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+      transition: border-color 140ms ease, background 140ms ease;
     }
     .oe-tile { border-left: 3px solid var(--oe); }
     .fh-tile { border-right: 3px solid var(--fh); }
-    .tile-row.is-ai {
-      border-color: var(--ai);
-      background: var(--ai-soft);
-    }
-    .tile-row.is-unmapped {
-      border-style: dashed;
-      opacity: 0.72;
-    }
+    .tile-row.is-ai { border-color: var(--ai); background: var(--ai-soft); }
+    .tile-row.is-shared { border-style: double; border-width: 2px; border-color: var(--teal); }
+    .tile-row.is-unmapped { border-style: dashed; opacity: 0.72; }
+    .tile-row.is-skipped-val { opacity: 0.58; border-style: dashed; }
+    .tile-row.is-warn-val { border-color: #c62828; background: #fdecec; }
     .tile-row.is-hl {
       border-color: var(--teal);
       box-shadow: 0 0 0 2px color-mix(in oklab, var(--teal) 32%, transparent);
     }
-    .t-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
     .t-type { font-family: var(--mono); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
-
-    /* Middle Column: Clusters, Minimal Chips & Expanded JSON Card */
-    .middle-rules-col {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    .inst-path { font-size: 10px; font-weight: 600; color: var(--text); }
+    .val-chip {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
     }
+    .val-ok { background: var(--oe-soft); color: var(--oe); border-color: var(--oe-border); }
+    .val-ai { background: var(--ai-soft); color: #9a3412; border-color: var(--ai); }
+    .val-warn { background: #fdecec; color: #b91c1c; border-color: #ef4444; }
+    .val-skipped { background: #f1f5f9; color: #64748b; border-style: dashed; }
+
+    .raw-preview {
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #101917;
+      color: #d8ebe6;
+      padding: 6px 8px;
+    }
+    .raw-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      color: #82c4b7;
+      margin-bottom: 3px;
+    }
+    .raw-pre {
+      margin: 0;
+      font-size: 10px;
+      line-height: 1.35;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Middle Column */
+    .middle-rules-col { display: flex; flex-direction: column; gap: 9px; }
     .cluster-box {
       border: 1px solid var(--border-strong);
       border-radius: 10px;
@@ -276,13 +352,8 @@
       padding: 6px 8px;
       transition: box-shadow 150ms ease, border-color 150ms ease;
     }
-    .cluster-box.is-collapsed {
-      background: var(--teal-soft);
-      border-color: var(--teal);
-    }
-    .cluster-box.is-hl {
-      box-shadow: 0 0 0 2px var(--teal);
-    }
+    .cluster-box.is-collapsed { background: var(--teal-soft); border-color: var(--teal); }
+    .cluster-box.is-hl { box-shadow: 0 0 0 2px var(--teal); }
     .cluster-head {
       position: relative;
       display: flex;
@@ -298,9 +369,9 @@
       color: var(--text);
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       font: inherit;
-      font-size: 12px;
+      font-size: 11.5px;
       cursor: pointer;
       padding: 2px 0;
       text-align: left;
@@ -308,22 +379,17 @@
     .chev { font-family: var(--mono); font-size: 13px; color: var(--teal); font-weight: 700; }
     .kind-pill {
       font-family: var(--mono);
-      font-size: 10.5px;
+      font-size: 10px;
       color: var(--muted);
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 5px;
       padding: 0 5px;
     }
-    .cluster-stats {
-      display: flex;
-      gap: 4px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
+    .cluster-stats { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; }
     .stat-pill {
       font-family: var(--mono);
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 600;
       padding: 1px 5px;
       border-radius: 999px;
@@ -335,12 +401,12 @@
     .stat-uni { color: var(--fh); border-color: var(--fh-border); background: var(--fh-soft); }
 
     .cluster-children {
-      margin-top: 7px;
+      margin-top: 6px;
       padding-left: 10px;
       border-left: 2px solid var(--border-strong);
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
     }
 
     .port-dot {
@@ -358,14 +424,15 @@
     .port-right { right: -13px; border-color: var(--fh); }
     .const-pin {
       position: absolute;
-      left: -14px;
       top: 50%;
       transform: translateY(-50%);
       font-size: 11px;
       color: var(--teal);
     }
+    .const-left { left: -14px; }
+    .const-right { right: -14px; }
 
-    /* Minimal Chip */
+    /* Minimal Chip + Multi-Candidate AI Stepper */
     .rule-chip {
       position: relative;
       display: flex;
@@ -379,10 +446,8 @@
       min-height: 29px;
       transition: border-color 140ms ease, box-shadow 140ms ease, block-size 220ms ease;
     }
-    .rule-chip.is-ai {
-      border-color: var(--ai);
-      background: var(--ai-soft);
-    }
+    .rule-chip.is-ai { border-color: var(--ai); background: var(--ai-soft); }
+    .rule-chip.is-skipped-chip { opacity: 0.65; border-style: dashed; }
     .rule-chip.is-hl {
       border-color: var(--teal);
       box-shadow: 0 0 0 2px color-mix(in oklab, var(--teal) 32%, transparent);
@@ -395,7 +460,7 @@
       font: inherit;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       flex: 1;
       min-width: 0;
       cursor: pointer;
@@ -404,22 +469,65 @@
     }
     .chip-name {
       font-weight: 700;
-      font-size: 12px;
+      font-size: 11.5px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .chip-meta {
       font-family: var(--mono);
-      font-size: 10.5px;
+      font-size: 10px;
       color: var(--muted);
-      margin-left: auto;
       white-space: nowrap;
     }
+    .skip-pill {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #475569;
+    }
+    .ai-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: #fed7aa;
+      border: 1px solid var(--ai);
+      border-radius: 999px;
+      padding: 0 3px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #9a3412;
+      white-space: nowrap;
+    }
+    .step-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: #9a3412;
+      font-size: 9.5px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 1px 3px;
+    }
+    .step-btn:hover { color: #111; }
+    .btn-accept-mini {
+      appearance: none;
+      border: 1px solid var(--oe);
+      background: var(--oe-soft);
+      color: var(--oe);
+      font-size: 10.5px;
+      font-weight: 700;
+      border-radius: 999px;
+      padding: 0 5px;
+      cursor: pointer;
+    }
+    .btn-accept-mini:hover { background: var(--oe); color: #fff; }
     .dir-badge {
       font-family: var(--mono);
       font-weight: 700;
-      font-size: 11.5px;
+      font-size: 11px;
       padding: 0 5px;
       border-radius: 999px;
     }
@@ -427,7 +535,7 @@
     .dir-uni { background: var(--fh-soft); color: var(--fh); }
     .dir-manual { background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border); }
     .ai-pill {
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 700;
       color: #9a3412;
       background: #fed7aa;
@@ -437,7 +545,7 @@
     }
     .layer-pill {
       font-family: var(--mono);
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 700;
       padding: 1px 5px;
       border-radius: 5px;
@@ -452,18 +560,14 @@
       color: var(--teal);
       font-family: var(--mono);
       font-weight: 700;
-      font-size: 10.5px;
+      font-size: 10px;
       border-radius: 999px;
       padding: 1px 6px;
       cursor: pointer;
     }
-    .btn-json-mini:hover, .btn-json:hover {
-      background: var(--teal);
-      color: #fff;
-      border-color: var(--teal);
-    }
+    .btn-json-mini:hover, .btn-json:hover { background: var(--teal); color: #fff; border-color: var(--teal); }
 
-    /* Summary Card Baseline (A1) */
+    /* Summary Card Baseline */
     .rule-summary-card {
       position: relative;
       background: var(--surface);
@@ -471,46 +575,23 @@
       border-radius: 8px;
       padding: 6px 8px;
     }
-    .sum-head {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 4px;
-      flex-wrap: wrap;
-    }
+    .sum-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; flex-wrap: wrap; }
     .sum-head .btn-json { margin-left: auto; }
-    .sum-paths {
-      font-size: 10.5px;
-      color: var(--muted);
-      display: flex;
-      gap: 4px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    .sum-paths code {
-      background: var(--surface-alt);
-      padding: 1px 4px;
-      border-radius: 4px;
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+    .sum-paths { font-size: 10px; color: var(--muted); display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .sum-paths code { background: var(--surface-alt); padding: 1px 4px; border-radius: 4px; }
 
-    /* Expanded Scoped JSON Block Editor */
+    /* Expanded Scoped JSON Block Editor + Multi-Candidate Try-Out Bar */
     .rule-editor-card {
       position: relative;
       background: var(--surface);
       border: 2px solid var(--teal);
       border-radius: 10px;
-      padding: 9px 10px;
+      padding: 8px 10px;
       box-shadow: 0 6px 20px rgb(0 59 73 / 0.14);
       block-size: auto;
       transition: block-size 220ms ease;
     }
-    .rule-editor-card .port-dot {
-      top: 22px;
-      transform: none;
-    }
+    .rule-editor-card .port-dot { top: 20px; transform: none; }
     .editor-head {
       display: flex;
       align-items: center;
@@ -519,12 +600,7 @@
       margin-bottom: 6px;
       flex-wrap: wrap;
     }
-    .editor-title-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
+    .editor-title-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
     .btn-shrink {
       appearance: none;
       border: 1px solid var(--border-strong);
@@ -533,40 +609,69 @@
       font-size: 11px;
       font-weight: 600;
       border-radius: 6px;
-      padding: 3px 7px;
+      padding: 2px 7px;
       cursor: pointer;
     }
-    .btn-shrink:hover { background: var(--teal-soft); }
-    .ai-banner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+    .ai-try-bar {
       background: var(--ai-soft);
       border: 1px solid var(--ai);
-      border-radius: 7px;
-      padding: 5px 8px;
-      font-size: 11.5px;
+      border-radius: 8px;
+      padding: 6px 8px;
       margin-bottom: 7px;
+    }
+    .ai-try-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      margin-bottom: 5px;
     }
     .btn-accept-ai {
       appearance: none;
       border: 0;
       background: var(--oe);
       color: #fff;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       border-radius: 5px;
-      padding: 4px 8px;
+      padding: 3px 8px;
       cursor: pointer;
-      white-space: nowrap;
     }
+    .ai-cand-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 4px;
+      margin-bottom: 5px;
+    }
+    .cand-card {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 4px 6px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 10px;
+    }
+    .cand-card.active {
+      border: 2px solid var(--teal);
+      background: var(--teal-soft);
+    }
+    .cand-top { display: flex; flex-wrap: wrap; gap: 3px; }
+    .cand-sub { color: var(--muted); font-size: 9.5px; }
+    .cand-rationale { font-size: 10.5px; color: var(--text); }
+
     .editor-controls {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      gap: 6px;
-      margin-bottom: 7px;
+      gap: 5px;
+      margin-bottom: 6px;
     }
     .seg-group {
       display: inline-flex;
@@ -580,7 +685,7 @@
       border-right: 1px solid var(--border);
       background: var(--surface-alt);
       color: var(--muted);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
       padding: 3px 7px;
       cursor: pointer;
@@ -591,20 +696,20 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--muted);
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
     .schema-ok { color: var(--oe); font-weight: 700; }
     .schema-err { color: #c62828; font-weight: 700; }
     .scoped-json-input {
       width: 100%;
-      min-height: 168px;
+      min-height: 155px;
       border: 1px solid var(--border-strong);
       border-radius: 7px;
-      padding: 7px 8px;
-      font-size: 11px;
-      line-height: 1.4;
+      padding: 6px 8px;
+      font-size: 10.5px;
+      line-height: 1.38;
       background: #101917;
       color: #e2efec;
       resize: vertical;
@@ -614,54 +719,47 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin: 6px 0;
+      margin: 5px 0;
     }
     .btn-apply {
       appearance: none;
       border: 0;
       background: var(--teal);
       color: #fff;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
       border-radius: 6px;
-      padding: 5px 10px;
+      padding: 4px 10px;
       cursor: pointer;
     }
-    .dt-pill {
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--muted);
-    }
+    .dt-pill { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
     .yaml-cst-box {
       border: 1px solid var(--border);
       border-radius: 7px;
       background: var(--surface-alt);
       padding: 5px 7px;
     }
-    .yaml-cst-head {
-      font-size: 10.5px;
-      font-weight: 700;
-      color: var(--muted);
-      margin-bottom: 3px;
-    }
+    .yaml-cst-head { font-size: 10px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
     .yaml-cst-pre {
       margin: 0;
-      font-size: 10.5px;
-      line-height: 1.38;
+      font-size: 10px;
+      line-height: 1.35;
       white-space: pre-wrap;
       word-break: break-all;
       color: var(--text);
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .rule-chip, .rule-editor-card, .wire-path {
-        transition: none !important;
-      }
+      .rule-chip, .rule-editor-card, .wire-path { transition: none !important; }
     }
     @media (max-width: 1080px) {
       .bridge-stage {
         grid-template-columns: 1fr;
-        gap: 16px;
+        grid-template-areas: "left" "bridge" "right";
+        gap: 14px;
+      }
+      .bridge-stage.is-swapped {
+        grid-template-areas: "left" "bridge" "right";
       }
       #d3-wires, .port-dot, .const-pin { display: none; }
     }
@@ -672,21 +770,32 @@
   <div class="sketch-shell">
     <header class="top-bar">
       <div class="brand-group">
-        <span class="eyebrow-pill">Alternative A2 · D3.js Interactive Sketch</span>
-        <h1>Elastic Chip-Ribbon, Hierarchical Clustering &amp; Scoped JSON Bridge</h1>
+        <span class="eyebrow-pill">Alternative A2 · D3.js Interactive Sketch (v2)</span>
+        <h1>Elastic Chip-Ribbon, Cross-Block Clusters, Synced Test Data &amp; Multi-Candidate AI</h1>
         <p class="sub">
-          Example: <code>KDS_Vitalstatus_BP.context.yaml</code> ·
-          Click <strong>▸ / ▾</strong> on any cluster to bundle or fan out D3 curves ·
-          Click any chip or <code>{ }</code> to expand its <strong>Scoped Rule JSON Editor</strong> in place ·
-          Hover any tile or chip to trace its chain.
+          <code>KDS_Vitalstatus_BP.context.yaml</code> ·
+          Notice <code>COMPOSITION › composer</code> feeding <strong>both</strong> <code>bpReading</code> and <code>contextAndMetadata</code> ·
+          Use <strong>◀ ✦ 1/N ▶</strong> on AI chips to try out candidates live ·
+          Toggle <strong>Synced Test Data</strong> or <strong>⇄ Swap Sides</strong>.
         </p>
       </div>
-      <div class="toolbar" role="toolbar" aria-label="Sketch density presets">
-        <button type="button" class="tb-btn" data-preset="mixed" aria-pressed="true">Chips + Mixed Clusters</button>
-        <button type="button" class="tb-btn" data-preset="all-expanded" aria-pressed="false">Expand All Clusters</button>
-        <button type="button" class="tb-btn" data-preset="all-clustered" aria-pressed="false">Collapse All (Macro)</button>
-        <button type="button" class="tb-btn" data-preset="scoped-json" aria-pressed="false">Scoped JSON Editor</button>
-        <button type="button" class="tb-btn" data-preset="cards" aria-pressed="false">Cards Baseline (A1)</button>
+      <div class="toolbar-stack">
+        <div class="toolbar" role="toolbar" aria-label="Density presets">
+          <button type="button" class="tb-btn" data-preset="mixed" aria-pressed="true">Chips + Mixed Clusters</button>
+          <button type="button" class="tb-btn" data-preset="all-expanded" aria-pressed="false">Expand All</button>
+          <button type="button" class="tb-btn" data-preset="all-clustered" aria-pressed="false">Collapse All (Macro)</button>
+          <button type="button" class="tb-btn" data-preset="scoped-json" aria-pressed="false">Scoped JSON Editor</button>
+          <button type="button" class="tb-btn" data-preset="cards" aria-pressed="false">Cards Baseline</button>
+        </div>
+        <div class="toolbar" role="toolbar" aria-label="Column view and orientation">
+          <span class="tb-sep">Columns:</span>
+          <button type="button" class="tb-btn tb-sub" data-col-view="schema" aria-pressed="true">Schema</button>
+          <button type="button" class="tb-btn tb-sub" data-col-view="testdata" aria-pressed="false">Test Data (Live)</button>
+          <button type="button" class="tb-btn tb-sub" data-col-view="both" aria-pressed="false">Schema + Values</button>
+          <button type="button" class="tb-btn tb-swap" id="btn-swap-sides" aria-pressed="false" title="Swap openEHR and FHIR column sides">
+            ⇄ Swap Sides: <strong id="swap-sides-label">openEHR ∣ FHIR</strong>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -694,9 +803,9 @@
       <span><i class="swatch sw-oe"></i> openEHR OPT (PRGn green)</span>
       <span><i class="swatch sw-bi"></i> Bidirectional (<code>⇄</code> solid)</span>
       <span><i class="swatch sw-uni"></i> Unidirectional (<code>→</code> / <code>←</code> dashed)</span>
-      <span><i class="swatch sw-ai"></i> AI Draft (<code>✦</code> amber)</span>
+      <span><i class="swatch sw-ai"></i> Multi-Candidate AI Draft (<code>◀ ✦ ▶</code>)</span>
       <span><i class="swatch sw-fh"></i> FHIR R4 Profile (PRGn purple)</span>
-      <span class="legend-right" id="footer-yaml-status">Preset: mixed · Hover any tile/chip to trace</span>
+      <span class="legend-right" id="footer-yaml-status">openEHR ∣ FHIR · View: schema</span>
     </div>
 
     <main id="bridge-stage" class="bridge-stage">
@@ -706,35 +815,50 @@
             <stop offset="0%" stop-color="#1b7837" />
             <stop offset="100%" stop-color="#005C53" />
           </linearGradient>
+          <linearGradient id="grad-oe-rev" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#005C53" />
+            <stop offset="100%" stop-color="#1b7837" />
+          </linearGradient>
           <linearGradient id="grad-fh" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="#005C53" />
             <stop offset="100%" stop-color="#762a83" />
+          </linearGradient>
+          <linearGradient id="grad-fh-rev" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#762a83" />
+            <stop offset="100%" stop-color="#005C53" />
           </linearGradient>
           <linearGradient id="grad-ai" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="#E87722" />
             <stop offset="100%" stop-color="#d97706" />
           </linearGradient>
-          <marker id="arrow-fh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <marker id="arrow-fh-R" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
             <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#762a83" />
           </marker>
-          <marker id="arrow-oe" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <marker id="arrow-fh-L" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 10 1.5 L 1.5 5 L 10 8.5 z" fill="#762a83" />
+          </marker>
+          <marker id="arrow-oe-R" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1b7837" />
+          </marker>
+          <marker id="arrow-oe-L" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="6" markerHeight="6" orient="auto">
             <path d="M 10 1.5 L 1.5 5 L 10 8.5 z" fill="#1b7837" />
           </marker>
         </defs>
         <g class="wires-layer"></g>
       </svg>
 
-      <!-- LEFT COLUMN: openEHR OPT Treemap -->
-      <section class="col col-openehr" aria-label="openEHR OPT Treemap">
+      <!-- COLUMN: openEHR OPT -->
+      <section class="col col-openehr" aria-label="openEHR OPT">
         <div class="col-header">
-          <span class="col-title">openEHR OPT Treemap</span>
+          <span class="col-title">openEHR OPT</span>
           <span class="col-badge badge-oe">KDS_Vitalstatus.opt</span>
         </div>
+        <div class="synced-case-tabs" aria-label="Synced openEHR test cases"></div>
 
         <div class="container-box oe-box" id="oe-bp-event">
           <div class="container-head">
-            <span>OBSERVATION.blood_pressure.v2 › Any event [at0006]</span>
-            <span class="cnt-pill">4/5</span>
+            <span>OBSERVATION.blood_pressure.v2 › Any event</span>
+            <span class="cnt-pill">5/6</span>
           </div>
           <div class="tile-list">
             <div class="tile-row oe-tile" id="oe-systolic">
@@ -753,6 +877,10 @@
               <span class="t-name">Position [at0008]</span>
               <span class="t-type">DV_CODED_TEXT</span>
             </div>
+            <div class="tile-row oe-tile is-ai" id="oe-bp-provider">
+              <span class="t-name">protocol/provider [at0011]</span>
+              <span class="t-type">PARTY_PROXY · ✦</span>
+            </div>
             <div class="tile-row oe-tile is-unmapped" id="oe-tilt">
               <span class="t-name">○ Tilt [at1005]</span>
               <span class="t-type">DV_QUANTITY · 0..1</span>
@@ -762,7 +890,7 @@
 
         <div class="container-box oe-box" id="oe-pulse">
           <div class="container-head">
-            <span>OBSERVATION.pulse.v1 › Any event [at0003]</span>
+            <span>OBSERVATION.pulse.v1 › Any event</span>
             <span class="cnt-pill">2/2</span>
           </div>
           <div class="tile-list">
@@ -779,27 +907,29 @@
 
         <div class="container-box oe-box" id="oe-ctx">
           <div class="container-head">
-            <span>COMPOSITION › EVENT_CONTEXT</span>
+            <span>COMPOSITION › EVENT_CONTEXT &amp; Header</span>
             <span class="cnt-pill">3/3</span>
           </div>
           <div class="tile-list">
             <div class="tile-row oe-tile" id="oe-time">
               <span class="t-name">context/start_time</span>
-              <span class="t-type">DV_DATE_TIME</span>
+              <span class="t-type">DV_DATE_TIME · 1→2</span>
             </div>
             <div class="tile-row oe-tile" id="oe-setting">
               <span class="t-name">context/setting</span>
               <span class="t-type">DV_CODED_TEXT</span>
             </div>
-            <div class="tile-row oe-tile" id="oe-composer">
-              <span class="t-name">composer</span>
-              <span class="t-type">PARTY_PROXY</span>
+            <div class="tile-row oe-tile is-shared" id="oe-composer" title="Shared across bpReading and contextAndMetadata">
+              <span class="t-name">composer (shared)</span>
+              <span class="t-type">PARTY_PROXY · 2 clusters</span>
             </div>
           </div>
         </div>
+
+        <div id="oe-testdata-preview" class="raw-preview" hidden></div>
       </section>
 
-      <!-- MIDDLE COLUMN: Elastic Rule Bridge (Clusters -> Minimal Chips <-> Scoped JSON Block) -->
+      <!-- MIDDLE COLUMN: Elastic Rule Bridge -->
       <section class="col col-bridge" aria-label="Elastic Rule Bridge">
         <div class="col-header">
           <span class="col-title">Elastic Rule Bridge</span>
@@ -808,17 +938,18 @@
         <div id="middle-rules-col" class="middle-rules-col"></div>
       </section>
 
-      <!-- RIGHT COLUMN: FHIR R4 Profile Treemap -->
-      <section class="col col-fhir" aria-label="FHIR Profile Treemap">
+      <!-- COLUMN: FHIR R4 Profile -->
+      <section class="col col-fhir" aria-label="FHIR R4 Profile">
         <div class="col-header">
-          <span class="col-title">FHIR R4 Profile Treemap</span>
+          <span class="col-title">FHIR R4 Profile</span>
           <span class="col-badge badge-fh">MII KDS Bundle</span>
         </div>
+        <div class="synced-case-tabs" aria-label="Synced FHIR test cases"></div>
 
         <div class="container-box fh-box" id="fh-obs-bp">
           <div class="container-head">
             <span>Observation (KDS Blood Pressure)</span>
-            <span class="cnt-pill">6/7</span>
+            <span class="cnt-pill">7/8</span>
           </div>
           <div class="tile-list">
             <div class="tile-row fh-tile" id="fh-status">
@@ -830,20 +961,24 @@
               <span class="t-type">dateTime</span>
             </div>
             <div class="tile-row fh-tile" id="fh-sys">
-              <span class="t-name">component:systolic.valueQuantity</span>
+              <span class="t-name">component:systolic.value[x]</span>
               <span class="t-type">Quantity</span>
             </div>
             <div class="tile-row fh-tile is-ai" id="fh-dia">
-              <span class="t-name">component:diastolic.valueQuantity</span>
+              <span class="t-name">component:diastolic.value[x]</span>
               <span class="t-type">Quantity · ✦</span>
             </div>
             <div class="tile-row fh-tile" id="fh-map">
-              <span class="t-name">component:map.valueQuantity</span>
+              <span class="t-name">component:map.value[x]</span>
               <span class="t-type">Quantity</span>
             </div>
             <div class="tile-row fh-tile" id="fh-pos">
               <span class="t-name">ext:bodyPosition.value[x]</span>
               <span class="t-type">CodeableConcept</span>
+            </div>
+            <div class="tile-row fh-tile is-ai" id="fh-bp-perf">
+              <span class="t-name">performer[0] (0..* MS)</span>
+              <span class="t-type">Reference · ✦</span>
             </div>
             <div class="tile-row fh-tile is-unmapped" id="fh-interp">
               <span class="t-name">○ interpretation (0..1 MS)</span>
@@ -855,9 +990,13 @@
         <div class="container-box fh-box" id="fh-obs-hr">
           <div class="container-head">
             <span>Observation (Heart Rate · entry[1])</span>
-            <span class="cnt-pill">2/2</span>
+            <span class="cnt-pill">3/3</span>
           </div>
           <div class="tile-list">
+            <div class="tile-row fh-tile" id="fh-hr-eff">
+              <span class="t-name">effectiveDateTime (1..1 MS)</span>
+              <span class="t-type">dateTime</span>
+            </div>
             <div class="tile-row fh-tile" id="fh-hr-val">
               <span class="t-name">valueQuantity (1..1 MS)</span>
               <span class="t-type">Quantity</span>
@@ -871,106 +1010,144 @@
 
         <div class="container-box fh-box" id="fh-enc">
           <div class="container-head">
-            <span>Encounter &amp; Performer References</span>
-            <span class="cnt-pill">2/2</span>
+            <span>Encounter &amp; Provenance</span>
+            <span class="cnt-pill">2/3</span>
           </div>
           <div class="tile-list">
             <div class="tile-row fh-tile" id="fh-enc-class">
               <span class="t-name">Encounter.class</span>
               <span class="t-type">Coding</span>
             </div>
+            <div class="tile-row fh-tile" id="fh-enc-part">
+              <span class="t-name">Encounter.participant[0]</span>
+              <span class="t-type">Reference</span>
+            </div>
             <div class="tile-row fh-tile" id="fh-perf">
-              <span class="t-name">Observation.performer[0]</span>
+              <span class="t-name">Provenance.agent[0].who</span>
               <span class="t-type">Reference</span>
             </div>
           </div>
         </div>
+
+        <div id="fh-testdata-preview" class="raw-preview" hidden></div>
       </section>
     </main>
   </div>
-  <script>(()=>{var et="http://www.w3.org/1999/xhtml",pt={svg:"http://www.w3.org/2000/svg",xhtml:et,xlink:"http://www.w3.org/1999/xlink",xml:"http://www.w3.org/XML/1998/namespace",xmlns:"http://www.w3.org/2000/xmlns/"};function yt(t){var e=t+="",n=e.indexOf(":");return n>=0&&(e=t.slice(0,n))!=="xmlns"&&(t=t.slice(n+1)),pt.hasOwnProperty(e)?{space:pt[e],local:t}:t}function zt(t){return function(){var e=this.ownerDocument,n=this.namespaceURI;return n===et&&e.documentElement.namespaceURI===et?e.createElement(t):e.createElementNS(n,t)}}function Kt(t){return function(){return this.ownerDocument.createElementNS(t.space,t.local)}}function mt(t){var e=yt(t);return(e.local?Kt:zt)(e)}function Ut(){}function gt(t){return t==null?Ut:function(){return this.querySelector(t)}}function Wt(t){typeof t!="function"&&(t=gt(t));for(var e=this._groups,n=e.length,i=new Array(n),s=0;s<n;++s)for(var r=e[s],o=r.length,h=i[s]=new Array(o),f,u,y=0;y<o;++y)(f=r[y])&&(u=t.call(f,f.__data__,y,r))&&("__data__"in f&&(u.__data__=f.__data__),h[y]=u);return new R(i,this._parents)}function Gt(t){return t==null?[]:Array.isArray(t)?t:Array.from(t)}function Zt(){return[]}function jt(t){return t==null?Zt:function(){return this.querySelectorAll(t)}}function te(t){return function(){return Gt(t.apply(this,arguments))}}function ee(t){typeof t=="function"?t=te(t):t=jt(t);for(var e=this._groups,n=e.length,i=[],s=[],r=0;r<n;++r)for(var o=e[r],h=o.length,f,u=0;u<h;++u)(f=o[u])&&(i.push(t.call(f,f.__data__,u,o)),s.push(f));return new R(i,s)}function ne(t){return function(){return this.matches(t)}}function vt(t){return function(e){return e.matches(t)}}var ie=Array.prototype.find;function se(t){return function(){return ie.call(this.children,t)}}function re(){return this.firstElementChild}function oe(t){return this.select(t==null?re:se(typeof t=="function"?t:vt(t)))}var ae=Array.prototype.filter;function le(){return Array.from(this.children)}function ce(t){return function(){return ae.call(this.children,t)}}function ue(t){return this.selectAll(t==null?le:ce(typeof t=="function"?t:vt(t)))}function he(t){typeof t!="function"&&(t=ne(t));for(var e=this._groups,n=e.length,i=new Array(n),s=0;s<n;++s)for(var r=e[s],o=r.length,h=i[s]=[],f,u=0;u<o;++u)(f=r[u])&&t.call(f,f.__data__,u,r)&&h.push(f);return new R(i,this._parents)}function xt(t){return new Array(t.length)}function fe(){return new R(this._enter||this._groups.map(xt),this._parents)}function U(t,e){this.ownerDocument=t.ownerDocument,this.namespaceURI=t.namespaceURI,this._next=null,this._parent=t,this.__data__=e}U.prototype={constructor:U,appendChild:function(t){return this._parent.insertBefore(t,this._next)},insertBefore:function(t,e){return this._parent.insertBefore(t,e)},querySelector:function(t){return this._parent.querySelector(t)},querySelectorAll:function(t){return this._parent.querySelectorAll(t)}};function de(t){return function(){return t}}function _e(t,e,n,i,s,r){for(var o=0,h,f=e.length,u=r.length;o<u;++o)(h=e[o])?(h.__data__=r[o],i[o]=h):n[o]=new U(t,r[o]);for(;o<f;++o)(h=e[o])&&(s[o]=h)}function pe(t,e,n,i,s,r,o){var h,f,u=new Map,y=e.length,b=r.length,v=new Array(y),x;for(h=0;h<y;++h)(f=e[h])&&(v[h]=x=o.call(f,f.__data__,h,e)+"",u.has(x)?s[h]=f:u.set(x,f));for(h=0;h<b;++h)x=o.call(t,r[h],h,r)+"",(f=u.get(x))?(i[h]=f,f.__data__=r[h],u.delete(x)):n[h]=new U(t,r[h]);for(h=0;h<y;++h)(f=e[h])&&u.get(v[h])===f&&(s[h]=f)}function ye(t){return t.__data__}function me(t,e){if(!arguments.length)return Array.from(this,ye);var n=e?pe:_e,i=this._parents,s=this._groups;typeof t!="function"&&(t=de(t));for(var r=s.length,o=new Array(r),h=new Array(r),f=new Array(r),u=0;u<r;++u){var y=i[u],b=s[u],v=b.length,x=ge(t.call(y,y&&y.__data__,u,i)),$=x.length,C=h[u]=new Array($),O=o[u]=new Array($),E=f[u]=new Array(v);n(y,b,C,O,E,x,e);for(var N=0,a=0,c,l;N<$;++N)if(c=C[N]){for(N>=a&&(a=N+1);!(l=O[a])&&++a<$;);c._next=l||null}}return o=new R(o,i),o._enter=h,o._exit=f,o}function ge(t){return typeof t=="object"&&"length"in t?t:Array.from(t)}function ve(){return new R(this._exit||this._groups.map(xt),this._parents)}function xe(t,e,n){var i=this.enter(),s=this,r=this.exit();return typeof t=="function"?(i=t(i),i&&(i=i.selection())):i=i.append(t+""),e!=null&&(s=e(s),s&&(s=s.selection())),n==null?r.remove():n(r),i&&s?i.merge(s).order():s}function be(t){for(var e=t.selection?t.selection():t,n=this._groups,i=e._groups,s=n.length,r=i.length,o=Math.min(s,r),h=new Array(s),f=0;f<o;++f)for(var u=n[f],y=i[f],b=u.length,v=h[f]=new Array(b),x,$=0;$<b;++$)(x=u[$]||y[$])&&(v[$]=x);for(;f<s;++f)h[f]=n[f];return new R(h,this._parents)}function we(){for(var t=this._groups,e=-1,n=t.length;++e<n;)for(var i=t[e],s=i.length-1,r=i[s],o;--s>=0;)(o=i[s])&&(r&&o.compareDocumentPosition(r)^4&&r.parentNode.insertBefore(o,r),r=o);return this}function Te(t){t||(t=$e);function e(b,v){return b&&v?t(b.__data__,v.__data__):!b-!v}for(var n=this._groups,i=n.length,s=new Array(i),r=0;r<i;++r){for(var o=n[r],h=o.length,f=s[r]=new Array(h),u,y=0;y<h;++y)(u=o[y])&&(f[y]=u);f.sort(e)}return new R(s,this._parents).order()}function $e(t,e){return t<e?-1:t>e?1:t>=e?0:NaN}function Se(){var t=arguments[0];return arguments[0]=this,t.apply(null,arguments),this}function Ae(){return Array.from(this)}function Ee(){for(var t=this._groups,e=0,n=t.length;e<n;++e)for(var i=t[e],s=0,r=i.length;s<r;++s){var o=i[s];if(o)return o}return null}function ke(){let t=0;for(let e of this)++t;return t}function Ce(){return!this.node()}function Ie(t){for(var e=this._groups,n=0,i=e.length;n<i;++n)for(var s=e[n],r=0,o=s.length,h;r<o;++r)(h=s[r])&&t.call(h,h.__data__,r,s);return this}function Re(t){return function(){this.removeAttribute(t)}}function Ne(t){return function(){this.removeAttributeNS(t.space,t.local)}}function Me(t,e){return function(){this.setAttribute(t,e)}}function Pe(t,e){return function(){this.setAttributeNS(t.space,t.local,e)}}function Le(t,e){return function(){var n=e.apply(this,arguments);n==null?this.removeAttribute(t):this.setAttribute(t,n)}}function De(t,e){return function(){var n=e.apply(this,arguments);n==null?this.removeAttributeNS(t.space,t.local):this.setAttributeNS(t.space,t.local,n)}}function Oe(t,e){var n=yt(t);if(arguments.length<2){var i=this.node();return n.local?i.getAttributeNS(n.space,n.local):i.getAttribute(n)}return this.each((e==null?n.local?Ne:Re:typeof e=="function"?n.local?De:Le:n.local?Pe:Me)(n,e))}function bt(t){return t.ownerDocument&&t.ownerDocument.defaultView||t.document&&t||t.defaultView}function Be(t){return function(){this.style.removeProperty(t)}}function qe(t,e,n){return function(){this.style.setProperty(t,e,n)}}function Ve(t,e,n){return function(){var i=e.apply(this,arguments);i==null?this.style.removeProperty(t):this.style.setProperty(t,i,n)}}function Ye(t,e,n){return arguments.length>1?this.each((e==null?Be:typeof e=="function"?Ve:qe)(t,e,n??"")):Je(this.node(),t)}function Je(t,e){return t.style.getPropertyValue(e)||bt(t).getComputedStyle(t,null).getPropertyValue(e)}function Fe(t){return function(){delete this[t]}}function He(t,e){return function(){this[t]=e}}function Xe(t,e){return function(){var n=e.apply(this,arguments);n==null?delete this[t]:this[t]=n}}function Qe(t,e){return arguments.length>1?this.each((e==null?Fe:typeof e=="function"?Xe:He)(t,e)):this.node()[t]}function wt(t){return t.trim().split(/^|\s+/)}function it(t){return t.classList||new Tt(t)}function Tt(t){this._node=t,this._names=wt(t.getAttribute("class")||"")}Tt.prototype={add:function(t){var e=this._names.indexOf(t);e<0&&(this._names.push(t),this._node.setAttribute("class",this._names.join(" ")))},remove:function(t){var e=this._names.indexOf(t);e>=0&&(this._names.splice(e,1),this._node.setAttribute("class",this._names.join(" ")))},contains:function(t){return this._names.indexOf(t)>=0}};function $t(t,e){for(var n=it(t),i=-1,s=e.length;++i<s;)n.add(e[i])}function St(t,e){for(var n=it(t),i=-1,s=e.length;++i<s;)n.remove(e[i])}function ze(t){return function(){$t(this,t)}}function Ke(t){return function(){St(this,t)}}function Ue(t,e){return function(){(e.apply(this,arguments)?$t:St)(this,t)}}function We(t,e){var n=wt(t+"");if(arguments.length<2){for(var i=it(this.node()),s=-1,r=n.length;++s<r;)if(!i.contains(n[s]))return!1;return!0}return this.each((typeof e=="function"?Ue:e?ze:Ke)(n,e))}function Ge(){this.textContent=""}function Ze(t){return function(){this.textContent=t}}function je(t){return function(){var e=t.apply(this,arguments);this.textContent=e??""}}function tn(t){return arguments.length?this.each(t==null?Ge:(typeof t=="function"?je:Ze)(t)):this.node().textContent}function en(){this.innerHTML=""}function nn(t){return function(){this.innerHTML=t}}function sn(t){return function(){var e=t.apply(this,arguments);this.innerHTML=e??""}}function rn(t){return arguments.length?this.each(t==null?en:(typeof t=="function"?sn:nn)(t)):this.node().innerHTML}function on(){this.nextSibling&&this.parentNode.appendChild(this)}function an(){return this.each(on)}function ln(){this.previousSibling&&this.parentNode.insertBefore(this,this.parentNode.firstChild)}function cn(){return this.each(ln)}function un(t){var e=typeof t=="function"?t:mt(t);return this.select(function(){return this.appendChild(e.apply(this,arguments))})}function hn(){return null}function fn(t,e){var n=typeof t=="function"?t:mt(t),i=e==null?hn:typeof e=="function"?e:gt(e);return this.select(function(){return this.insertBefore(n.apply(this,arguments),i.apply(this,arguments)||null)})}function dn(){var t=this.parentNode;t&&t.removeChild(this)}function _n(){return this.each(dn)}function pn(){var t=this.cloneNode(!1),e=this.parentNode;return e?e.insertBefore(t,this.nextSibling):t}function yn(){var t=this.cloneNode(!0),e=this.parentNode;return e?e.insertBefore(t,this.nextSibling):t}function mn(t){return this.select(t?yn:pn)}function gn(t){return arguments.length?this.property("__data__",t):this.node().__data__}function vn(t){return function(e){t.call(this,e,this.__data__)}}function xn(t){return t.trim().split(/^|\s+/).map(function(e){var n="",i=e.indexOf(".");return i>=0&&(n=e.slice(i+1),e=e.slice(0,i)),{type:e,name:n}})}function bn(t){return function(){var e=this.__on;if(e){for(var n=0,i=-1,s=e.length,r;n<s;++n)r=e[n],(!t.type||r.type===t.type)&&r.name===t.name?this.removeEventListener(r.type,r.listener,r.options):e[++i]=r;++i?e.length=i:delete this.__on}}}function wn(t,e,n){return function(){var i=this.__on,s,r=vn(e);if(i){for(var o=0,h=i.length;o<h;++o)if((s=i[o]).type===t.type&&s.name===t.name){this.removeEventListener(s.type,s.listener,s.options),this.addEventListener(s.type,s.listener=r,s.options=n),s.value=e;return}}this.addEventListener(t.type,r,n),s={type:t.type,name:t.name,value:e,listener:r,options:n},i?i.push(s):this.__on=[s]}}function Tn(t,e,n){var i=xn(t+""),s,r=i.length,o;if(arguments.length<2){var h=this.node().__on;if(h){for(var f=0,u=h.length,y;f<u;++f)for(s=0,y=h[f];s<r;++s)if((o=i[s]).type===y.type&&o.name===y.name)return y.value}return}for(h=e?wn:bn,s=0;s<r;++s)this.each(h(i[s],e,n));return this}function At(t,e,n){var i=bt(t),s=i.CustomEvent;typeof s=="function"?s=new s(e,n):(s=i.document.createEvent("Event"),n?(s.initEvent(e,n.bubbles,n.cancelable),s.detail=n.detail):s.initEvent(e,!1,!1)),t.dispatchEvent(s)}function $n(t,e){return function(){return At(this,t,e)}}function Sn(t,e){return function(){return At(this,t,e.apply(this,arguments))}}function An(t,e){return this.each((typeof e=="function"?Sn:$n)(t,e))}function*En(){for(var t=this._groups,e=0,n=t.length;e<n;++e)for(var i=t[e],s=0,r=i.length,o;s<r;++s)(o=i[s])&&(yield o)}var Et=[null];function R(t,e){this._groups=t,this._parents=e}function kn(){return new R([[document.documentElement]],Et)}function Cn(){return this}R.prototype=kn.prototype={constructor:R,select:Wt,selectAll:ee,selectChild:oe,selectChildren:ue,filter:he,data:me,enter:fe,exit:ve,join:xe,merge:be,selection:Cn,order:we,sort:Te,call:Se,nodes:Ae,node:Ee,size:ke,empty:Ce,each:Ie,attr:Oe,style:Ye,property:Qe,classed:We,text:tn,html:rn,raise:an,lower:cn,append:un,insert:fn,remove:_n,clone:mn,datum:gn,on:Tn,dispatch:An,[Symbol.iterator]:En};function W(t){return typeof t=="string"?new R([[document.querySelector(t)]],[document.documentElement]):new R([[t]],Et)}var In=0;function Rn(){return new nt}function nt(){this._="@"+(++In).toString(36)}nt.prototype=Rn.prototype={constructor:nt,get:function(t){for(var e=this._;!(e in t);)if(!(t=t.parentNode))return;return t[e]},set:function(t,e){return t[this._]=e},remove:function(t){return this._ in t&&delete t[this._]},toString:function(){return this._}};var K=Math.PI,st=2*K,D=1e-6,Nn=st-D;function kt(t){this._+=t[0];for(let e=1,n=t.length;e<n;++e)this._+=arguments[e]+t[e]}function Mn(t){let e=Math.floor(t);if(!(e>=0))throw new Error(`invalid digits: ${t}`);if(e>15)return kt;let n=10**e;return function(i){this._+=i[0];for(let s=1,r=i.length;s<r;++s)this._+=Math.round(arguments[s]*n)/n+i[s]}}function Ct(t,e,n,i){return t===n&&e===i}function Pn(t){let e=Math.floor(t);if(!(e<=15))return Ct;let n=10**e,i=function(s){return Math.round(s*n)};return function(s,r,o,h){return i(s)===i(o)&&i(r)===i(h)}}var Y=class{constructor(e){this._x0=this._y0=this._x1=this._y1=null,this._="",this._append=e==null?kt:Mn(e),this._equal=e==null?Ct:Pn(e)}moveTo(e,n){this._append`M${this._x0=this._x1=+e},${this._y0=this._y1=+n}`}closePath(){this._x1!==null&&(this._x1=this._x0,this._y1=this._y0,this._append`Z`)}lineTo(e,n){this._append`L${this._x1=+e},${this._y1=+n}`}quadraticCurveTo(e,n,i,s){this._append`Q${+e},${+n},${this._x1=+i},${this._y1=+s}`}bezierCurveTo(e,n,i,s,r,o){this._append`C${+e},${+n},${+i},${+s},${this._x1=+r},${this._y1=+o}`}arcTo(e,n,i,s,r){if(e=+e,n=+n,i=+i,s=+s,r=+r,r<0)throw new Error(`negative radius: ${r}`);let o=this._x1,h=this._y1,f=i-e,u=s-n,y=o-e,b=h-n,v=y*y+b*b;if(this._x1===null)this._append`M${this._x1=e},${this._y1=n}`;else if(v>D)if(!(Math.abs(b*f-u*y)>D)||!r)this._append`L${this._x1=e},${this._y1=n}`;else{let x=i-o,$=s-h,C=f*f+u*u,O=x*x+$*$,E=Math.sqrt(C),N=Math.sqrt(v),a=r*Math.tan((K-Math.acos((C+v-O)/(2*E*N)))/2),c=a/N,l=a/E;Math.abs(c-1)>D&&this._append`L${e+c*y},${n+c*b}`,this._append`A${r},${r},0,0,${+(b*x>y*$)},${this._x1=e+l*f},${this._y1=n+l*u}`}}arc(e,n,i,s,r,o){if(e=+e,n=+n,i=+i,o=!!o,i<0)throw new Error(`negative radius: ${i}`);let h=i*Math.cos(s),f=i*Math.sin(s),u=e+h,y=n+f,b=1^o,v=o?s-r:r-s;if(this._x1===null?this._append`M${u},${y}`:(Math.abs(this._x1-u)>D||Math.abs(this._y1-y)>D)&&this._append`L${u},${y}`,!!i){if(v<0&&(v=v%st+st),v>Nn)this._append`A${i},${i},0,1,${b},${e-h},${n-f}A${i},${i},0,1,${b},${this._x1=u},${this._y1=y}`;else if(v>D){let x=e+i*Math.cos(r),$=n+i*Math.sin(r);if(v>=K&&this._equal(u,y,x,$)){v/=2;let C=s+v;this._append`A${i},${i},0,${+(v>=K)},${b},${e+i*Math.cos(C)},${n+i*Math.sin(C)}`}this._append`A${i},${i},0,${+(v>=K)},${b},${this._x1=x},${this._y1=$}`}}}rect(e,n,i,s){this._append`M${this._x0=this._x1=+e},${this._y0=this._y1=+n}h${i=+i}v${+s}h${-i}Z`}toString(){return this._}};function Ln(){return new Y}Ln.prototype=Y.prototype;function It(t){return function(){return t}}var Dn=Math.cos;var ot=Math.sin,J=Math.sqrt,Rt=1e-12,G=Math.PI,si=G/2,Dt=2*G;function On(t){let e=3;return t.digits=function(n){if(!arguments.length)return e;if(n==null)e=null;else{let i=Math.floor(n);if(!(i>=0))throw new RangeError(`invalid digits: ${n}`);e=i}return t},()=>new Y(e)}var Bn=Array.prototype.slice;function Ot(t){this._context=t}Ot.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._point=0},lineEnd:function(){(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;default:this._context.lineTo(t,e);break}}};function qn(t){return new Ot(t)}function Vn(t){return t[0]}function Yn(t){return t[1]}var ri=Jn(qn);function Bt(t){this._curve=t}Bt.prototype={areaStart:function(){this._curve.areaStart()},areaEnd:function(){this._curve.areaEnd()},lineStart:function(){this._curve.lineStart()},lineEnd:function(){this._curve.lineEnd()},point:function(t,e){this._curve.point(e*Math.sin(t),e*-Math.cos(t))}};function Jn(t){function e(n){return new Bt(t(n))}return e._curve=t,e}var at=class{constructor(e,n){this._context=e,this._x=n}areaStart(){this._line=0}areaEnd(){this._line=NaN}lineStart(){this._point=0}lineEnd(){(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line}point(e,n){switch(e=+e,n=+n,this._point){case 0:{this._point=1,this._line?this._context.lineTo(e,n):this._context.moveTo(e,n);break}case 1:this._point=2;default:{this._x?this._context.bezierCurveTo(this._x0=(this._x0+e)/2,this._y0,this._x0,n,e,n):this._context.bezierCurveTo(this._x0,this._y0=(this._y0+n)/2,e,this._y0,e,n);break}}this._x0=e,this._y0=n}};function Fn(t){return new at(t,!0)}function Hn(t){return t.source}function Xn(t){return t.target}function Qn(t){let e=Hn,n=Xn,i=Vn,s=Yn,r=null,o=null,h=On(f);function f(){let u,y=Bn.call(arguments),b=e.apply(this,y),v=n.apply(this,y);if(r==null&&(o=t(u=h())),o.lineStart(),y[0]=b,o.point(+i.apply(this,y),+s.apply(this,y)),y[0]=v,o.point(+i.apply(this,y),+s.apply(this,y)),o.lineEnd(),u)return o=null,u+""||null}return f.source=function(u){return arguments.length?(e=u,f):e},f.target=function(u){return arguments.length?(n=u,f):n},f.x=function(u){return arguments.length?(i=typeof u=="function"?u:It(+u),f):i},f.y=function(u){return arguments.length?(s=typeof u=="function"?u:It(+u),f):s},f.context=function(u){return arguments.length?(u==null?r=o=null:o=t(r=u),f):r},f}function qt(){return Qn(Fn)}var oi=J(3);var zn=J(1/3),ai=zn*2;var Vt=ot(G/10)/ot(7*G/10),li=ot(Dt/10)*Vt,ci=-Dn(Dt/10)*Vt;var ui=J(3);var hi=J(3);var fi=J(3)/2,Kn=1/J(12),di=(Kn/2+1)*3;function P(){}function Z(t,e,n){t._context.bezierCurveTo((2*t._x0+t._x1)/3,(2*t._y0+t._y1)/3,(t._x0+2*t._x1)/3,(t._y0+2*t._y1)/3,(t._x0+4*t._x1+e)/6,(t._y0+4*t._y1+n)/6)}function ct(t){this._context=t}ct.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._y0=this._y1=NaN,this._point=0},lineEnd:function(){switch(this._point){case 3:Z(this,this._x1,this._y1);case 2:this._context.lineTo(this._x1,this._y1);break}(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;break;case 2:this._point=3,this._context.lineTo((5*this._x0+this._x1)/6,(5*this._y0+this._y1)/6);default:Z(this,t,e);break}this._x0=this._x1,this._x1=t,this._y0=this._y1,this._y1=e}};function Un(t){this._context=t}Un.prototype={areaStart:P,areaEnd:P,lineStart:function(){this._x0=this._x1=this._x2=this._x3=this._x4=this._y0=this._y1=this._y2=this._y3=this._y4=NaN,this._point=0},lineEnd:function(){switch(this._point){case 1:{this._context.moveTo(this._x2,this._y2),this._context.closePath();break}case 2:{this._context.moveTo((this._x2+2*this._x3)/3,(this._y2+2*this._y3)/3),this._context.lineTo((this._x3+2*this._x2)/3,(this._y3+2*this._y2)/3),this._context.closePath();break}case 3:{this.point(this._x2,this._y2),this.point(this._x3,this._y3),this.point(this._x4,this._y4);break}}},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._x2=t,this._y2=e;break;case 1:this._point=2,this._x3=t,this._y3=e;break;case 2:this._point=3,this._x4=t,this._y4=e,this._context.moveTo((this._x0+4*this._x1+t)/6,(this._y0+4*this._y1+e)/6);break;default:Z(this,t,e);break}this._x0=this._x1,this._x1=t,this._y0=this._y1,this._y1=e}};function Wn(t){this._context=t}Wn.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._y0=this._y1=NaN,this._point=0},lineEnd:function(){(this._line||this._line!==0&&this._point===3)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1;break;case 1:this._point=2;break;case 2:this._point=3;var n=(this._x0+4*this._x1+t)/6,i=(this._y0+4*this._y1+e)/6;this._line?this._context.lineTo(n,i):this._context.moveTo(n,i);break;case 3:this._point=4;default:Z(this,t,e);break}this._x0=this._x1,this._x1=t,this._y0=this._y1,this._y1=e}};function Yt(t,e){this._basis=new ct(t),this._beta=e}Yt.prototype={lineStart:function(){this._x=[],this._y=[],this._basis.lineStart()},lineEnd:function(){var t=this._x,e=this._y,n=t.length-1;if(n>0)for(var i=t[0],s=e[0],r=t[n]-i,o=e[n]-s,h=-1,f;++h<=n;)f=h/n,this._basis.point(this._beta*t[h]+(1-this._beta)*(i+f*r),this._beta*e[h]+(1-this._beta)*(s+f*o));this._x=this._y=null,this._basis.lineEnd()},point:function(t,e){this._x.push(+t),this._y.push(+e)}};var _i=(function t(e){function n(i){return e===1?new ct(i):new Yt(i,e)}return n.beta=function(i){return t(+i)},n})(.85);function j(t,e,n){t._context.bezierCurveTo(t._x1+t._k*(t._x2-t._x0),t._y1+t._k*(t._y2-t._y0),t._x2+t._k*(t._x1-e),t._y2+t._k*(t._y1-n),t._x2,t._y2)}function ut(t,e){this._context=t,this._k=(1-e)/6}ut.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._x2=this._y0=this._y1=this._y2=NaN,this._point=0},lineEnd:function(){switch(this._point){case 2:this._context.lineTo(this._x2,this._y2);break;case 3:j(this,this._x1,this._y1);break}(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2,this._x1=t,this._y1=e;break;case 2:this._point=3;default:j(this,t,e);break}this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var pi=(function t(e){function n(i){return new ut(i,e)}return n.tension=function(i){return t(+i)},n})(0);function ht(t,e){this._context=t,this._k=(1-e)/6}ht.prototype={areaStart:P,areaEnd:P,lineStart:function(){this._x0=this._x1=this._x2=this._x3=this._x4=this._x5=this._y0=this._y1=this._y2=this._y3=this._y4=this._y5=NaN,this._point=0},lineEnd:function(){switch(this._point){case 1:{this._context.moveTo(this._x3,this._y3),this._context.closePath();break}case 2:{this._context.lineTo(this._x3,this._y3),this._context.closePath();break}case 3:{this.point(this._x3,this._y3),this.point(this._x4,this._y4),this.point(this._x5,this._y5);break}}},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._x3=t,this._y3=e;break;case 1:this._point=2,this._context.moveTo(this._x4=t,this._y4=e);break;case 2:this._point=3,this._x5=t,this._y5=e;break;default:j(this,t,e);break}this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var yi=(function t(e){function n(i){return new ht(i,e)}return n.tension=function(i){return t(+i)},n})(0);function ft(t,e){this._context=t,this._k=(1-e)/6}ft.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._x2=this._y0=this._y1=this._y2=NaN,this._point=0},lineEnd:function(){(this._line||this._line!==0&&this._point===3)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1;break;case 1:this._point=2;break;case 2:this._point=3,this._line?this._context.lineTo(this._x2,this._y2):this._context.moveTo(this._x2,this._y2);break;case 3:this._point=4;default:j(this,t,e);break}this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var mi=(function t(e){function n(i){return new ft(i,e)}return n.tension=function(i){return t(+i)},n})(0);function dt(t,e,n){var i=t._x1,s=t._y1,r=t._x2,o=t._y2;if(t._l01_a>Rt){var h=2*t._l01_2a+3*t._l01_a*t._l12_a+t._l12_2a,f=3*t._l01_a*(t._l01_a+t._l12_a);i=(i*h-t._x0*t._l12_2a+t._x2*t._l01_2a)/f,s=(s*h-t._y0*t._l12_2a+t._y2*t._l01_2a)/f}if(t._l23_a>Rt){var u=2*t._l23_2a+3*t._l23_a*t._l12_a+t._l12_2a,y=3*t._l23_a*(t._l23_a+t._l12_a);r=(r*u+t._x1*t._l23_2a-e*t._l12_2a)/y,o=(o*u+t._y1*t._l23_2a-n*t._l12_2a)/y}t._context.bezierCurveTo(i,s,r,o,t._x2,t._y2)}function Jt(t,e){this._context=t,this._alpha=e}Jt.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._x2=this._y0=this._y1=this._y2=NaN,this._l01_a=this._l12_a=this._l23_a=this._l01_2a=this._l12_2a=this._l23_2a=this._point=0},lineEnd:function(){switch(this._point){case 2:this._context.lineTo(this._x2,this._y2);break;case 3:this.point(this._x2,this._y2);break}(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){if(t=+t,e=+e,this._point){var n=this._x2-t,i=this._y2-e;this._l23_a=Math.sqrt(this._l23_2a=Math.pow(n*n+i*i,this._alpha))}switch(this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;break;case 2:this._point=3;default:dt(this,t,e);break}this._l01_a=this._l12_a,this._l12_a=this._l23_a,this._l01_2a=this._l12_2a,this._l12_2a=this._l23_2a,this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var gi=(function t(e){function n(i){return e?new Jt(i,e):new ut(i,0)}return n.alpha=function(i){return t(+i)},n})(.5);function Ft(t,e){this._context=t,this._alpha=e}Ft.prototype={areaStart:P,areaEnd:P,lineStart:function(){this._x0=this._x1=this._x2=this._x3=this._x4=this._x5=this._y0=this._y1=this._y2=this._y3=this._y4=this._y5=NaN,this._l01_a=this._l12_a=this._l23_a=this._l01_2a=this._l12_2a=this._l23_2a=this._point=0},lineEnd:function(){switch(this._point){case 1:{this._context.moveTo(this._x3,this._y3),this._context.closePath();break}case 2:{this._context.lineTo(this._x3,this._y3),this._context.closePath();break}case 3:{this.point(this._x3,this._y3),this.point(this._x4,this._y4),this.point(this._x5,this._y5);break}}},point:function(t,e){if(t=+t,e=+e,this._point){var n=this._x2-t,i=this._y2-e;this._l23_a=Math.sqrt(this._l23_2a=Math.pow(n*n+i*i,this._alpha))}switch(this._point){case 0:this._point=1,this._x3=t,this._y3=e;break;case 1:this._point=2,this._context.moveTo(this._x4=t,this._y4=e);break;case 2:this._point=3,this._x5=t,this._y5=e;break;default:dt(this,t,e);break}this._l01_a=this._l12_a,this._l12_a=this._l23_a,this._l01_2a=this._l12_2a,this._l12_2a=this._l23_2a,this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var vi=(function t(e){function n(i){return e?new Ft(i,e):new ht(i,0)}return n.alpha=function(i){return t(+i)},n})(.5);function Ht(t,e){this._context=t,this._alpha=e}Ht.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._x2=this._y0=this._y1=this._y2=NaN,this._l01_a=this._l12_a=this._l23_a=this._l01_2a=this._l12_2a=this._l23_2a=this._point=0},lineEnd:function(){(this._line||this._line!==0&&this._point===3)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){if(t=+t,e=+e,this._point){var n=this._x2-t,i=this._y2-e;this._l23_a=Math.sqrt(this._l23_2a=Math.pow(n*n+i*i,this._alpha))}switch(this._point){case 0:this._point=1;break;case 1:this._point=2;break;case 2:this._point=3,this._line?this._context.lineTo(this._x2,this._y2):this._context.moveTo(this._x2,this._y2);break;case 3:this._point=4;default:dt(this,t,e);break}this._l01_a=this._l12_a,this._l12_a=this._l23_a,this._l01_2a=this._l12_2a,this._l12_2a=this._l23_2a,this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var xi=(function t(e){function n(i){return e?new Ht(i,e):new ft(i,0)}return n.alpha=function(i){return t(+i)},n})(.5);function Gn(t){this._context=t}Gn.prototype={areaStart:P,areaEnd:P,lineStart:function(){this._point=0},lineEnd:function(){this._point&&this._context.closePath()},point:function(t,e){t=+t,e=+e,this._point?this._context.lineTo(t,e):(this._point=1,this._context.moveTo(t,e))}};function Nt(t){return t<0?-1:1}function Mt(t,e,n){var i=t._x1-t._x0,s=e-t._x1,r=(t._y1-t._y0)/(i||s<0&&-0),o=(n-t._y1)/(s||i<0&&-0),h=(r*s+o*i)/(i+s);return(Nt(r)+Nt(o))*Math.min(Math.abs(r),Math.abs(o),.5*Math.abs(h))||0}function Pt(t,e){var n=t._x1-t._x0;return n?(3*(t._y1-t._y0)/n-e)/2:e}function rt(t,e,n){var i=t._x0,s=t._y0,r=t._x1,o=t._y1,h=(r-i)/3;t._context.bezierCurveTo(i+h,s+h*e,r-h,o-h*n,r,o)}function lt(t){this._context=t}lt.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._y0=this._y1=this._t0=NaN,this._point=0},lineEnd:function(){switch(this._point){case 2:this._context.lineTo(this._x1,this._y1);break;case 3:rt(this,this._t0,Pt(this,this._t0));break}(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){var n=NaN;if(t=+t,e=+e,!(t===this._x1&&e===this._y1)){switch(this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;break;case 2:this._point=3,rt(this,Pt(this,n=Mt(this,t,e)),n);break;default:rt(this,this._t0,n=Mt(this,t,e));break}this._x0=this._x1,this._x1=t,this._y0=this._y1,this._y1=e,this._t0=n}}};function Zn(t){this._context=new Xt(t)}(Zn.prototype=Object.create(lt.prototype)).point=function(t,e){lt.prototype.point.call(this,e,t)};function Xt(t){this._context=t}Xt.prototype={moveTo:function(t,e){this._context.moveTo(e,t)},closePath:function(){this._context.closePath()},lineTo:function(t,e){this._context.lineTo(e,t)},bezierCurveTo:function(t,e,n,i,s,r){this._context.bezierCurveTo(e,t,i,n,r,s)}};function jn(t){this._context=t}jn.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x=[],this._y=[]},lineEnd:function(){var t=this._x,e=this._y,n=t.length;if(n)if(this._line?this._context.lineTo(t[0],e[0]):this._context.moveTo(t[0],e[0]),n===2)this._context.lineTo(t[1],e[1]);else for(var i=Lt(t),s=Lt(e),r=0,o=1;o<n;++r,++o)this._context.bezierCurveTo(i[0][r],s[0][r],i[1][r],s[1][r],t[o],e[o]);(this._line||this._line!==0&&n===1)&&this._context.closePath(),this._line=1-this._line,this._x=this._y=null},point:function(t,e){this._x.push(+t),this._y.push(+e)}};function Lt(t){var e,n=t.length-1,i,s=new Array(n),r=new Array(n),o=new Array(n);for(s[0]=0,r[0]=2,o[0]=t[0]+2*t[1],e=1;e<n-1;++e)s[e]=1,r[e]=4,o[e]=4*t[e]+2*t[e+1];for(s[n-1]=2,r[n-1]=7,o[n-1]=8*t[n-1]+t[n],e=1;e<n;++e)i=s[e]/r[e-1],r[e]-=i,o[e]-=i*o[e-1];for(s[n-1]=o[n-1]/r[n-1],e=n-2;e>=0;--e)s[e]=(o[e]-s[e+1])/r[e];for(r[n-1]=(t[n]+s[n-1])/2,e=0;e<n-1;++e)r[e]=2*t[e+1]-s[e+1];return[s,r]}function ti(t,e){this._context=t,this._t=e}ti.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x=this._y=NaN,this._point=0},lineEnd:function(){0<this._t&&this._t<1&&this._point===2&&this._context.lineTo(this._x,this._y),(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line>=0&&(this._t=1-this._t,this._line=1-this._line)},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;default:{if(this._t<=0)this._context.lineTo(this._x,e),this._context.lineTo(t,e);else{var n=this._x*(1-this._t)+t*this._t;this._context.lineTo(n,this._y),this._context.lineTo(n,e)}break}}this._x=t,this._y=e}};function Qt(t={}){let n=JSON.parse(JSON.stringify({preset:"mixed",editingRuleId:null,hoveredId:null,clusters:[{id:"cluster-bp",name:"bpReading",kind:"followedBy",file:"KDS_vitalsigns.yml (ext)",openehrContainer:"oe-bp-event",fhirContainer:"fh-obs-bp",collapsed:!1},{id:"cluster-pulse",name:"pulseObservation",kind:"slotArchetype + reference",file:"pulse_rate.v1.yml (model)",openehrContainer:"oe-pulse",fhirContainer:"fh-obs-hr",collapsed:!0},{id:"cluster-ctx",name:"contextAndMetadata",kind:"context + manual",file:"KDS_Vitalstatus.context.yaml",openehrContainer:"oe-ctx",fhirContainer:"fh-enc",collapsed:!0}],rules:[{id:"systolicBp",clusterId:"cluster-bp",direction:"both",layer:"ext",file:"KDS_vitalsigns.yml",yamlPath:"/spec/mappings/0/followedBy/mappings/0",datatypeLabel:"Qty",datatypePair:"DV_QUANTITY \u21C4 Quantity",oeId:"oe-systolic",fhId:"fh-sys",aiDraft:null,json:{name:"systolicBp",extension:"overwrite",appendTo:"bpSystolic",with:{fhir:"$fhirRoot.component.where(code.coding.code='8480-6').value.as(Quantity)",openehr:"$archetype/data[at0001]/events[at0006]/data[at0003]/items[at0004]"}}},{id:"diastolicBp",clusterId:"cluster-bp",direction:"both",layer:"ext",file:"KDS_vitalsigns.yml",yamlPath:"/spec/mappings/0/followedBy/mappings/1",datatypeLabel:"Qty",datatypePair:"DV_QUANTITY \u21C4 Quantity",oeId:"oe-diastolic",fhId:"fh-dia",aiDraft:{confidence:89,rationale:"Matched 'Diastolic' [at0005] (DV_QUANTITY) to LOINC 8462-4 component:diastolic."},json:{name:"diastolicBp",extension:"add",with:{fhir:"$fhirRoot.component.where(code.coding.code='8462-4').value.as(Quantity)",openehr:"$archetype/data[at0001]/events[at0006]/data[at0003]/items[at0005]"}}},{id:"meanArterialBp",clusterId:"cluster-bp",direction:"both",layer:"model",file:"blood_pressure.v2.yml",yamlPath:"/spec/mappings/0/followedBy/mappings/2",datatypeLabel:"Qty",datatypePair:"DV_QUANTITY \u21C4 Quantity",oeId:"oe-map",fhId:"fh-map",aiDraft:null,json:{name:"meanArterialBp",with:{fhir:"$fhirRoot.component.where(code.coding.code='8478-0').value.as(Quantity)",openehr:"$archetype/data[at0001]/events[at0006]/data[at0003]/items[at1006]"}}},{id:"bodyPosition",clusterId:"cluster-bp",direction:"openehr->fhir",layer:"ext",file:"KDS_vitalsigns.yml",yamlPath:"/spec/mappings/0/followedBy/mappings/3",datatypeLabel:"Code ? ",datatypePair:"DV_CODED_TEXT \u2192 CodeableConcept",oeId:"oe-position",fhId:"fh-pos",aiDraft:null,json:{name:"bodyPosition",extension:"add",unidirectional:"openehr->fhir",openehrCondition:{targetRoot:"$archetype/data[at0001]/events[at0006]/state[at0007]/items[at0008]",targetAttribute:"defining_code",operator:"not empty"},with:{fhir:"$fhirRoot.extension('http://hl7.org/fhir/StructureDefinition/observation-bodyPosition').value.as(CodeableConcept)",openehr:"$archetype/data[at0001]/events[at0006]/state[at0007]/items[at0008]"}}},{id:"pulseRate",clusterId:"cluster-pulse",direction:"both",layer:"model",file:"pulse_rate.v1.yml",yamlPath:"/spec/mappings/0",datatypeLabel:"Qty",datatypePair:"DV_QUANTITY \u21C4 Quantity",oeId:"oe-hr",fhId:"fh-hr-val",aiDraft:null,json:{name:"pulseRate",with:{fhir:"$fhirRoot.value.as(Quantity)",openehr:"$archetype/data[at0002]/events[at0003]/data[at0001]/items[at0004]"}}},{id:"pulseRegularity",clusterId:"cluster-pulse",direction:"both",layer:"ext",file:"KDS_vitalsigns.yml",yamlPath:"/spec/mappings/1/followedBy/mappings/1",datatypeLabel:"Code",datatypePair:"DV_CODED_TEXT \u21C4 CodeableConcept",oeId:"oe-reg",fhId:"fh-hr-reg",aiDraft:null,json:{name:"pulseRegularity",extension:"add",with:{fhir:"$fhirRoot.component.where(code.coding.code='8884-9').value.as(CodeableConcept)",openehr:"$archetype/data[at0002]/events[at0003]/data[at0001]/items[at0005]"}}},{id:"effectiveTime",clusterId:"cluster-ctx",direction:"both",layer:"model",file:"KDS_composition.yml",yamlPath:"/spec/mappings/0",datatypeLabel:"Time",datatypePair:"DV_DATE_TIME \u21C4 dateTime",oeId:"oe-time",fhId:"fh-eff",aiDraft:null,json:{name:"effectiveTime",with:{fhir:"$fhirRoot.effective.as(dateTime)",openehr:"$composition/context/start_time"}}},{id:"finalStatus",clusterId:"cluster-ctx",direction:"manual",layer:"model",file:"KDS_composition.yml",yamlPath:"/spec/mappings/1",datatypeLabel:"Const",datatypePair:"manual \u2192 code",oeId:null,fhId:"fh-status",aiDraft:null,json:{name:"finalStatus",manual:[{name:"statusFinal",fhir:"$fhirRoot.status",value:"final"}]}},{id:"encounterClass",clusterId:"cluster-ctx",direction:"both",layer:"ext",file:"KDS_composition.yml",yamlPath:"/spec/mappings/2",datatypeLabel:"Coding",datatypePair:"DV_CODED_TEXT \u21C4 Coding",oeId:"oe-setting",fhId:"fh-enc-class",aiDraft:null,json:{name:"encounterClass",with:{fhir:"$fhirRoot.class",openehr:"$composition/context/setting"},terminology:"ConceptMap/openehr-setting-to-v3-ActCode"}},{id:"composerPerformer",clusterId:"cluster-ctx",direction:"fhir->openehr",layer:"model",file:"KDS_composition.yml",yamlPath:"/spec/mappings/3",datatypeLabel:"Party",datatypePair:"PARTY_PROXY \u2190 Reference",oeId:"oe-composer",fhId:"fh-perf",aiDraft:null,json:{name:"composerPerformer",unidirectional:"fhir->openehr",with:{fhir:"$fhirRoot.performer",openehr:"$composition/composer"}}}]})),i=null,s="# Edit any rule via { } Scoped JSON Editor \u2014 writes back via @fhirconnect/model/edit CST";try{let a=new URLSearchParams(window.location.search),c=a.get("preset"),l=a.get("edit");c&&y(c,!1),l&&(n.editingRuleId=l)}catch{}function r(a){return n.rules.filter(c=>c.clusterId===a)}function o(a){if(a.json.manual&&!a.json.with)return"manual";let c=a.json.unidirectional;return c==="openehr->fhir"?"openehr->fhir":c==="fhir->openehr"?"fhir->openehr":"both"}function h(a){return a==="openehr->fhir"?"\u2192":a==="fhir->openehr"?"\u2190":a==="manual"?"\u2605":"\u21C4"}function f(a){let c=a.json,l=[`- name: ${JSON.stringify(c.name)}`];if(c.extension&&l.push(`  extension: ${c.extension}  # patched via @fhirconnect/model/edit`),c.appendTo&&l.push(`  appendTo: ${JSON.stringify(c.appendTo)}`),c.unidirectional&&l.push(`  unidirectional: ${JSON.stringify(c.unidirectional)}`),c.openehrCondition&&(l.push("  openehrCondition:"),l.push(`    targetAttribute: ${JSON.stringify(c.openehrCondition.targetAttribute||"value")}`),l.push(`    operator: ${JSON.stringify(c.openehrCondition.operator||"not empty")}`)),c.with&&(l.push("  with:"),c.with.fhir&&l.push(`    fhir: ${JSON.stringify(c.with.fhir)}`),c.with.openehr&&l.push(`    openehr: ${JSON.stringify(c.with.openehr)}`)),c.manual){l.push("  manual:");for(let p of c.manual)l.push(`    - name: ${JSON.stringify(p.name||"entry")}`),p.fhir&&l.push(`      fhir: ${JSON.stringify(p.fhir)}`),p.value!==void 0&&l.push(`      value: ${JSON.stringify(p.value)}`)}return l.join(`
-`)}function u(a){return String(a).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}function y(a,c=!0){n.preset=a,a==="mixed"?(n.clusters[0].collapsed=!1,n.clusters[1].collapsed=!0,n.clusters[2].collapsed=!0,n.editingRuleId=null):a==="all-expanded"?(n.clusters.forEach(l=>{l.collapsed=!1}),n.editingRuleId=null):a==="all-clustered"?(n.clusters.forEach(l=>{l.collapsed=!0}),n.editingRuleId=null):a==="cards"?(n.clusters.forEach(l=>{l.collapsed=!1}),n.editingRuleId=null):a==="scoped-json"&&(n.clusters[0].collapsed=!1,n.clusters[1].collapsed=!0,n.clusters[2].collapsed=!0,n.editingRuleId=n.editingRuleId||"diastolicBp"),c&&E()}function b(){let a=document.getElementById("middle-rules-col");if(a){a.innerHTML="";for(let c of n.clusters){let l=r(c.id),p=l.filter(I=>o(I)==="both").length,g=l.filter(I=>!!I.aiDraft).length,_=l.filter(I=>{let d=o(I);return d==="openehr->fhir"||d==="fhir->openehr"}).length,A=document.createElement("div");A.className=`cluster-box ${c.collapsed?"is-collapsed":"is-expanded"}`,A.dataset.clusterId=c.id;let M=document.createElement("div");if(M.className="cluster-head",M.dataset.clusterId=c.id,M.innerHTML=`
-        <span class="port-dot port-left cluster-port-in" data-cluster-port="in" title="Bundled openEHR container port"></span>
-        <button type="button" class="cluster-toggle" aria-expanded="${!c.collapsed}" data-toggle-cluster="${c.id}">
-          <span class="chev">${c.collapsed?"\u25B8":"\u25BE"}</span>
-          <strong class="cluster-name">${u(c.name)}</strong>
-          <span class="kind-pill">${u(c.kind)}</span>
+  <script>(()=>{var ut="http://www.w3.org/1999/xhtml",$t={svg:"http://www.w3.org/2000/svg",xhtml:ut,xlink:"http://www.w3.org/1999/xlink",xml:"http://www.w3.org/XML/1998/namespace",xmlns:"http://www.w3.org/2000/xmlns/"};function St(t){var e=t+="",n=e.indexOf(":");return n>=0&&(e=t.slice(0,n))!=="xmlns"&&(t=t.slice(n+1)),$t.hasOwnProperty(e)?{space:$t[e],local:t}:t}function ie(t){return function(){var e=this.ownerDocument,n=this.namespaceURI;return n===ut&&e.documentElement.namespaceURI===ut?e.createElement(t):e.createElementNS(n,t)}}function se(t){return function(){return this.ownerDocument.createElementNS(t.space,t.local)}}function Tt(t){var e=St(t);return(e.local?se:ie)(e)}function ae(){}function Et(t){return t==null?ae:function(){return this.querySelector(t)}}function oe(t){typeof t!="function"&&(t=Et(t));for(var e=this._groups,n=e.length,i=new Array(n),s=0;s<n;++s)for(var o=e[s],r=o.length,u=i[s]=new Array(r),d,p,y=0;y<r;++y)(d=o[y])&&(p=t.call(d,d.__data__,y,o))&&("__data__"in d&&(p.__data__=d.__data__),u[y]=p);return new F(i,this._parents)}function re(t){return t==null?[]:Array.isArray(t)?t:Array.from(t)}function le(){return[]}function ce(t){return t==null?le:function(){return this.querySelectorAll(t)}}function ue(t){return function(){return re(t.apply(this,arguments))}}function he(t){typeof t=="function"?t=ue(t):t=ce(t);for(var e=this._groups,n=e.length,i=[],s=[],o=0;o<n;++o)for(var r=e[o],u=r.length,d,p=0;p<u;++p)(d=r[p])&&(i.push(t.call(d,d.__data__,p,r)),s.push(d));return new F(i,s)}function de(t){return function(){return this.matches(t)}}function Ct(t){return function(e){return e.matches(t)}}var pe=Array.prototype.find;function fe(t){return function(){return pe.call(this.children,t)}}function _e(){return this.firstElementChild}function me(t){return this.select(t==null?_e:fe(typeof t=="function"?t:Ct(t)))}var ye=Array.prototype.filter;function ve(){return Array.from(this.children)}function ge(t){return function(){return ye.call(this.children,t)}}function be(t){return this.selectAll(t==null?ve:ge(typeof t=="function"?t:Ct(t)))}function xe(t){typeof t!="function"&&(t=de(t));for(var e=this._groups,n=e.length,i=new Array(n),s=0;s<n;++s)for(var o=e[s],r=o.length,u=i[s]=[],d,p=0;p<r;++p)(d=o[p])&&t.call(d,d.__data__,p,o)&&u.push(d);return new F(i,this._parents)}function At(t){return new Array(t.length)}function we(){return new F(this._enter||this._groups.map(At),this._parents)}function st(t,e){this.ownerDocument=t.ownerDocument,this.namespaceURI=t.namespaceURI,this._next=null,this._parent=t,this.__data__=e}st.prototype={constructor:st,appendChild:function(t){return this._parent.insertBefore(t,this._next)},insertBefore:function(t,e){return this._parent.insertBefore(t,e)},querySelector:function(t){return this._parent.querySelector(t)},querySelectorAll:function(t){return this._parent.querySelectorAll(t)}};function ke(t){return function(){return t}}function $e(t,e,n,i,s,o){for(var r=0,u,d=e.length,p=o.length;r<p;++r)(u=e[r])?(u.__data__=o[r],i[r]=u):n[r]=new st(t,o[r]);for(;r<d;++r)(u=e[r])&&(s[r]=u)}function Se(t,e,n,i,s,o,r){var u,d,p=new Map,y=e.length,T=o.length,w=new Array(y),C;for(u=0;u<y;++u)(d=e[u])&&(w[u]=C=r.call(d,d.__data__,u,e)+"",p.has(C)?s[u]=d:p.set(C,d));for(u=0;u<T;++u)C=r.call(t,o[u],u,o)+"",(d=p.get(C))?(i[u]=d,d.__data__=o[u],p.delete(C)):n[u]=new st(t,o[u]);for(u=0;u<y;++u)(d=e[u])&&p.get(w[u])===d&&(s[u]=d)}function Te(t){return t.__data__}function Ee(t,e){if(!arguments.length)return Array.from(this,Te);var n=e?Se:$e,i=this._parents,s=this._groups;typeof t!="function"&&(t=ke(t));for(var o=s.length,r=new Array(o),u=new Array(o),d=new Array(o),p=0;p<o;++p){var y=i[p],T=s[p],w=T.length,C=Ce(t.call(y,y&&y.__data__,p,i)),P=C.length,g=u[p]=new Array(P),K=r[p]=new Array(P),W=d[p]=new Array(w);n(y,T,g,K,W,C,e);for(var Q=0,Y=0,D,X;Q<P;++Q)if(D=g[Q]){for(Q>=Y&&(Y=Q+1);!(X=K[Y])&&++Y<P;);D._next=X||null}}return r=new F(r,i),r._enter=u,r._exit=d,r}function Ce(t){return typeof t=="object"&&"length"in t?t:Array.from(t)}function Ae(){return new F(this._exit||this._groups.map(At),this._parents)}function Ie(t,e,n){var i=this.enter(),s=this,o=this.exit();return typeof t=="function"?(i=t(i),i&&(i=i.selection())):i=i.append(t+""),e!=null&&(s=e(s),s&&(s=s.selection())),n==null?o.remove():n(o),i&&s?i.merge(s).order():s}function Re(t){for(var e=t.selection?t.selection():t,n=this._groups,i=e._groups,s=n.length,o=i.length,r=Math.min(s,o),u=new Array(s),d=0;d<r;++d)for(var p=n[d],y=i[d],T=p.length,w=u[d]=new Array(T),C,P=0;P<T;++P)(C=p[P]||y[P])&&(w[P]=C);for(;d<s;++d)u[d]=n[d];return new F(u,this._parents)}function Ne(){for(var t=this._groups,e=-1,n=t.length;++e<n;)for(var i=t[e],s=i.length-1,o=i[s],r;--s>=0;)(r=i[s])&&(o&&r.compareDocumentPosition(o)^4&&o.parentNode.insertBefore(r,o),o=r);return this}function Le(t){t||(t=Pe);function e(T,w){return T&&w?t(T.__data__,w.__data__):!T-!w}for(var n=this._groups,i=n.length,s=new Array(i),o=0;o<i;++o){for(var r=n[o],u=r.length,d=s[o]=new Array(u),p,y=0;y<u;++y)(p=r[y])&&(d[y]=p);d.sort(e)}return new F(s,this._parents).order()}function Pe(t,e){return t<e?-1:t>e?1:t>=e?0:NaN}function Me(){var t=arguments[0];return arguments[0]=this,t.apply(null,arguments),this}function Be(){return Array.from(this)}function Oe(){for(var t=this._groups,e=0,n=t.length;e<n;++e)for(var i=t[e],s=0,o=i.length;s<o;++s){var r=i[s];if(r)return r}return null}function qe(){let t=0;for(let e of this)++t;return t}function De(){return!this.node()}function He(t){for(var e=this._groups,n=0,i=e.length;n<i;++n)for(var s=e[n],o=0,r=s.length,u;o<r;++o)(u=s[o])&&t.call(u,u.__data__,o,s);return this}function Ve(t){return function(){this.removeAttribute(t)}}function Fe(t){return function(){this.removeAttributeNS(t.space,t.local)}}function Je(t,e){return function(){this.setAttribute(t,e)}}function Qe(t,e){return function(){this.setAttributeNS(t.space,t.local,e)}}function Ye(t,e){return function(){var n=e.apply(this,arguments);n==null?this.removeAttribute(t):this.setAttribute(t,n)}}function Xe(t,e){return function(){var n=e.apply(this,arguments);n==null?this.removeAttributeNS(t.space,t.local):this.setAttributeNS(t.space,t.local,n)}}function ze(t,e){var n=St(t);if(arguments.length<2){var i=this.node();return n.local?i.getAttributeNS(n.space,n.local):i.getAttribute(n)}return this.each((e==null?n.local?Fe:Ve:typeof e=="function"?n.local?Xe:Ye:n.local?Qe:Je)(n,e))}function It(t){return t.ownerDocument&&t.ownerDocument.defaultView||t.document&&t||t.defaultView}function Ke(t){return function(){this.style.removeProperty(t)}}function Ze(t,e,n){return function(){this.style.setProperty(t,e,n)}}function Ue(t,e,n){return function(){var i=e.apply(this,arguments);i==null?this.style.removeProperty(t):this.style.setProperty(t,i,n)}}function Ge(t,e,n){return arguments.length>1?this.each((e==null?Ke:typeof e=="function"?Ue:Ze)(t,e,n??"")):We(this.node(),t)}function We(t,e){return t.style.getPropertyValue(e)||It(t).getComputedStyle(t,null).getPropertyValue(e)}function je(t){return function(){delete this[t]}}function tn(t,e){return function(){this[t]=e}}function en(t,e){return function(){var n=e.apply(this,arguments);n==null?delete this[t]:this[t]=n}}function nn(t,e){return arguments.length>1?this.each((e==null?je:typeof e=="function"?en:tn)(t,e)):this.node()[t]}function Rt(t){return t.trim().split(/^|\s+/)}function dt(t){return t.classList||new Nt(t)}function Nt(t){this._node=t,this._names=Rt(t.getAttribute("class")||"")}Nt.prototype={add:function(t){var e=this._names.indexOf(t);e<0&&(this._names.push(t),this._node.setAttribute("class",this._names.join(" ")))},remove:function(t){var e=this._names.indexOf(t);e>=0&&(this._names.splice(e,1),this._node.setAttribute("class",this._names.join(" ")))},contains:function(t){return this._names.indexOf(t)>=0}};function Lt(t,e){for(var n=dt(t),i=-1,s=e.length;++i<s;)n.add(e[i])}function Pt(t,e){for(var n=dt(t),i=-1,s=e.length;++i<s;)n.remove(e[i])}function sn(t){return function(){Lt(this,t)}}function an(t){return function(){Pt(this,t)}}function on(t,e){return function(){(e.apply(this,arguments)?Lt:Pt)(this,t)}}function rn(t,e){var n=Rt(t+"");if(arguments.length<2){for(var i=dt(this.node()),s=-1,o=n.length;++s<o;)if(!i.contains(n[s]))return!1;return!0}return this.each((typeof e=="function"?on:e?sn:an)(n,e))}function ln(){this.textContent=""}function cn(t){return function(){this.textContent=t}}function un(t){return function(){var e=t.apply(this,arguments);this.textContent=e??""}}function hn(t){return arguments.length?this.each(t==null?ln:(typeof t=="function"?un:cn)(t)):this.node().textContent}function dn(){this.innerHTML=""}function pn(t){return function(){this.innerHTML=t}}function fn(t){return function(){var e=t.apply(this,arguments);this.innerHTML=e??""}}function _n(t){return arguments.length?this.each(t==null?dn:(typeof t=="function"?fn:pn)(t)):this.node().innerHTML}function mn(){this.nextSibling&&this.parentNode.appendChild(this)}function yn(){return this.each(mn)}function vn(){this.previousSibling&&this.parentNode.insertBefore(this,this.parentNode.firstChild)}function gn(){return this.each(vn)}function bn(t){var e=typeof t=="function"?t:Tt(t);return this.select(function(){return this.appendChild(e.apply(this,arguments))})}function xn(){return null}function wn(t,e){var n=typeof t=="function"?t:Tt(t),i=e==null?xn:typeof e=="function"?e:Et(e);return this.select(function(){return this.insertBefore(n.apply(this,arguments),i.apply(this,arguments)||null)})}function kn(){var t=this.parentNode;t&&t.removeChild(this)}function $n(){return this.each(kn)}function Sn(){var t=this.cloneNode(!1),e=this.parentNode;return e?e.insertBefore(t,this.nextSibling):t}function Tn(){var t=this.cloneNode(!0),e=this.parentNode;return e?e.insertBefore(t,this.nextSibling):t}function En(t){return this.select(t?Tn:Sn)}function Cn(t){return arguments.length?this.property("__data__",t):this.node().__data__}function An(t){return function(e){t.call(this,e,this.__data__)}}function In(t){return t.trim().split(/^|\s+/).map(function(e){var n="",i=e.indexOf(".");return i>=0&&(n=e.slice(i+1),e=e.slice(0,i)),{type:e,name:n}})}function Rn(t){return function(){var e=this.__on;if(e){for(var n=0,i=-1,s=e.length,o;n<s;++n)o=e[n],(!t.type||o.type===t.type)&&o.name===t.name?this.removeEventListener(o.type,o.listener,o.options):e[++i]=o;++i?e.length=i:delete this.__on}}}function Nn(t,e,n){return function(){var i=this.__on,s,o=An(e);if(i){for(var r=0,u=i.length;r<u;++r)if((s=i[r]).type===t.type&&s.name===t.name){this.removeEventListener(s.type,s.listener,s.options),this.addEventListener(s.type,s.listener=o,s.options=n),s.value=e;return}}this.addEventListener(t.type,o,n),s={type:t.type,name:t.name,value:e,listener:o,options:n},i?i.push(s):this.__on=[s]}}function Ln(t,e,n){var i=In(t+""),s,o=i.length,r;if(arguments.length<2){var u=this.node().__on;if(u){for(var d=0,p=u.length,y;d<p;++d)for(s=0,y=u[d];s<o;++s)if((r=i[s]).type===y.type&&r.name===y.name)return y.value}return}for(u=e?Nn:Rn,s=0;s<o;++s)this.each(u(i[s],e,n));return this}function Mt(t,e,n){var i=It(t),s=i.CustomEvent;typeof s=="function"?s=new s(e,n):(s=i.document.createEvent("Event"),n?(s.initEvent(e,n.bubbles,n.cancelable),s.detail=n.detail):s.initEvent(e,!1,!1)),t.dispatchEvent(s)}function Pn(t,e){return function(){return Mt(this,t,e)}}function Mn(t,e){return function(){return Mt(this,t,e.apply(this,arguments))}}function Bn(t,e){return this.each((typeof e=="function"?Mn:Pn)(t,e))}function*On(){for(var t=this._groups,e=0,n=t.length;e<n;++e)for(var i=t[e],s=0,o=i.length,r;s<o;++s)(r=i[s])&&(yield r)}var Bt=[null];function F(t,e){this._groups=t,this._parents=e}function qn(){return new F([[document.documentElement]],Bt)}function Dn(){return this}F.prototype=qn.prototype={constructor:F,select:oe,selectAll:he,selectChild:me,selectChildren:be,filter:xe,data:Ee,enter:we,exit:Ae,join:Ie,merge:Re,selection:Dn,order:Ne,sort:Le,call:Me,nodes:Be,node:Oe,size:qe,empty:De,each:He,attr:ze,style:Ge,property:nn,classed:rn,text:hn,html:_n,raise:yn,lower:gn,append:bn,insert:wn,remove:$n,clone:En,datum:Cn,on:Ln,dispatch:Bn,[Symbol.iterator]:On};function at(t){return typeof t=="string"?new F([[document.querySelector(t)]],[document.documentElement]):new F([[t]],Bt)}var Hn=0;function Vn(){return new ht}function ht(){this._="@"+(++Hn).toString(36)}ht.prototype=Vn.prototype={constructor:ht,get:function(t){for(var e=this._;!(e in t);)if(!(t=t.parentNode))return;return t[e]},set:function(t,e){return t[this._]=e},remove:function(t){return this._ in t&&delete t[this._]},toString:function(){return this._}};var nt=Math.PI,pt=2*nt,G=1e-6,Fn=pt-G;function Ot(t){this._+=t[0];for(let e=1,n=t.length;e<n;++e)this._+=arguments[e]+t[e]}function Jn(t){let e=Math.floor(t);if(!(e>=0))throw new Error(`invalid digits: ${t}`);if(e>15)return Ot;let n=10**e;return function(i){this._+=i[0];for(let s=1,o=i.length;s<o;++s)this._+=Math.round(arguments[s]*n)/n+i[s]}}function qt(t,e,n,i){return t===n&&e===i}function Qn(t){let e=Math.floor(t);if(!(e<=15))return qt;let n=10**e,i=function(s){return Math.round(s*n)};return function(s,o,r,u){return i(s)===i(r)&&i(o)===i(u)}}var j=class{constructor(e){this._x0=this._y0=this._x1=this._y1=null,this._="",this._append=e==null?Ot:Jn(e),this._equal=e==null?qt:Qn(e)}moveTo(e,n){this._append`M${this._x0=this._x1=+e},${this._y0=this._y1=+n}`}closePath(){this._x1!==null&&(this._x1=this._x0,this._y1=this._y0,this._append`Z`)}lineTo(e,n){this._append`L${this._x1=+e},${this._y1=+n}`}quadraticCurveTo(e,n,i,s){this._append`Q${+e},${+n},${this._x1=+i},${this._y1=+s}`}bezierCurveTo(e,n,i,s,o,r){this._append`C${+e},${+n},${+i},${+s},${this._x1=+o},${this._y1=+r}`}arcTo(e,n,i,s,o){if(e=+e,n=+n,i=+i,s=+s,o=+o,o<0)throw new Error(`negative radius: ${o}`);let r=this._x1,u=this._y1,d=i-e,p=s-n,y=r-e,T=u-n,w=y*y+T*T;if(this._x1===null)this._append`M${this._x1=e},${this._y1=n}`;else if(w>G)if(!(Math.abs(T*d-p*y)>G)||!o)this._append`L${this._x1=e},${this._y1=n}`;else{let C=i-r,P=s-u,g=d*d+p*p,K=C*C+P*P,W=Math.sqrt(g),Q=Math.sqrt(w),Y=o*Math.tan((nt-Math.acos((g+w-K)/(2*W*Q)))/2),D=Y/Q,X=Y/W;Math.abs(D-1)>G&&this._append`L${e+D*y},${n+D*T}`,this._append`A${o},${o},0,0,${+(T*C>y*P)},${this._x1=e+X*d},${this._y1=n+X*p}`}}arc(e,n,i,s,o,r){if(e=+e,n=+n,i=+i,r=!!r,i<0)throw new Error(`negative radius: ${i}`);let u=i*Math.cos(s),d=i*Math.sin(s),p=e+u,y=n+d,T=1^r,w=r?s-o:o-s;if(this._x1===null?this._append`M${p},${y}`:(Math.abs(this._x1-p)>G||Math.abs(this._y1-y)>G)&&this._append`L${p},${y}`,!!i){if(w<0&&(w=w%pt+pt),w>Fn)this._append`A${i},${i},0,1,${T},${e-u},${n-d}A${i},${i},0,1,${T},${this._x1=p},${this._y1=y}`;else if(w>G){let C=e+i*Math.cos(o),P=n+i*Math.sin(o);if(w>=nt&&this._equal(p,y,C,P)){w/=2;let g=s+w;this._append`A${i},${i},0,${+(w>=nt)},${T},${e+i*Math.cos(g)},${n+i*Math.sin(g)}`}this._append`A${i},${i},0,${+(w>=nt)},${T},${this._x1=C},${this._y1=P}`}}}rect(e,n,i,s){this._append`M${this._x0=this._x1=+e},${this._y0=this._y1=+n}h${i=+i}v${+s}h${-i}Z`}toString(){return this._}};function Yn(){return new j}Yn.prototype=j.prototype;function Dt(t){return function(){return t}}var Xn=Math.cos;var _t=Math.sin,tt=Math.sqrt,Ht=1e-12,ot=Math.PI,fi=ot/2,Yt=2*ot;function zn(t){let e=3;return t.digits=function(n){if(!arguments.length)return e;if(n==null)e=null;else{let i=Math.floor(n);if(!(i>=0))throw new RangeError(`invalid digits: ${n}`);e=i}return t},()=>new j(e)}var Kn=Array.prototype.slice;function Xt(t){this._context=t}Xt.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._point=0},lineEnd:function(){(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;default:this._context.lineTo(t,e);break}}};function Zn(t){return new Xt(t)}function Un(t){return t[0]}function Gn(t){return t[1]}var _i=Wn(Zn);function zt(t){this._curve=t}zt.prototype={areaStart:function(){this._curve.areaStart()},areaEnd:function(){this._curve.areaEnd()},lineStart:function(){this._curve.lineStart()},lineEnd:function(){this._curve.lineEnd()},point:function(t,e){this._curve.point(e*Math.sin(t),e*-Math.cos(t))}};function Wn(t){function e(n){return new zt(t(n))}return e._curve=t,e}var mt=class{constructor(e,n){this._context=e,this._x=n}areaStart(){this._line=0}areaEnd(){this._line=NaN}lineStart(){this._point=0}lineEnd(){(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line}point(e,n){switch(e=+e,n=+n,this._point){case 0:{this._point=1,this._line?this._context.lineTo(e,n):this._context.moveTo(e,n);break}case 1:this._point=2;default:{this._x?this._context.bezierCurveTo(this._x0=(this._x0+e)/2,this._y0,this._x0,n,e,n):this._context.bezierCurveTo(this._x0,this._y0=(this._y0+n)/2,e,this._y0,e,n);break}}this._x0=e,this._y0=n}};function jn(t){return new mt(t,!0)}function ti(t){return t.source}function ei(t){return t.target}function ni(t){let e=ti,n=ei,i=Un,s=Gn,o=null,r=null,u=zn(d);function d(){let p,y=Kn.call(arguments),T=e.apply(this,y),w=n.apply(this,y);if(o==null&&(r=t(p=u())),r.lineStart(),y[0]=T,r.point(+i.apply(this,y),+s.apply(this,y)),y[0]=w,r.point(+i.apply(this,y),+s.apply(this,y)),r.lineEnd(),p)return r=null,p+""||null}return d.source=function(p){return arguments.length?(e=p,d):e},d.target=function(p){return arguments.length?(n=p,d):n},d.x=function(p){return arguments.length?(i=typeof p=="function"?p:Dt(+p),d):i},d.y=function(p){return arguments.length?(s=typeof p=="function"?p:Dt(+p),d):s},d.context=function(p){return arguments.length?(p==null?o=r=null:r=t(o=p),d):o},d}function Kt(){return ni(jn)}var mi=tt(3);var ii=tt(1/3),yi=ii*2;var Zt=_t(ot/10)/_t(7*ot/10),vi=_t(Yt/10)*Zt,gi=-Xn(Yt/10)*Zt;var bi=tt(3);var xi=tt(3);var wi=tt(3)/2,si=1/tt(12),ki=(si/2+1)*3;function z(){}function rt(t,e,n){t._context.bezierCurveTo((2*t._x0+t._x1)/3,(2*t._y0+t._y1)/3,(t._x0+2*t._x1)/3,(t._y0+2*t._y1)/3,(t._x0+4*t._x1+e)/6,(t._y0+4*t._y1+n)/6)}function vt(t){this._context=t}vt.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._y0=this._y1=NaN,this._point=0},lineEnd:function(){switch(this._point){case 3:rt(this,this._x1,this._y1);case 2:this._context.lineTo(this._x1,this._y1);break}(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;break;case 2:this._point=3,this._context.lineTo((5*this._x0+this._x1)/6,(5*this._y0+this._y1)/6);default:rt(this,t,e);break}this._x0=this._x1,this._x1=t,this._y0=this._y1,this._y1=e}};function ai(t){this._context=t}ai.prototype={areaStart:z,areaEnd:z,lineStart:function(){this._x0=this._x1=this._x2=this._x3=this._x4=this._y0=this._y1=this._y2=this._y3=this._y4=NaN,this._point=0},lineEnd:function(){switch(this._point){case 1:{this._context.moveTo(this._x2,this._y2),this._context.closePath();break}case 2:{this._context.moveTo((this._x2+2*this._x3)/3,(this._y2+2*this._y3)/3),this._context.lineTo((this._x3+2*this._x2)/3,(this._y3+2*this._y2)/3),this._context.closePath();break}case 3:{this.point(this._x2,this._y2),this.point(this._x3,this._y3),this.point(this._x4,this._y4);break}}},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._x2=t,this._y2=e;break;case 1:this._point=2,this._x3=t,this._y3=e;break;case 2:this._point=3,this._x4=t,this._y4=e,this._context.moveTo((this._x0+4*this._x1+t)/6,(this._y0+4*this._y1+e)/6);break;default:rt(this,t,e);break}this._x0=this._x1,this._x1=t,this._y0=this._y1,this._y1=e}};function oi(t){this._context=t}oi.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._y0=this._y1=NaN,this._point=0},lineEnd:function(){(this._line||this._line!==0&&this._point===3)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1;break;case 1:this._point=2;break;case 2:this._point=3;var n=(this._x0+4*this._x1+t)/6,i=(this._y0+4*this._y1+e)/6;this._line?this._context.lineTo(n,i):this._context.moveTo(n,i);break;case 3:this._point=4;default:rt(this,t,e);break}this._x0=this._x1,this._x1=t,this._y0=this._y1,this._y1=e}};function Ut(t,e){this._basis=new vt(t),this._beta=e}Ut.prototype={lineStart:function(){this._x=[],this._y=[],this._basis.lineStart()},lineEnd:function(){var t=this._x,e=this._y,n=t.length-1;if(n>0)for(var i=t[0],s=e[0],o=t[n]-i,r=e[n]-s,u=-1,d;++u<=n;)d=u/n,this._basis.point(this._beta*t[u]+(1-this._beta)*(i+d*o),this._beta*e[u]+(1-this._beta)*(s+d*r));this._x=this._y=null,this._basis.lineEnd()},point:function(t,e){this._x.push(+t),this._y.push(+e)}};var $i=(function t(e){function n(i){return e===1?new vt(i):new Ut(i,e)}return n.beta=function(i){return t(+i)},n})(.85);function lt(t,e,n){t._context.bezierCurveTo(t._x1+t._k*(t._x2-t._x0),t._y1+t._k*(t._y2-t._y0),t._x2+t._k*(t._x1-e),t._y2+t._k*(t._y1-n),t._x2,t._y2)}function gt(t,e){this._context=t,this._k=(1-e)/6}gt.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._x2=this._y0=this._y1=this._y2=NaN,this._point=0},lineEnd:function(){switch(this._point){case 2:this._context.lineTo(this._x2,this._y2);break;case 3:lt(this,this._x1,this._y1);break}(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2,this._x1=t,this._y1=e;break;case 2:this._point=3;default:lt(this,t,e);break}this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var Si=(function t(e){function n(i){return new gt(i,e)}return n.tension=function(i){return t(+i)},n})(0);function bt(t,e){this._context=t,this._k=(1-e)/6}bt.prototype={areaStart:z,areaEnd:z,lineStart:function(){this._x0=this._x1=this._x2=this._x3=this._x4=this._x5=this._y0=this._y1=this._y2=this._y3=this._y4=this._y5=NaN,this._point=0},lineEnd:function(){switch(this._point){case 1:{this._context.moveTo(this._x3,this._y3),this._context.closePath();break}case 2:{this._context.lineTo(this._x3,this._y3),this._context.closePath();break}case 3:{this.point(this._x3,this._y3),this.point(this._x4,this._y4),this.point(this._x5,this._y5);break}}},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._x3=t,this._y3=e;break;case 1:this._point=2,this._context.moveTo(this._x4=t,this._y4=e);break;case 2:this._point=3,this._x5=t,this._y5=e;break;default:lt(this,t,e);break}this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var Ti=(function t(e){function n(i){return new bt(i,e)}return n.tension=function(i){return t(+i)},n})(0);function xt(t,e){this._context=t,this._k=(1-e)/6}xt.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._x2=this._y0=this._y1=this._y2=NaN,this._point=0},lineEnd:function(){(this._line||this._line!==0&&this._point===3)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1;break;case 1:this._point=2;break;case 2:this._point=3,this._line?this._context.lineTo(this._x2,this._y2):this._context.moveTo(this._x2,this._y2);break;case 3:this._point=4;default:lt(this,t,e);break}this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var Ei=(function t(e){function n(i){return new xt(i,e)}return n.tension=function(i){return t(+i)},n})(0);function wt(t,e,n){var i=t._x1,s=t._y1,o=t._x2,r=t._y2;if(t._l01_a>Ht){var u=2*t._l01_2a+3*t._l01_a*t._l12_a+t._l12_2a,d=3*t._l01_a*(t._l01_a+t._l12_a);i=(i*u-t._x0*t._l12_2a+t._x2*t._l01_2a)/d,s=(s*u-t._y0*t._l12_2a+t._y2*t._l01_2a)/d}if(t._l23_a>Ht){var p=2*t._l23_2a+3*t._l23_a*t._l12_a+t._l12_2a,y=3*t._l23_a*(t._l23_a+t._l12_a);o=(o*p+t._x1*t._l23_2a-e*t._l12_2a)/y,r=(r*p+t._y1*t._l23_2a-n*t._l12_2a)/y}t._context.bezierCurveTo(i,s,o,r,t._x2,t._y2)}function Gt(t,e){this._context=t,this._alpha=e}Gt.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._x2=this._y0=this._y1=this._y2=NaN,this._l01_a=this._l12_a=this._l23_a=this._l01_2a=this._l12_2a=this._l23_2a=this._point=0},lineEnd:function(){switch(this._point){case 2:this._context.lineTo(this._x2,this._y2);break;case 3:this.point(this._x2,this._y2);break}(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){if(t=+t,e=+e,this._point){var n=this._x2-t,i=this._y2-e;this._l23_a=Math.sqrt(this._l23_2a=Math.pow(n*n+i*i,this._alpha))}switch(this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;break;case 2:this._point=3;default:wt(this,t,e);break}this._l01_a=this._l12_a,this._l12_a=this._l23_a,this._l01_2a=this._l12_2a,this._l12_2a=this._l23_2a,this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var Ci=(function t(e){function n(i){return e?new Gt(i,e):new gt(i,0)}return n.alpha=function(i){return t(+i)},n})(.5);function Wt(t,e){this._context=t,this._alpha=e}Wt.prototype={areaStart:z,areaEnd:z,lineStart:function(){this._x0=this._x1=this._x2=this._x3=this._x4=this._x5=this._y0=this._y1=this._y2=this._y3=this._y4=this._y5=NaN,this._l01_a=this._l12_a=this._l23_a=this._l01_2a=this._l12_2a=this._l23_2a=this._point=0},lineEnd:function(){switch(this._point){case 1:{this._context.moveTo(this._x3,this._y3),this._context.closePath();break}case 2:{this._context.lineTo(this._x3,this._y3),this._context.closePath();break}case 3:{this.point(this._x3,this._y3),this.point(this._x4,this._y4),this.point(this._x5,this._y5);break}}},point:function(t,e){if(t=+t,e=+e,this._point){var n=this._x2-t,i=this._y2-e;this._l23_a=Math.sqrt(this._l23_2a=Math.pow(n*n+i*i,this._alpha))}switch(this._point){case 0:this._point=1,this._x3=t,this._y3=e;break;case 1:this._point=2,this._context.moveTo(this._x4=t,this._y4=e);break;case 2:this._point=3,this._x5=t,this._y5=e;break;default:wt(this,t,e);break}this._l01_a=this._l12_a,this._l12_a=this._l23_a,this._l01_2a=this._l12_2a,this._l12_2a=this._l23_2a,this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var Ai=(function t(e){function n(i){return e?new Wt(i,e):new bt(i,0)}return n.alpha=function(i){return t(+i)},n})(.5);function jt(t,e){this._context=t,this._alpha=e}jt.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._x2=this._y0=this._y1=this._y2=NaN,this._l01_a=this._l12_a=this._l23_a=this._l01_2a=this._l12_2a=this._l23_2a=this._point=0},lineEnd:function(){(this._line||this._line!==0&&this._point===3)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){if(t=+t,e=+e,this._point){var n=this._x2-t,i=this._y2-e;this._l23_a=Math.sqrt(this._l23_2a=Math.pow(n*n+i*i,this._alpha))}switch(this._point){case 0:this._point=1;break;case 1:this._point=2;break;case 2:this._point=3,this._line?this._context.lineTo(this._x2,this._y2):this._context.moveTo(this._x2,this._y2);break;case 3:this._point=4;default:wt(this,t,e);break}this._l01_a=this._l12_a,this._l12_a=this._l23_a,this._l01_2a=this._l12_2a,this._l12_2a=this._l23_2a,this._x0=this._x1,this._x1=this._x2,this._x2=t,this._y0=this._y1,this._y1=this._y2,this._y2=e}};var Ii=(function t(e){function n(i){return e?new jt(i,e):new xt(i,0)}return n.alpha=function(i){return t(+i)},n})(.5);function ri(t){this._context=t}ri.prototype={areaStart:z,areaEnd:z,lineStart:function(){this._point=0},lineEnd:function(){this._point&&this._context.closePath()},point:function(t,e){t=+t,e=+e,this._point?this._context.lineTo(t,e):(this._point=1,this._context.moveTo(t,e))}};function Vt(t){return t<0?-1:1}function Ft(t,e,n){var i=t._x1-t._x0,s=e-t._x1,o=(t._y1-t._y0)/(i||s<0&&-0),r=(n-t._y1)/(s||i<0&&-0),u=(o*s+r*i)/(i+s);return(Vt(o)+Vt(r))*Math.min(Math.abs(o),Math.abs(r),.5*Math.abs(u))||0}function Jt(t,e){var n=t._x1-t._x0;return n?(3*(t._y1-t._y0)/n-e)/2:e}function ft(t,e,n){var i=t._x0,s=t._y0,o=t._x1,r=t._y1,u=(o-i)/3;t._context.bezierCurveTo(i+u,s+u*e,o-u,r-u*n,o,r)}function yt(t){this._context=t}yt.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x0=this._x1=this._y0=this._y1=this._t0=NaN,this._point=0},lineEnd:function(){switch(this._point){case 2:this._context.lineTo(this._x1,this._y1);break;case 3:ft(this,this._t0,Jt(this,this._t0));break}(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line=1-this._line},point:function(t,e){var n=NaN;if(t=+t,e=+e,!(t===this._x1&&e===this._y1)){switch(this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;break;case 2:this._point=3,ft(this,Jt(this,n=Ft(this,t,e)),n);break;default:ft(this,this._t0,n=Ft(this,t,e));break}this._x0=this._x1,this._x1=t,this._y0=this._y1,this._y1=e,this._t0=n}}};function li(t){this._context=new te(t)}(li.prototype=Object.create(yt.prototype)).point=function(t,e){yt.prototype.point.call(this,e,t)};function te(t){this._context=t}te.prototype={moveTo:function(t,e){this._context.moveTo(e,t)},closePath:function(){this._context.closePath()},lineTo:function(t,e){this._context.lineTo(e,t)},bezierCurveTo:function(t,e,n,i,s,o){this._context.bezierCurveTo(e,t,i,n,o,s)}};function ci(t){this._context=t}ci.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x=[],this._y=[]},lineEnd:function(){var t=this._x,e=this._y,n=t.length;if(n)if(this._line?this._context.lineTo(t[0],e[0]):this._context.moveTo(t[0],e[0]),n===2)this._context.lineTo(t[1],e[1]);else for(var i=Qt(t),s=Qt(e),o=0,r=1;r<n;++o,++r)this._context.bezierCurveTo(i[0][o],s[0][o],i[1][o],s[1][o],t[r],e[r]);(this._line||this._line!==0&&n===1)&&this._context.closePath(),this._line=1-this._line,this._x=this._y=null},point:function(t,e){this._x.push(+t),this._y.push(+e)}};function Qt(t){var e,n=t.length-1,i,s=new Array(n),o=new Array(n),r=new Array(n);for(s[0]=0,o[0]=2,r[0]=t[0]+2*t[1],e=1;e<n-1;++e)s[e]=1,o[e]=4,r[e]=4*t[e]+2*t[e+1];for(s[n-1]=2,o[n-1]=7,r[n-1]=8*t[n-1]+t[n],e=1;e<n;++e)i=s[e]/o[e-1],o[e]-=i,r[e]-=i*r[e-1];for(s[n-1]=r[n-1]/o[n-1],e=n-2;e>=0;--e)s[e]=(r[e]-s[e+1])/o[e];for(o[n-1]=(t[n]+s[n-1])/2,e=0;e<n-1;++e)o[e]=2*t[e+1]-s[e+1];return[s,o]}function ui(t,e){this._context=t,this._t=e}ui.prototype={areaStart:function(){this._line=0},areaEnd:function(){this._line=NaN},lineStart:function(){this._x=this._y=NaN,this._point=0},lineEnd:function(){0<this._t&&this._t<1&&this._point===2&&this._context.lineTo(this._x,this._y),(this._line||this._line!==0&&this._point===1)&&this._context.closePath(),this._line>=0&&(this._t=1-this._t,this._line=1-this._line)},point:function(t,e){switch(t=+t,e=+e,this._point){case 0:this._point=1,this._line?this._context.lineTo(t,e):this._context.moveTo(t,e);break;case 1:this._point=2;default:{if(this._t<=0)this._context.lineTo(this._x,e),this._context.lineTo(t,e);else{var n=this._x*(1-this._t)+t*this._t;this._context.lineTo(n,this._y),this._context.lineTo(n,e)}break}}this._x=t,this._y=e}};function ee(){let t=[{id:"case1",label:"Case 1: Sitting 128/82 \u2713",shortLabel:"Case 1 \u2713",directionBadge:"toFhir + Round-Trip \u2713 F1 0.96",openehrValues:{"oe-systolic":{path:"vitalstatus/bp/any_event:0/systolic|magnitude",val:"128 mm[Hg]",status:"ok"},"oe-diastolic":{path:"vitalstatus/bp/any_event:0/diastolic|magnitude",val:"82 mm[Hg]",status:"ai"},"oe-map":{path:"vitalstatus/bp/any_event:0/mean_arterial|magnitude",val:"97 mm[Hg]",status:"ok"},"oe-position":{path:"vitalstatus/bp/any_event:0/position|value",val:'"Sitting" [at1001]',status:"uni"},"oe-bp-provider":{path:"vitalstatus/bp/protocol/provider|name",val:'"Nurse Erik S."',status:"ai"},"oe-tilt":{path:"vitalstatus/bp/any_event:0/tilt",val:"\u2205 omitted",status:"unmapped"},"oe-hr":{path:"vitalstatus/pulse/any_event:0/rate|magnitude",val:"68 /min",status:"ok"},"oe-reg":{path:"vitalstatus/pulse/any_event:0/regularity|value",val:'"Regular"',status:"ok"},"oe-time":{path:"vitalstatus/context/start_time",val:'"2026-12-15T08:30Z"',status:"ok"},"oe-setting":{path:"vitalstatus/context/setting|code",val:"238 (other care)",status:"ok"},"oe-composer":{path:"vitalstatus/composer|name",val:'"Dr. Anna Lind"',status:"ok"}},fhirValues:{"fh-status":{path:"entry[0].status",val:'"final"',status:"ok"},"fh-eff":{path:"entry[0].effectiveDateTime",val:'"2026-12-15T08:30Z"',status:"ok"},"fh-sys":{path:"entry[0].component[0].valueQuantity",val:"128 mm[Hg]",status:"ok"},"fh-dia":{path:"entry[0].component[1].valueQuantity",val:"82 mm[Hg]",status:"ai"},"fh-map":{path:"entry[0].component[2].valueQuantity",val:"97 mm[Hg]",status:"ok"},"fh-pos":{path:"entry[0].extension[bodyPosition]",val:'"Sitting" (1-way)',status:"uni"},"fh-bp-perf":{path:"entry[0].performer[0].display",valByCand:{cand1:'"Nurse Erik S." (primary)',cand2:'"Nurse Erik S."',cand3:"\u2205 unmapped (\u26A0 MS)"},statusByCand:{cand1:"ok",cand2:"ok",cand3:"warn"}},"fh-interp":{path:"entry[0].interpretation",val:"\u2205 unmapped",status:"unmapped"},"fh-hr-eff":{path:"entry[1].effectiveDateTime",val:'"2026-12-15T08:30Z"',status:"ok"},"fh-hr-val":{path:"entry[1].valueQuantity",val:"68 /min",status:"ok"},"fh-hr-reg":{path:"entry[1].component[0].valueCodeableConcept",val:'"Regular"',status:"ok"},"fh-enc-class":{path:"entry[2].class.code",val:'"AMB"',status:"ok"},"fh-enc-part":{path:"entry[2].participant[0].individual",valByCand:{cand1:"\u2205 omitted",cand2:"\u2205 omitted",cand3:'"Dr. Anna Lind"'},statusByCand:{cand1:"unmapped",cand2:"unmapped",cand3:"ai"}},"fh-perf":{path:"entry[3].agent[0].who.display",val:'"Dr. Anna Lind"',status:"ok"}}},{id:"case2",label:"Case 2: No-Provider \u26A0",shortLabel:"Case 2 \u26A0",directionBadge:"Guard + Fallback Test",openehrValues:{"oe-systolic":{path:"vitalstatus/bp/any_event:0/systolic|magnitude",val:"110 mm[Hg]",status:"ok"},"oe-diastolic":{path:"vitalstatus/bp/any_event:0/diastolic|magnitude",val:"70 mm[Hg]",status:"ai"},"oe-map":{path:"vitalstatus/bp/any_event:0/mean_arterial|magnitude",val:"83 mm[Hg]",status:"ok"},"oe-position":{path:"vitalstatus/bp/any_event:0/position|value",val:"\u2205 null \u2192 skipped",status:"skipped"},"oe-bp-provider":{path:"vitalstatus/bp/protocol/provider|name",val:"\u2205 null (missing)",status:"skipped"},"oe-tilt":{path:"vitalstatus/bp/any_event:0/tilt",val:"\u2205 omitted",status:"unmapped"},"oe-hr":{path:"vitalstatus/pulse/any_event:0/rate|magnitude",val:"74 /min",status:"ok"},"oe-reg":{path:"vitalstatus/pulse/any_event:0/regularity|value",val:'"Regular"',status:"ok"},"oe-time":{path:"vitalstatus/context/start_time",val:'"2026-12-15T09:15Z"',status:"ok"},"oe-setting":{path:"vitalstatus/context/setting|code",val:"227 (emergency)",status:"ok"},"oe-composer":{path:"vitalstatus/composer|name",val:'"Dr. Maria Berg"',status:"ok"}},fhirValues:{"fh-status":{path:"entry[0].status",val:'"final"',status:"ok"},"fh-eff":{path:"entry[0].effectiveDateTime",val:'"2026-12-15T09:15Z"',status:"ok"},"fh-sys":{path:"entry[0].component[0].valueQuantity",val:"110 mm[Hg]",status:"ok"},"fh-dia":{path:"entry[0].component[1].valueQuantity",val:"70 mm[Hg]",status:"ai"},"fh-map":{path:"entry[0].component[2].valueQuantity",val:"83 mm[Hg]",status:"ok"},"fh-pos":{path:"entry[0].extension[bodyPosition]",val:"\u2205 skipped (cond)",status:"skipped"},"fh-bp-perf":{path:"entry[0].performer[0].display",valByCand:{cand1:'"Dr. Maria Berg" (fallback \u2713)',cand2:"\u2205 empty (\u26A0 MS missing!)",cand3:"\u2205 unmapped (\u26A0 MS missing!)"},statusByCand:{cand1:"ok",cand2:"warn",cand3:"warn"}},"fh-interp":{path:"entry[0].interpretation",val:"\u2205 unmapped",status:"unmapped"},"fh-hr-eff":{path:"entry[1].effectiveDateTime",val:'"2026-12-15T09:15Z"',status:"ok"},"fh-hr-val":{path:"entry[1].valueQuantity",val:"74 /min",status:"ok"},"fh-hr-reg":{path:"entry[1].component[0].valueCodeableConcept",val:'"Regular"',status:"ok"},"fh-enc-class":{path:"entry[2].class.code",val:'"EMER"',status:"ok"},"fh-enc-part":{path:"entry[2].participant[0].individual",valByCand:{cand1:"\u2205 omitted",cand2:"\u2205 omitted",cand3:'"Dr. Maria Berg"'},statusByCand:{cand1:"unmapped",cand2:"unmapped",cand3:"ai"}},"fh-perf":{path:"entry[3].agent[0].who.display",val:'"Dr. Maria Berg"',status:"ok"}}},{id:"case3",label:"Case 3: Inbound FHIR \u2192 openEHR",shortLabel:"Case 3 \u2190",directionBadge:"toOpenEhr() Reverse Test",openehrValues:{"oe-systolic":{path:"vitalstatus/bp/any_event:0/systolic|magnitude",val:"142 mm[Hg] (out)",status:"ok"},"oe-diastolic":{path:"vitalstatus/bp/any_event:0/diastolic|magnitude",val:"91 mm[Hg] (out)",status:"ai"},"oe-map":{path:"vitalstatus/bp/any_event:0/mean_arterial|magnitude",val:"108 mm[Hg] (out)",status:"ok"},"oe-position":{path:"vitalstatus/bp/any_event:0/position|value",val:"\u2205 (1-way \u2192 FHIR only)",status:"skipped"},"oe-bp-provider":{path:"vitalstatus/bp/protocol/provider|name",val:'"Dr. Johan Ek"',status:"ai"},"oe-tilt":{path:"vitalstatus/bp/any_event:0/tilt",val:"\u2205 omitted",status:"unmapped"},"oe-hr":{path:"vitalstatus/pulse/any_event:0/rate|magnitude",val:"88 /min (out)",status:"ok"},"oe-reg":{path:"vitalstatus/pulse/any_event:0/regularity|value",val:'"Irregular"',status:"ok"},"oe-time":{path:"vitalstatus/context/start_time",val:'"2026-12-15T10:05Z"',status:"ok"},"oe-setting":{path:"vitalstatus/context/setting|code",val:"228 (primary)",status:"ok"},"oe-composer":{path:"vitalstatus/composer|name",val:'"Dr. Johan Ek" (\u2190)',status:"ok"}},fhirValues:{"fh-status":{path:"entry[0].status",val:'"final" (input)',status:"ok"},"fh-eff":{path:"entry[0].effectiveDateTime",val:'"2026-12-15T10:05Z"',status:"ok"},"fh-sys":{path:"entry[0].component[0].valueQuantity",val:"142 mm[Hg]",status:"ok"},"fh-dia":{path:"entry[0].component[1].valueQuantity",val:"91 mm[Hg]",status:"ai"},"fh-map":{path:"entry[0].component[2].valueQuantity",val:"108 mm[Hg]",status:"ok"},"fh-pos":{path:"entry[0].extension[bodyPosition]",val:'"Standing"',status:"uni"},"fh-bp-perf":{path:"entry[0].performer[0].display",valByCand:{cand1:'"Dr. Johan Ek"',cand2:'"Dr. Johan Ek"',cand3:"\u2205 absent"},statusByCand:{cand1:"ok",cand2:"ok",cand3:"warn"}},"fh-interp":{path:"entry[0].interpretation",val:'"H" (unmapped)',status:"unmapped"},"fh-hr-eff":{path:"entry[1].effectiveDateTime",val:'"2026-12-15T10:05Z"',status:"ok"},"fh-hr-val":{path:"entry[1].valueQuantity",val:"88 /min",status:"ok"},"fh-hr-reg":{path:"entry[1].component[0].valueCodeableConcept",val:'"Irregular"',status:"ok"},"fh-enc-class":{path:"entry[2].class.code",val:'"AMB"',status:"ok"},"fh-enc-part":{path:"entry[2].participant[0].individual",valByCand:{cand1:"\u2205 absent",cand2:"\u2205 absent",cand3:'"Dr. Johan Ek"'},statusByCand:{cand1:"unmapped",cand2:"unmapped",cand3:"ai"}},"fh-perf":{path:"entry[3].agent[0].who.display",val:'"Dr. Johan Ek"',status:"ok"}}}],n=JSON.parse(JSON.stringify({preset:"mixed",side:"oe-left",colView:"schema",activeCaseId:"case1",editingRuleId:null,hoveredId:null,clusters:[{id:"cluster-bp",name:"bpReading",kind:"followedBy",file:"KDS_vitalsigns.yml (ext)",collapsed:!1},{id:"cluster-pulse",name:"pulseObservation",kind:"slotArchetype + reference",file:"pulse_rate.v1.yml (model)",collapsed:!0},{id:"cluster-ctx",name:"contextAndMetadata",kind:"context + manual",file:"KDS_Vitalstatus.context.yaml",collapsed:!0}],rules:[{id:"systolicBp",clusterId:"cluster-bp",direction:"both",layer:"ext",file:"KDS_vitalsigns.yml",yamlPath:"/spec/mappings/0/followedBy/mappings/0",datatypeLabel:"Qty",datatypePair:"DV_QUANTITY \u21C4 Quantity",oeIds:["oe-systolic"],fhIds:["fh-sys"],json:{name:"systolicBp",extension:"overwrite",appendTo:"bpSystolic",with:{fhir:"$fhirRoot.component.where(code.coding.code='8480-6').value.as(Quantity)",openehr:"$archetype/data[at0001]/events[at0006]/data[at0003]/items[at0004]"}}},{id:"diastolicBp",clusterId:"cluster-bp",direction:"both",layer:"ext",file:"KDS_vitalsigns.yml",yamlPath:"/spec/mappings/0/followedBy/mappings/1",datatypeLabel:"Qty",datatypePair:"DV_QUANTITY \u21C4 Quantity",activeCandidateIdx:0,aiCandidates:[{id:"dia-1",shortLabel:"LOINC 8462-4 slice",confidence:92,testSummary:"\u2713 Profile valid (3/3 cases)",rationale:"Binds [at0005] cleanly to LOINC 8462-4 `component:diastolic` slice.",oeIds:["oe-diastolic"],fhIds:["fh-dia"],json:{name:"diastolicBp",extension:"add",with:{fhir:"$fhirRoot.component.where(code.coding.code='8462-4').value.as(Quantity)",openehr:"$archetype/data[at0001]/events[at0006]/data[at0003]/items[at0005]"}}},{id:"dia-2",shortLabel:"Positional component[1]",confidence:61,testSummary:"\u26A0 Missing slice discriminator",rationale:"Uses positional `component[1]` without LOINC discriminator; fails FhirProfileIndex slice check.",oeIds:["oe-diastolic"],fhIds:["fh-dia"],json:{name:"diastolicBp",extension:"add",with:{fhir:"$fhirRoot.component[1].value.as(Quantity)",openehr:"$archetype/data[at0001]/events[at0006]/data[at0003]/items[at0005]"}}}],oeIds:["oe-diastolic"],fhIds:["fh-dia"],json:{name:"diastolicBp",extension:"add",with:{fhir:"$fhirRoot.component.where(code.coding.code='8462-4').value.as(Quantity)",openehr:"$archetype/data[at0001]/events[at0006]/data[at0003]/items[at0005]"}}},{id:"meanArterialBp",clusterId:"cluster-bp",direction:"both",layer:"model",file:"blood_pressure.v2.yml",yamlPath:"/spec/mappings/0/followedBy/mappings/2",datatypeLabel:"Qty",datatypePair:"DV_QUANTITY \u21C4 Quantity",oeIds:["oe-map"],fhIds:["fh-map"],json:{name:"meanArterialBp",with:{fhir:"$fhirRoot.component.where(code.coding.code='8478-0').value.as(Quantity)",openehr:"$archetype/data[at0001]/events[at0006]/data[at0003]/items[at1006]"}}},{id:"bodyPosition",clusterId:"cluster-bp",direction:"openehr->fhir",layer:"ext",file:"KDS_vitalsigns.yml",yamlPath:"/spec/mappings/0/followedBy/mappings/3",datatypeLabel:"Code ?",datatypePair:"DV_CODED_TEXT \u2192 CodeableConcept",oeIds:["oe-position"],fhIds:["fh-pos"],json:{name:"bodyPosition",extension:"add",unidirectional:"openehr->fhir",openehrCondition:{targetRoot:"$archetype/data[at0001]/events[at0006]/state[at0007]/items[at0008]",targetAttribute:"defining_code",operator:"not empty"},with:{fhir:"$fhirRoot.extension('http://hl7.org/fhir/StructureDefinition/observation-bodyPosition').value.as(CodeableConcept)",openehr:"$archetype/data[at0001]/events[at0006]/state[at0007]/items[at0008]"}}},{id:"bpPerformer",clusterId:"cluster-bp",direction:"openehr->fhir",layer:"ext",file:"KDS_vitalsigns.yml",yamlPath:"/spec/mappings/0/followedBy/mappings/4",datatypeLabel:"Party 2\u21921",datatypePair:"PARTY_PROXY (2 blocks) \u2192 Reference",activeCandidateIdx:0,aiCandidates:[{id:"cand1",shortLabel:"provider + composer fallback",confidence:86,testSummary:"\u2713 3/3 cases (uses composer when provider null)",rationale:"Combines local `protocol/provider` with cross-block `$composition/composer` fallback so Case 2 still emits `Observation.performer`.",oeIds:["oe-bp-provider","oe-composer"],fhIds:["fh-bp-perf"],json:{name:"bpPerformer",extension:"add",unidirectional:"openehr->fhir",followedBy:{mappings:[{name:"primaryProvider",openehrCondition:{targetAttribute:"name",operator:"not empty"},with:{fhir:"$fhirRoot.performer",openehr:"$archetype/protocol[at0011]/items[at0012]"}},{name:"composerFallback",with:{fhir:"$fhirRoot.performer",openehr:"$composition/composer"}}]}}},{id:"cand2",shortLabel:"protocol.provider only",confidence:74,testSummary:"\u26A0 2/3 cases (Case 2 empty MS!)",rationale:"Reads only `protocol/provider` inside `blood_pressure.v2`; leaves `Observation.performer` empty on Case 2.",oeIds:["oe-bp-provider"],fhIds:["fh-bp-perf"],json:{name:"bpPerformer",extension:"add",with:{fhir:"$fhirRoot.performer",openehr:"$archetype/protocol[at0011]/items[at0012]"}}},{id:"cand3",shortLabel:"composer \u2192 Encounter.participant",confidence:68,testSummary:"\u26A0 Leaves Obs.performer unmapped",rationale:"Routes `$composition/composer` across to `Encounter.participant[0]` instead of `Observation.performer`.",oeIds:["oe-composer"],fhIds:["fh-enc-part"],json:{name:"bpPerformer",extension:"add",unidirectional:"openehr->fhir",with:{fhir:"$resource(Encounter).participant.individual",openehr:"$composition/composer"}}}],oeIds:["oe-bp-provider","oe-composer"],fhIds:["fh-bp-perf"],json:{name:"bpPerformer",extension:"add",unidirectional:"openehr->fhir",followedBy:{mappings:[{name:"primaryProvider",openehrCondition:{targetAttribute:"name",operator:"not empty"},with:{fhir:"$fhirRoot.performer",openehr:"$archetype/protocol[at0011]/items[at0012]"}},{name:"composerFallback",with:{fhir:"$fhirRoot.performer",openehr:"$composition/composer"}}]}}},{id:"pulseRate",clusterId:"cluster-pulse",direction:"both",layer:"model",file:"pulse_rate.v1.yml",yamlPath:"/spec/mappings/0",datatypeLabel:"Qty",datatypePair:"DV_QUANTITY \u21C4 Quantity",oeIds:["oe-hr"],fhIds:["fh-hr-val"],json:{name:"pulseRate",with:{fhir:"$fhirRoot.value.as(Quantity)",openehr:"$archetype/data[at0002]/events[at0003]/data[at0001]/items[at0004]"}}},{id:"pulseRegularity",clusterId:"cluster-pulse",direction:"both",layer:"ext",file:"KDS_vitalsigns.yml",yamlPath:"/spec/mappings/1/followedBy/mappings/1",datatypeLabel:"Code",datatypePair:"DV_CODED_TEXT \u21C4 CodeableConcept",oeIds:["oe-reg"],fhIds:["fh-hr-reg"],json:{name:"pulseRegularity",extension:"add",with:{fhir:"$fhirRoot.component.where(code.coding.code='8884-9').value.as(CodeableConcept)",openehr:"$archetype/data[at0002]/events[at0003]/data[at0001]/items[at0005]"}}},{id:"effectiveTime",clusterId:"cluster-ctx",direction:"both",layer:"model",file:"KDS_composition.yml",yamlPath:"/spec/mappings/0",datatypeLabel:"Time 1\u21922",datatypePair:"DV_DATE_TIME \u21C4 dateTime (2 Obs)",oeIds:["oe-time"],fhIds:["fh-eff","fh-hr-eff"],json:{name:"effectiveTime",with:{fhir:"$resource(Observation).effective.as(dateTime)",openehr:"$composition/context/start_time"}}},{id:"finalStatus",clusterId:"cluster-ctx",direction:"manual",layer:"model",file:"KDS_composition.yml",yamlPath:"/spec/mappings/1",datatypeLabel:"Const",datatypePair:"manual \u2192 code",oeIds:[],fhIds:["fh-status"],json:{name:"finalStatus",manual:[{name:"statusFinal",fhir:"$fhirRoot.status",value:"final"}]}},{id:"encounterClass",clusterId:"cluster-ctx",direction:"both",layer:"ext",file:"KDS_composition.yml",yamlPath:"/spec/mappings/2",datatypeLabel:"Coding",datatypePair:"DV_CODED_TEXT \u21C4 Coding",oeIds:["oe-setting"],fhIds:["fh-enc-class"],json:{name:"encounterClass",with:{fhir:"$fhirRoot.class",openehr:"$composition/context/setting"},terminology:"ConceptMap/openehr-setting-to-v3-ActCode"}},{id:"composerAuthor",clusterId:"cluster-ctx",direction:"fhir->openehr",layer:"model",file:"KDS_composition.yml",yamlPath:"/spec/mappings/3",datatypeLabel:"Party",datatypePair:"PARTY_PROXY \u2190 Provenance",oeIds:["oe-composer"],fhIds:["fh-perf"],json:{name:"composerAuthor",unidirectional:"fhir->openehr",with:{fhir:"$resource(Provenance).agent.who",openehr:"$composition/composer"}}}]})),i={};function s(){document.querySelectorAll(".container-box").forEach(a=>{a.querySelectorAll(".tile-row").forEach(l=>{l.id&&(i[l.id]=a.id)})})}s();function o(){return t.find(a=>a.id===n.activeCaseId)||t[0]}function r(a){if(!a.aiCandidates?.length)return null;let l=Math.max(0,Math.min(a.activeCandidateIdx??0,a.aiCandidates.length-1));return{cand:a.aiCandidates[l],idx:l,total:a.aiCandidates.length}}function u(a){let l=r(a);return l?l.cand.oeIds:a.oeIds}function d(a){let l=r(a);return l?l.cand.fhIds:a.fhIds}function p(a){let l=r(a);return l?l.cand.json:a.json}function y(a){let l=p(a);if(l.manual&&!l.with&&!l.followedBy)return"manual";let c=l.unidirectional;return c==="openehr->fhir"?"openehr->fhir":c==="fhir->openehr"?"fhir->openehr":"both"}function T(a,l=n.side){return a==="manual"?"\u2605":a==="both"?"\u21C4":l==="oe-left"?a==="openehr->fhir"?"\u2192":"\u2190":a==="openehr->fhir"?"\u2190":"\u2192"}function w(a){if(n.colView==="schema")return!1;let l=o();return a.id==="bodyPosition"?l.openehrValues["oe-position"]?.status==="skipped":a.id==="bpPerformer"&&r(a)?.cand.id==="cand2"&&l.openehrValues["oe-bp-provider"]?.status==="skipped"}function C(a){return n.rules.filter(l=>l.clusterId===a)}function P(a){let l=p(a),c=[`- name: ${JSON.stringify(l.name)}`];if(l.extension&&c.push(`  extension: ${l.extension}  # CST patch via @fhirconnect/model/edit`),l.appendTo&&c.push(`  appendTo: ${JSON.stringify(l.appendTo)}`),l.unidirectional&&c.push(`  unidirectional: ${JSON.stringify(l.unidirectional)}`),l.openehrCondition&&(c.push("  openehrCondition:"),c.push(`    targetAttribute: ${JSON.stringify(l.openehrCondition.targetAttribute||"value")}`),c.push(`    operator: ${JSON.stringify(l.openehrCondition.operator||"not empty")}`)),l.with&&(c.push("  with:"),l.with.fhir&&c.push(`    fhir: ${JSON.stringify(l.with.fhir)}`),l.with.openehr&&c.push(`    openehr: ${JSON.stringify(l.with.openehr)}`)),l.followedBy?.mappings?.length){c.push("  followedBy:"),c.push("    mappings:");for(let h of l.followedBy.mappings)c.push(`      - name: ${JSON.stringify(h.name)}`),h.with?.fhir&&c.push(`        with: { fhir: ${JSON.stringify(h.with.fhir)}, openehr: ${JSON.stringify(h.with.openehr)} }`)}if(l.manual){c.push("  manual:");for(let h of l.manual)c.push(`    - name: ${JSON.stringify(h.name||"entry")}`),h.fhir&&c.push(`      fhir: ${JSON.stringify(h.fhir)}`),h.value!==void 0&&c.push(`      value: ${JSON.stringify(h.value)}`)}return c.join(`
+`)}function g(a){return String(a).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}function K(a,l=!0){n.preset=a,a==="mixed"?(n.clusters[0].collapsed=!1,n.clusters[1].collapsed=!0,n.clusters[2].collapsed=!0,n.editingRuleId=null):a==="all-expanded"?(n.clusters.forEach(c=>{c.collapsed=!1}),n.editingRuleId=null):a==="all-clustered"?(n.clusters.forEach(c=>{c.collapsed=!0}),n.editingRuleId=null):a==="cards"?(n.clusters.forEach(c=>{c.collapsed=!1}),n.editingRuleId=null):a==="scoped-json"&&(n.clusters[0].collapsed=!1,n.clusters[1].collapsed=!0,n.clusters[2].collapsed=!0,n.editingRuleId=n.editingRuleId||"bpPerformer"),l&&L()}function W(){let a=o(),l=n.rules.find(m=>m.id==="bpPerformer"),c=l&&r(l)?.cand.id||"cand1";document.querySelectorAll(".synced-case-tabs").forEach(m=>{m.innerHTML=t.map(k=>`
+        <button type="button" class="case-tab ${k.id===a.id?"active":""}" data-case-tab="${k.id}" aria-selected="${k.id===a.id}">
+          ${g(k.shortLabel)}
+        </button>
+      `).join("")+'<span class="sync-pill" title="Both columns stay synchronized on the active test case">\u{1F517} Synced</span>'}),document.querySelectorAll(".tile-row").forEach(m=>{m.dataset.schemaName||(m.dataset.schemaName=m.querySelector(".t-name")?.textContent||"",m.dataset.schemaType=m.querySelector(".t-type")?.textContent||"");let x=m.classList.contains("oe-tile")?a.openehrValues[m.id]:a.fhirValues[m.id],E=m.querySelector(".t-name"),S=m.querySelector(".t-type");if(!E||!S)return;if(m.classList.remove("is-skipped-val","is-warn-val"),n.colView==="schema"||!x){E.textContent=m.dataset.schemaName,S.textContent=m.dataset.schemaType;return}let _=x.valByCand?x.valByCand[c]:x.val,A=x.statusByCand?x.statusByCand[c]:x.status;A==="skipped"&&m.classList.add("is-skipped-val"),A==="warn"&&m.classList.add("is-warn-val"),n.colView==="both"?(E.textContent=m.dataset.schemaName,S.innerHTML=`<span class="val-chip val-${A}">${g(_)}</span>`):(E.innerHTML=`<code class="inst-path">${g(x.path)}</code>`,S.innerHTML=`<span class="val-chip val-${A}">${g(_)}</span>`)});let h=document.getElementById("oe-testdata-preview"),v=document.getElementById("fh-testdata-preview"),b=n.colView!=="schema";if(h&&v&&(h.hidden=!b,v.hidden=!b,b)){let m=a.openehrValues["oe-systolic"].val,k=a.openehrValues["oe-bp-provider"].val,x=a.openehrValues["oe-composer"].val;h.innerHTML=`
+          <div class="raw-head"><span>Live openEHR FLAT (${g(a.shortLabel)})</span><span>${a.id==="case3"?"\u2190 toOpenEhr() output":"Input"}</span></div>
+          <pre class="raw-pre">bp/systolic: ${g(m)} \xB7 provider: ${g(k)}
+composer: ${g(x)} \xB7 pos: ${g(a.openehrValues["oe-position"].val)}</pre>
+        `;let E=a.fhirValues["fh-bp-perf"].valByCand[c];v.innerHTML=`
+          <div class="raw-head"><span>Live FHIR Bundle (${g(a.shortLabel)})</span><span>${a.id==="case3"?"Input":"\u2192 toFhir() output"}</span></div>
+          <pre class="raw-pre">Observation.performer[0]: ${g(E)}
+ext[bodyPosition]: ${g(a.fhirValues["fh-pos"].val)}</pre>
+        `}document.querySelectorAll("[data-case-tab]").forEach(m=>{m.addEventListener("click",()=>{n.activeCaseId=m.getAttribute("data-case-tab"),L()})})}function Q(){let a=document.getElementById("middle-rules-col");if(!a)return;a.innerHTML="";let l=n.side==="fh-left";document.getElementById("bridge-stage")?.classList.toggle("is-swapped",l);for(let h of n.clusters){let v=C(h.id),b=v.filter(S=>y(S)==="both").length,m=v.filter(S=>!!S.aiCandidates?.length).length,k=v.filter(S=>{let _=y(S);return _==="openehr->fhir"||_==="fhir->openehr"}).length,x=document.createElement("div");x.className=`cluster-box ${h.collapsed?"is-collapsed":"is-expanded"}`,x.dataset.clusterId=h.id;let E=document.createElement("div");if(E.className="cluster-head",E.dataset.clusterId=h.id,E.innerHTML=`
+        <span class="port-dot port-left cluster-port-in" data-cluster-port="in" title="Left-side bundled ribbon port"></span>
+        <button type="button" class="cluster-toggle" aria-expanded="${!h.collapsed}" data-toggle-cluster="${h.id}">
+          <span class="chev">${h.collapsed?"\u25B8":"\u25BE"}</span>
+          <strong class="cluster-name">${g(h.name)}</strong>
+          <span class="kind-pill">${g(h.kind)}</span>
         </button>
         <div class="cluster-stats">
-          <span class="stat-pill">${l.length} rules</span>
-          ${p?`<span class="stat-pill stat-ok">${p}\u21C4</span>`:""}
-          ${g?`<span class="stat-pill stat-ai">${g}\u2726</span>`:""}
-          ${_?`<span class="stat-pill stat-uni">${_}\u2192</span>`:""}
+          <span class="stat-pill">${v.length} rules</span>
+          ${b?`<span class="stat-pill stat-ok">${b}\u21C4</span>`:""}
+          ${m?`<span class="stat-pill stat-ai">${m}\u2726</span>`:""}
+          ${k?`<span class="stat-pill stat-uni">${k}${l?"\u2190":"\u2192"}</span>`:""}
         </div>
-        <span class="port-dot port-right cluster-port-out" data-cluster-port="out" title="Bundled FHIR container port"></span>
-      `,A.appendChild(M),!c.collapsed){let I=document.createElement("div");I.className="cluster-children";for(let d of l){let S=o(d);if(n.editingRuleId===d.id){let k=document.createElement("div");k.className=`rule-editor-card ${d.aiDraft?"is-ai":""}`,k.dataset.ruleId=d.id;let B=JSON.stringify(d.json,null,2),_t=f(d);k.innerHTML=`
-              <span class="port-dot port-left rule-port-in" data-rule-port="${d.id}:in"></span>
-              <span class="port-dot port-right rule-port-out" data-rule-port="${d.id}:out"></span>
+        <span class="port-dot port-right cluster-port-out" data-cluster-port="out" title="Right-side bundled ribbon port"></span>
+      `,x.appendChild(E),!h.collapsed){let S=document.createElement("div");S.className="cluster-children";for(let _ of v){let A=y(_),it=T(A,n.side),kt=n.editingRuleId===_.id,M=r(_),f=u(_).length,I=d(_).length,$=w(_),H=l?I>0:f>0,V=l?f>0:I>0;if(kt){let R=document.createElement("div");R.className=`rule-editor-card ${M?"is-ai":""}`,R.dataset.ruleId=_.id;let O=JSON.stringify(p(_),null,2),J=P(_),B=M?`
+              <div class="ai-try-bar">
+                <div class="ai-try-head">
+                  <strong>\u2726 Try Out AI Suggestions (${M.idx+1}/${M.total} active):</strong>
+                  <button type="button" class="btn-accept-ai" data-accept-ai="${_.id}">\u2713 Accept #${M.idx+1}</button>
+                </div>
+                <div class="ai-cand-list">
+                  ${_.aiCandidates.map((q,N)=>`
+                    <button type="button" class="cand-card ${N===M.idx?"active":""}" data-pick-cand="${_.id}:${N}">
+                      <span class="cand-top"><strong>#${N+1} \xB7 ${q.confidence}%</strong> <span>${g(q.shortLabel)}</span></span>
+                      <span class="cand-sub">${g(q.testSummary)}</span>
+                    </button>
+                  `).join("")}
+                </div>
+                <div class="cand-rationale">${g(M.cand.rationale)}</div>
+              </div>
+            `:"";R.innerHTML=`
+              ${H?`<span class="port-dot port-left rule-port-in" data-rule-port="${_.id}:in"></span>`:'<span class="const-pin const-left" title="Manual constant">\u2605</span>'}
+              ${V?`<span class="port-dot port-right rule-port-out" data-rule-port="${_.id}:out"></span>`:'<span class="const-pin const-right" title="Manual constant">\u2605</span>'}
               <div class="editor-head">
                 <div class="editor-title-row">
-                  <span class="dir-badge dir-${S==="both"?"bi":S==="manual"?"manual":"uni"}">${h(S)}</span>
-                  <strong>${u(d.json.name)}</strong>
-                  <span class="layer-pill ${d.layer==="ext"?"layer-ext":"layer-model"}">${d.layer==="ext"?"ext: "+u(d.file):"model: "+u(d.file)}</span>
+                  <span class="dir-badge dir-${A==="both"?"bi":A==="manual"?"manual":"uni"}">${it}</span>
+                  <strong>${g(p(_).name)}</strong>
+                  <span class="layer-pill ${_.layer==="ext"?"layer-ext":"layer-model"}">${_.layer==="ext"?"ext: "+g(_.file):"model: "+g(_.file)}</span>
                 </div>
-                <button type="button" class="btn-shrink" data-shrink-rule="${d.id}" title="Collapse back to minimal chip">\u2715 Shrink to chip</button>
+                <button type="button" class="btn-shrink" data-shrink-rule="${_.id}">\u2715 Shrink to chip</button>
               </div>
-              ${d.aiDraft?`
-                <div class="ai-banner">
-                  <div><strong>\u2726 AI Draft (${d.aiDraft.confidence}% confidence):</strong> ${u(d.aiDraft.rationale)}</div>
-                  <button type="button" class="btn-accept-ai" data-accept-ai="${d.id}">\u2713 Accept Draft</button>
-                </div>
-              `:""}
+              ${B}
               <div class="editor-controls">
                 <div class="seg-group" role="group" aria-label="Rule direction">
-                  <button type="button" class="seg-btn ${S==="both"?"active":""}" data-set-dir="${d.id}:both">\u21C4 Both</button>
-                  <button type="button" class="seg-btn ${S==="openehr->fhir"?"active":""}" data-set-dir="${d.id}:openehr->fhir">\u2192 toFhir</button>
-                  <button type="button" class="seg-btn ${S==="fhir->openehr"?"active":""}" data-set-dir="${d.id}:fhir->openehr">\u2190 toOpenEhr</button>
+                  <button type="button" class="seg-btn ${A==="both"?"active":""}" data-set-dir="${_.id}:both">\u21C4 Both</button>
+                  <button type="button" class="seg-btn ${A==="openehr->fhir"?"active":""}" data-set-dir="${_.id}:openehr->fhir">openEHR \u2192 FHIR</button>
+                  <button type="button" class="seg-btn ${A==="fhir->openehr"?"active":""}" data-set-dir="${_.id}:fhir->openehr">FHIR \u2192 openEHR</button>
                 </div>
                 <div class="seg-group" role="group" aria-label="Target YAML layer">
-                  <button type="button" class="seg-btn ${d.layer==="ext"?"active":""}" data-set-layer="${d.id}:ext">Extension</button>
-                  <button type="button" class="seg-btn ${d.layer==="model"?"active":""}" data-set-layer="${d.id}:model">Base Model</button>
+                  <button type="button" class="seg-btn ${_.layer==="ext"?"active":""}" data-set-layer="${_.id}:ext">Extension</button>
+                  <button type="button" class="seg-btn ${_.layer==="model"?"active":""}" data-set-layer="${_.id}:model">Base Model</button>
                 </div>
               </div>
               <div class="json-label-row">
-                <span>Scoped Rule JSON (<code>#/$defs/mapping</code> \xB7 <code>${u(d.yamlPath)}</code>)</span>
-                <span id="json-status-${d.id}" class="schema-ok">JSON Schema Valid \u2713</span>
+                <span>Scoped Rule JSON (<code>#/$defs/mapping</code> \xB7 <code>${g(_.yamlPath)}</code>)</span>
+                <span id="json-status-${_.id}" class="schema-ok">JSON Schema Valid \u2713</span>
               </div>
-              <textarea class="scoped-json-input" id="json-input-${d.id}" spellcheck="false" aria-label="Scoped MappingRule JSON editor">${u(B)}</textarea>
+              <textarea class="scoped-json-input" id="json-input-${_.id}" spellcheck="false" aria-label="Scoped MappingRule JSON editor">${g(O)}</textarea>
               <div class="editor-actions">
-                <button type="button" class="btn-apply" data-apply-json="${d.id}">Apply JSON \u2192 YAML CST</button>
-                <span class="dt-pill">${u(d.datatypePair)}</span>
+                <button type="button" class="btn-apply" data-apply-json="${_.id}">Apply JSON \u2192 YAML CST</button>
+                <span class="dt-pill">${g(_.datatypePair)}</span>
               </div>
               <div class="yaml-cst-box">
-                <div class="yaml-cst-head">Resulting <code>@fhirconnect/model/edit</code> CST Patch (<code>${u(d.file)}</code>)</div>
-                <pre class="yaml-cst-pre" id="yaml-cst-${d.id}">${u(_t)}</pre>
+                <div class="yaml-cst-head">Resulting <code>@fhirconnect/model/edit</code> CST Patch (<code>${g(_.file)}</code>)</div>
+                <pre class="yaml-cst-pre" id="yaml-cst-${_.id}">${g(J)}</pre>
               </div>
-            `,I.appendChild(k)}else if(n.preset==="cards"){let k=document.createElement("div");k.className=`rule-summary-card ${d.aiDraft?"is-ai":""}`,k.dataset.ruleId=d.id;let B=!!d.oeId;k.innerHTML=`
-              ${B?`<span class="port-dot port-left rule-port-in" data-rule-port="${d.id}:in"></span>`:'<span class="const-pin" title="Constant / manual rule">\u2605</span>'}
-              <span class="port-dot port-right rule-port-out" data-rule-port="${d.id}:out"></span>
+            `,S.appendChild(R)}else if(n.preset==="cards"){let R=document.createElement("div");R.className=`rule-summary-card ${M?"is-ai":""} ${$?"is-skipped-chip":""}`,R.dataset.ruleId=_.id;let O=p(_);R.innerHTML=`
+              ${H?`<span class="port-dot port-left rule-port-in" data-rule-port="${_.id}:in"></span>`:'<span class="const-pin const-left">\u2605</span>'}
+              ${V?`<span class="port-dot port-right rule-port-out" data-rule-port="${_.id}:out"></span>`:'<span class="const-pin const-right">\u2605</span>'}
               <div class="sum-head">
-                <span class="dir-badge dir-${S==="both"?"bi":S==="manual"?"manual":"uni"}">${h(S)}</span>
-                <strong>${u(d.json.name)}</strong>
-                ${d.aiDraft?`<span class="ai-pill">\u2726 ${d.aiDraft.confidence}%</span>`:""}
-                <span class="layer-pill ${d.layer==="ext"?"layer-ext":"layer-model"}">${d.layer==="ext"?"ext":"model"}</span>
-                <button type="button" class="btn-json" data-edit-rule="${d.id}">{ } JSON</button>
+                <span class="dir-badge dir-${A==="both"?"bi":A==="manual"?"manual":"uni"}">${it}</span>
+                <strong>${g(O.name)}</strong>
+                ${M?`<span class="ai-pill">\u2726 ${M.idx+1}/${M.total} \xB7 ${M.cand.confidence}%</span>`:""}
+                <span class="layer-pill ${_.layer==="ext"?"layer-ext":"layer-model"}">${_.layer==="ext"?"ext":"model"}</span>
+                <button type="button" class="btn-json" data-edit-rule="${_.id}">{ } JSON</button>
               </div>
               <div class="sum-paths">
-                <code>${u(d.json.with?.openehr||"(manual constant)")}</code>
-                <span>\u2192</span>
-                <code>${u(d.json.with?.fhir||d.json.manual?.[0]?.fhir||"")}</code>
+                <code>${g(O.with?.openehr||(O.followedBy?"2 paths (protocol + composer)":"(manual constant)"))}</code>
+                <span>\u21C4</span>
+                <code>${g(O.with?.fhir||O.followedBy?.mappings?.[0]?.with?.fhir||O.manual?.[0]?.fhir||"")}</code>
               </div>
-            `,I.appendChild(k)}else{let k=document.createElement("div");k.className=`rule-chip ${d.aiDraft?"is-ai":""} ${S==="openehr->fhir"||S==="fhir->openehr"?"is-uni":""}`,k.dataset.ruleId=d.id;let B=!!d.oeId;k.innerHTML=`
-              ${B?`<span class="port-dot port-left rule-port-in" data-rule-port="${d.id}:in"></span>`:'<span class="const-pin" title="Manual constant">\u2605</span>'}
-              <button type="button" class="chip-main" data-edit-rule="${d.id}" title="Click to expand Scoped JSON Editor for ${u(d.json.name)}">
-                <span class="dir-badge dir-${S==="both"?"bi":S==="manual"?"manual":"uni"}">${h(S)}</span>
-                <span class="chip-name">${u(d.json.name)}</span>
-                ${d.aiDraft?`<span class="ai-pill">\u2726 ${d.aiDraft.confidence}%</span>`:""}
-                <span class="chip-meta">${u(d.datatypeLabel)}</span>
-                <span class="layer-pill ${d.layer==="ext"?"layer-ext":"layer-model"}">${d.layer==="ext"?"ext":"mod"}</span>
+            `,S.appendChild(R)}else{let R=document.createElement("div");R.className=`rule-chip ${M?"is-ai":""} ${$?"is-skipped-chip":""}`,R.dataset.ruleId=_.id,R.innerHTML=`
+              ${H?`<span class="port-dot port-left rule-port-in" data-rule-port="${_.id}:in"></span>`:'<span class="const-pin const-left" title="Manual constant">\u2605</span>'}
+              <button type="button" class="chip-main" data-edit-rule="${_.id}" title="Click to expand Scoped JSON Editor">
+                <span class="dir-badge dir-${A==="both"?"bi":A==="manual"?"manual":"uni"}">${it}</span>
+                <span class="chip-name">${g(p(_).name)}</span>
+                ${$?'<span class="skip-pill">skipped</span>':""}
               </button>
-              <button type="button" class="btn-json-mini" data-edit-rule="${d.id}" title="Open Scoped JSON Editor">{ }</button>
-              <span class="port-dot port-right rule-port-out" data-rule-port="${d.id}:out"></span>
-            `,I.appendChild(k)}}A.appendChild(I)}a.appendChild(A)}v()}}function v(){document.querySelectorAll("[data-toggle-cluster]").forEach(a=>{a.addEventListener("click",()=>{let c=a.getAttribute("data-toggle-cluster"),l=n.clusters.find(p=>p.id===c);l&&(l.collapsed=!l.collapsed,l.collapsed&&n.editingRuleId&&n.rules.find(g=>g.id===n.editingRuleId)?.clusterId===c&&(n.editingRuleId=null),E())})}),document.querySelectorAll("[data-edit-rule]").forEach(a=>{a.addEventListener("click",()=>{let c=a.getAttribute("data-edit-rule");n.editingRuleId=n.editingRuleId===c?null:c,i=null;let l=n.rules.find(p=>p.id===c);if(l){let p=n.clusters.find(g=>g.id===l.clusterId);p&&(p.collapsed=!1),s=f(l)}E()})}),document.querySelectorAll("[data-shrink-rule]").forEach(a=>{a.addEventListener("click",()=>{n.editingRuleId=null,E()})}),document.querySelectorAll("[data-accept-ai]").forEach(a=>{a.addEventListener("click",()=>{let c=a.getAttribute("data-accept-ai"),l=n.rules.find(p=>p.id===c);l&&(l.aiDraft=null,s=f(l),E())})}),document.querySelectorAll("[data-set-dir]").forEach(a=>{a.addEventListener("click",()=>{let[c,l]=a.getAttribute("data-set-dir").split(":"),p=n.rules.find(g=>g.id===c);p&&(l==="both"?delete p.json.unidirectional:p.json.unidirectional=l,p.direction=l,s=f(p),E())})}),document.querySelectorAll("[data-set-layer]").forEach(a=>{a.addEventListener("click",()=>{let[c,l]=a.getAttribute("data-set-layer").split(":"),p=n.rules.find(g=>g.id===c);p&&(p.layer=l,l==="ext"?(p.file="KDS_vitalsigns.yml",p.json.extension||(p.json.extension="overwrite")):(p.file="blood_pressure.v2.yml",delete p.json.extension,delete p.json.appendTo),s=f(p),E())})}),document.querySelectorAll("[data-apply-json]").forEach(a=>{a.addEventListener("click",()=>{let c=a.getAttribute("data-apply-json"),l=n.rules.find(_=>_.id===c),p=document.getElementById(`json-input-${c}`),g=document.getElementById(`json-status-${c}`);if(!(!l||!p))try{let _=JSON.parse(p.value);if(!_||typeof _!="object"||typeof _.name!="string")throw new Error("MappingRule JSON requires a string `name`");l.json=_,l.layer=_.extension?"ext":"model",l.direction=o(l),s=f(l),i=null,E()}catch(_){i=_.message,g&&(g.textContent=`\u2715 ${_.message}`,g.className="schema-err")}})}),document.querySelectorAll("[data-rule-id]").forEach(a=>{let c=a.getAttribute("data-rule-id");a.addEventListener("mouseenter",()=>x({kind:"rule",id:c})),a.addEventListener("mouseleave",()=>x(null))}),document.querySelectorAll(".cluster-box.is-collapsed .cluster-head").forEach(a=>{let c=a.getAttribute("data-cluster-id");a.addEventListener("mouseenter",()=>x({kind:"cluster",id:c})),a.addEventListener("mouseleave",()=>x(null))})}function x(a){n.hoveredId=a,$()}function $(){let a=n.hoveredId,c=W("#d3-wires");if(document.querySelectorAll(".tile-row, .container-box").forEach(_=>{_.classList.remove("is-hl","is-dim")}),document.querySelectorAll(".rule-chip, .rule-editor-card, .rule-summary-card, .cluster-box.is-collapsed").forEach(_=>{_.classList.remove("is-hl","is-dim")}),!a){c.selectAll("path.wire-path").classed("wire-hl",!1).classed("wire-dim",!1);return}let l=new Set,p=new Set,g=new Set;if(a.kind==="rule"){let _=n.rules.find(A=>A.id===a.id);_&&(l.add(_.id),_.oeId&&g.add(_.oeId),_.fhId&&g.add(_.fhId))}else if(a.kind==="cluster"){let _=n.clusters.find(A=>A.id===a.id);_&&(p.add(_.id),g.add(_.openehrContainer),g.add(_.fhirContainer))}else if(a.kind==="node"){g.add(a.id);for(let _ of n.rules)if(_.oeId===a.id||_.fhId===a.id){let A=n.clusters.find(M=>M.id===_.clusterId);A?.collapsed?(p.add(A.id),g.add(A.openehrContainer),g.add(A.fhirContainer)):(l.add(_.id),_.oeId&&g.add(_.oeId),_.fhId&&g.add(_.fhId))}for(let _ of n.clusters)(_.openehrContainer===a.id||_.fhirContainer===a.id)&&(p.add(_.id),g.add(_.openehrContainer),g.add(_.fhirContainer))}for(let _ of g)document.getElementById(_)?.classList.add("is-hl");for(let _ of l)document.querySelector(`[data-rule-id="${_}"]`)?.classList.add("is-hl");for(let _ of p)document.querySelector(`.cluster-box[data-cluster-id="${_}"]`)?.classList.add("is-hl");c.selectAll("path.wire-path").each(function(_){let A=_.kind==="rule"&&l.has(_.ruleId)||_.kind==="bundle"&&p.has(_.clusterId);W(this).classed("wire-hl",A).classed("wire-dim",!A)})}function C(){let a=document.getElementById("bridge-stage"),c=document.getElementById("d3-wires");if(!a||!c)return;let l=a.getBoundingClientRect(),p=Math.max(a.scrollWidth,l.width),g=Math.max(a.scrollHeight,l.height);c.setAttribute("viewBox",`0 0 ${p} ${g}`),c.setAttribute("width",String(p)),c.setAttribute("height",String(g));let _=m=>{let T=m.getBoundingClientRect();return[T.right-l.left,T.top-l.top+T.height/2]},A=m=>{let T=m.getBoundingClientRect();return[T.left-l.left,T.top-l.top+T.height/2]},M=m=>{let T=m.getBoundingClientRect();return[T.left-l.left+T.width/2,T.top-l.top+T.height/2]},I=m=>{let T=m.getBoundingClientRect(),w=(m.querySelector(".container-head")||m).getBoundingClientRect();return[T.right-l.left,w.top-l.top+w.height/2]},d=m=>{let T=m.getBoundingClientRect(),w=(m.querySelector(".container-head")||m).getBoundingClientRect();return[T.left-l.left,w.top-l.top+w.height/2]},S=[],F=qt();for(let m of n.clusters){let T=r(m.id);if(m.collapsed){let w=document.getElementById(m.openehrContainer),H=document.getElementById(m.fhirContainer),X=document.querySelector(`.cluster-box[data-cluster-id="${m.id}"]`),Q=X?.querySelector('[data-cluster-port="in"]'),z=X?.querySelector('[data-cluster-port="out"]');if(w&&Q){let q=I(w),V=M(Q);S.push({id:`bundle-${m.id}-L`,kind:"bundle",clusterId:m.id,side:"left",ai:T.some(L=>!!L.aiDraft),dir:"both",count:T.length,d:F({source:q,target:V})})}if(H&&z){let q=M(z),V=d(H);S.push({id:`bundle-${m.id}-R`,kind:"bundle",clusterId:m.id,side:"right",ai:T.some(L=>!!L.aiDraft),dir:"both",count:T.length,d:F({source:q,target:V})})}}else for(let w of T){let H=o(w),X=n.editingRuleId===w.id,Q=document.querySelector(`[data-rule-port="${w.id}:in"]`),z=document.querySelector(`[data-rule-port="${w.id}:out"]`),q=w.oeId?document.getElementById(w.oeId):null,V=w.fhId?document.getElementById(w.fhId):null;if(q&&Q){let L=_(q),tt=M(Q);S.push({id:`rule-${w.id}-L`,kind:"rule",ruleId:w.id,side:"left",ai:!!w.aiDraft,editing:X,dir:H,d:F({source:L,target:tt})})}if(V&&z){let L=M(z),tt=A(V);S.push({id:`rule-${w.id}-R`,kind:"rule",ruleId:w.id,side:"right",ai:!!w.aiDraft,editing:X,dir:H,d:F({source:L,target:tt})})}}}W(c).select("g.wires-layer").selectAll("path.wire-path").data(S,m=>m.id).join(m=>m.append("path").attr("class","wire-path"),m=>m,m=>m.remove()).attr("d",m=>m.d).attr("fill","none").attr("stroke",m=>m.ai?"url(#grad-ai)":m.side==="left"?"url(#grad-oe)":"url(#grad-fh)").attr("stroke-width",m=>m.kind==="bundle"?4.5:m.editing?2.8:1.85).attr("stroke-dasharray",m=>m.dir==="openehr->fhir"||m.dir==="fhir->openehr"?"6 4":m.ai&&m.kind==="rule"?"4 3":null).attr("stroke-linecap","round").attr("opacity",m=>m.kind==="bundle"?.82:m.editing?.98:.78).attr("marker-end",m=>m.dir==="openehr->fhir"&&m.side==="right"?"url(#arrow-fh)":null).attr("marker-start",m=>m.dir==="fhir->openehr"&&m.side==="left"?"url(#arrow-oe)":null),$()}function O(){document.querySelectorAll("[data-preset]").forEach(c=>{let l=c.getAttribute("data-preset"),p=l==="scoped-json"&&!!n.editingRuleId||!n.editingRuleId&&l===n.preset;c.setAttribute("aria-pressed",p?"true":"false")});let a=document.getElementById("footer-yaml-status");if(a){let c=n.editingRuleId?`Editing scoped JSON: ${n.editingRuleId}`:`Preset: ${n.preset} \xB7 Hover any tile/chip to trace`;a.textContent=c}}function E(){b(),O(),requestAnimationFrame(()=>C())}document.querySelectorAll("[data-preset]").forEach(a=>{a.addEventListener("click",()=>{y(a.getAttribute("data-preset"),!0)})}),document.querySelectorAll(".tile-row, .container-box").forEach(a=>{a.addEventListener("mouseenter",c=>{c.stopPropagation(),x({kind:"node",id:a.id})}),a.addEventListener("mouseleave",()=>x(null)),a.addEventListener("click",c=>{if(a.classList.contains("tile-row")){c.stopPropagation();let l=n.rules.find(p=>p.oeId===a.id||p.fhId===a.id);if(l){let p=n.clusters.find(g=>g.id===l.clusterId);p&&(p.collapsed=!1),n.editingRuleId=l.id,E()}}})});let N=document.getElementById("bridge-stage");return N&&typeof ResizeObserver<"u"&&new ResizeObserver(()=>requestAnimationFrame(C)).observe(N),window.addEventListener("resize",()=>requestAnimationFrame(C)),N?.addEventListener("transitionrun",()=>{let a=0,c=()=>{C(),++a<24&&requestAnimationFrame(c)};requestAnimationFrame(c)}),window.__altA2Debug={applyPreset:y,openRuleEditor:a=>{let c=n.rules.find(l=>l.id===a);if(c){let l=n.clusters.find(p=>p.id===c.clusterId);l&&(l.collapsed=!1)}n.editingRuleId=a,E()},setHover:x,renderWires:C,getState:()=>n},E(),window.__altA2Debug}typeof document<"u"&&(document.readyState==="loading"?document.addEventListener("DOMContentLoaded",()=>Qt()):Qt());})();
+              ${M?`
+                <span class="ai-stepper" title="Cycle AI suggestions to try them out before accepting">
+                  <button type="button" class="step-btn" data-step-cand="${_.id}:-1" aria-label="Previous AI suggestion">\u25C0</button>
+                  <span class="step-label">\u2726 ${M.idx+1}/${M.total} \xB7 ${M.cand.confidence}%</span>
+                  <button type="button" class="step-btn" data-step-cand="${_.id}:1" aria-label="Next AI suggestion">\u25B6</button>
+                </span>
+                <button type="button" class="btn-accept-mini" data-accept-ai="${_.id}" title="Accept candidate #${M.idx+1}">\u2713</button>
+              `:`
+                <span class="chip-meta">${g(_.datatypeLabel)}</span>
+                <span class="layer-pill ${_.layer==="ext"?"layer-ext":"layer-model"}">${_.layer==="ext"?"ext":"mod"}</span>
+              `}
+              <button type="button" class="btn-json-mini" data-edit-rule="${_.id}" title="Open Scoped JSON Editor">{ }</button>
+              ${V?`<span class="port-dot port-right rule-port-out" data-rule-port="${_.id}:out"></span>`:'<span class="const-pin const-right" title="Manual constant">\u2605</span>'}
+            `,S.appendChild(R)}}x.appendChild(S)}a.appendChild(x)}Y()}function Y(){document.querySelectorAll("[data-toggle-cluster]").forEach(a=>{a.addEventListener("click",()=>{let l=a.getAttribute("data-toggle-cluster"),c=n.clusters.find(h=>h.id===l);c&&(c.collapsed=!c.collapsed,c.collapsed&&n.editingRuleId&&n.rules.find(v=>v.id===n.editingRuleId)?.clusterId===l&&(n.editingRuleId=null),L())})}),document.querySelectorAll("[data-edit-rule]").forEach(a=>{a.addEventListener("click",()=>{let l=a.getAttribute("data-edit-rule");n.editingRuleId=n.editingRuleId===l?null:l;let c=n.rules.find(h=>h.id===l);if(c){let h=n.clusters.find(v=>v.id===c.clusterId);h&&(h.collapsed=!1)}L()})}),document.querySelectorAll("[data-shrink-rule]").forEach(a=>{a.addEventListener("click",()=>{n.editingRuleId=null,L()})}),document.querySelectorAll("[data-step-cand]").forEach(a=>{a.addEventListener("click",l=>{l.stopPropagation();let[c,h]=a.getAttribute("data-step-cand").split(":"),v=n.rules.find(m=>m.id===c);if(!v?.aiCandidates?.length)return;let b=v.aiCandidates.length;v.activeCandidateIdx=((v.activeCandidateIdx??0)+Number(h)+b)%b,L()})}),document.querySelectorAll("[data-pick-cand]").forEach(a=>{a.addEventListener("click",()=>{let[l,c]=a.getAttribute("data-pick-cand").split(":"),h=n.rules.find(v=>v.id===l);h?.aiCandidates?.length&&(h.activeCandidateIdx=Number(c),L())})}),document.querySelectorAll("[data-accept-ai]").forEach(a=>{a.addEventListener("click",l=>{l.stopPropagation();let c=a.getAttribute("data-accept-ai"),h=n.rules.find(b=>b.id===c);if(!h)return;let v=r(h);v&&(h.json=JSON.parse(JSON.stringify(v.cand.json)),h.oeIds=[...v.cand.oeIds],h.fhIds=[...v.cand.fhIds]),delete h.aiCandidates,delete h.activeCandidateIdx,L()})}),document.querySelectorAll("[data-set-dir]").forEach(a=>{a.addEventListener("click",()=>{let[l,c]=a.getAttribute("data-set-dir").split(":"),h=n.rules.find(b=>b.id===l);if(!h)return;let v=p(h);c==="both"?delete v.unidirectional:v.unidirectional=c,h.direction=c,L()})}),document.querySelectorAll("[data-set-layer]").forEach(a=>{a.addEventListener("click",()=>{let[l,c]=a.getAttribute("data-set-layer").split(":"),h=n.rules.find(b=>b.id===l);if(!h)return;let v=p(h);h.layer=c,c==="ext"?(h.file="KDS_vitalsigns.yml",v.extension||(v.extension="overwrite")):(h.file="blood_pressure.v2.yml",delete v.extension,delete v.appendTo),L()})}),document.querySelectorAll("[data-apply-json]").forEach(a=>{a.addEventListener("click",()=>{let l=a.getAttribute("data-apply-json"),c=n.rules.find(b=>b.id===l),h=document.getElementById(`json-input-${l}`),v=document.getElementById(`json-status-${l}`);if(!(!c||!h))try{let b=JSON.parse(h.value);if(!b||typeof b!="object"||typeof b.name!="string")throw new Error("MappingRule JSON requires a string `name`");let m=r(c);m?m.cand.json=b:c.json=b,c.layer=b.extension?"ext":"model",c.direction=y(c),L()}catch(b){v&&(v.textContent=`\u2715 ${b.message}`,v.className="schema-err")}})}),document.querySelectorAll("[data-rule-id]").forEach(a=>{let l=a.getAttribute("data-rule-id");a.addEventListener("mouseenter",()=>D({kind:"rule",id:l})),a.addEventListener("mouseleave",()=>D(null))}),document.querySelectorAll(".cluster-box.is-collapsed .cluster-head").forEach(a=>{let l=a.getAttribute("data-cluster-id");a.addEventListener("mouseenter",()=>D({kind:"cluster",id:l})),a.addEventListener("mouseleave",()=>D(null))})}function D(a){n.hoveredId=a,X()}function X(){let a=n.hoveredId,l=at("#d3-wires");if(document.querySelectorAll(".tile-row, .container-box, .rule-chip, .rule-editor-card, .rule-summary-card, .cluster-box.is-collapsed").forEach(m=>{m.classList.remove("is-hl")}),!a){l.selectAll("path.wire-path").classed("wire-hl",!1).classed("wire-dim",!1);return}let c=new Set,h=new Set,v=new Set,b=m=>{h.add(m);for(let k of C(m)){for(let x of u(k)){let E=i[x];E&&v.add(E)}for(let x of d(k)){let E=i[x];E&&v.add(E)}}};if(a.kind==="rule"){let m=n.rules.find(k=>k.id===a.id);m&&(c.add(m.id),u(m).forEach(k=>v.add(k)),d(m).forEach(k=>v.add(k)))}else if(a.kind==="cluster")b(a.id);else if(a.kind==="node"){v.add(a.id);for(let m of n.rules){let k=u(m),x=d(m);if(k.includes(a.id)||x.includes(a.id)){let E=n.clusters.find(S=>S.id===m.clusterId);E?.collapsed?b(E.id):(c.add(m.id),k.forEach(S=>v.add(S)),x.forEach(S=>v.add(S)))}}for(let m of n.clusters){if(!m.collapsed)continue;C(m.id).some(E=>[...u(E),...d(E)].some(S=>i[S]===a.id))&&b(m.id)}}for(let m of v)document.getElementById(m)?.classList.add("is-hl");for(let m of c)document.querySelector(`[data-rule-id="${m}"]`)?.classList.add("is-hl");for(let m of h)document.querySelector(`.cluster-box[data-cluster-id="${m}"]`)?.classList.add("is-hl");l.selectAll("path.wire-path").each(function(m){let k=m.kind==="rule"&&c.has(m.ruleId)||m.kind==="bundle"&&h.has(m.clusterId);at(this).classed("wire-hl",k).classed("wire-dim",!k)})}function et(){let a=document.getElementById("bridge-stage"),l=document.getElementById("d3-wires");if(!a||!l)return;let c=n.side==="fh-left",h=a.getBoundingClientRect(),v=Math.max(a.scrollWidth,h.width),b=Math.max(a.scrollHeight,h.height);l.setAttribute("viewBox",`0 0 ${v} ${b}`),l.setAttribute("width",String(v)),l.setAttribute("height",String(b));let m=f=>{let I=f.getBoundingClientRect();return[I.right-h.left,I.top-h.top+I.height/2]},k=f=>{let I=f.getBoundingClientRect();return[I.left-h.left,I.top-h.top+I.height/2]},x=f=>{let I=f.getBoundingClientRect();return[I.left-h.left+I.width/2,I.top-h.top+I.height/2]},E=f=>{let I=f.getBoundingClientRect(),$=(f.querySelector(".container-head")||f).getBoundingClientRect();return[I.right-h.left,$.top-h.top+$.height/2]},S=f=>{let I=f.getBoundingClientRect(),$=(f.querySelector(".container-head")||f).getBoundingClientRect();return[I.left-h.left,$.top-h.top+$.height/2]},_=[],A=Kt();for(let f of n.clusters){let I=C(f.id);if(f.collapsed){let $=document.querySelector(`.cluster-box[data-cluster-id="${f.id}"]`),H=$?.querySelector('[data-cluster-port="in"]'),V=$?.querySelector('[data-cluster-port="out"]'),R=new Map,O=new Map;for(let B of I){for(let q of u(B)){let N=i[q];N&&R.set(N,(R.get(N)||0)+1)}for(let q of d(B)){let N=i[q];N&&O.set(N,(O.get(N)||0)+1)}}let J=I.some(B=>!!B.aiCandidates?.length);for(let[B,q]of R.entries()){let N=document.getElementById(B);N&&(!c&&H?_.push({id:`bundle-${f.id}-oe-${B}`,kind:"bundle",clusterId:f.id,side:"left",modelSide:"oe",ai:J,count:q,dir:"both",d:A({source:E(N),target:x(H)})}):c&&V&&_.push({id:`bundle-${f.id}-oe-${B}`,kind:"bundle",clusterId:f.id,side:"right",modelSide:"oe",ai:J,count:q,dir:"both",d:A({source:x(V),target:S(N)})}))}for(let[B,q]of O.entries()){let N=document.getElementById(B);N&&(!c&&V?_.push({id:`bundle-${f.id}-fh-${B}`,kind:"bundle",clusterId:f.id,side:"right",modelSide:"fh",ai:J,count:q,dir:"both",d:A({source:x(V),target:S(N)})}):c&&H&&_.push({id:`bundle-${f.id}-fh-${B}`,kind:"bundle",clusterId:f.id,side:"left",modelSide:"fh",ai:J,count:q,dir:"both",d:A({source:E(N),target:x(H)})}))}}else for(let $ of I){let H=y($),V=n.editingRuleId===$.id,R=!!$.aiCandidates?.length,O=w($),J=document.querySelector(`[data-rule-port="${$.id}:in"]`),B=document.querySelector(`[data-rule-port="${$.id}:out"]`),q=u($),N=d($);for(let Z of q){let U=document.getElementById(Z);U&&(!c&&J?_.push({id:`rule-${$.id}-oe-${Z}`,kind:"rule",ruleId:$.id,side:"left",modelSide:"oe",ai:R,skipped:O,editing:V,dir:H,d:A({source:m(U),target:x(J)})}):c&&B&&_.push({id:`rule-${$.id}-oe-${Z}`,kind:"rule",ruleId:$.id,side:"right",modelSide:"oe",ai:R,skipped:O,editing:V,dir:H,d:A({source:x(B),target:k(U)})}))}for(let Z of N){let U=document.getElementById(Z);U&&(!c&&B?_.push({id:`rule-${$.id}-fh-${Z}`,kind:"rule",ruleId:$.id,side:"right",modelSide:"fh",ai:R,skipped:O,editing:V,dir:H,d:A({source:x(B),target:k(U)})}):c&&J&&_.push({id:`rule-${$.id}-fh-${Z}`,kind:"rule",ruleId:$.id,side:"left",modelSide:"fh",ai:R,skipped:O,editing:V,dir:H,d:A({source:m(U),target:x(J)})}))}}}at(l).select("g.wires-layer").selectAll("path.wire-path").data(_,f=>f.id).join(f=>f.append("path").attr("class","wire-path"),f=>f,f=>f.remove()).attr("d",f=>f.d).attr("fill","none").attr("stroke",f=>f.skipped?"#94a3b8":f.ai?"url(#grad-ai)":f.modelSide==="oe"?f.side==="left"?"url(#grad-oe)":"url(#grad-oe-rev)":f.side==="right"?"url(#grad-fh)":"url(#grad-fh-rev)").attr("stroke-width",f=>f.kind==="bundle"?Math.min(5.2,2.2+f.count*.65):f.editing?2.7:1.85).attr("stroke-dasharray",f=>f.skipped?"2 5":f.dir==="openehr->fhir"||f.dir==="fhir->openehr"?"6 4":f.ai&&f.kind==="rule"?"4 3":null).attr("stroke-linecap","round").attr("opacity",f=>f.skipped?.42:f.kind==="bundle"?.84:f.editing?.98:.78).attr("marker-end",f=>f.skipped?null:f.dir==="openehr->fhir"&&f.modelSide==="fh"&&f.side==="right"?"url(#arrow-fh-R)":f.dir==="fhir->openehr"&&f.modelSide==="oe"&&f.side==="right"?"url(#arrow-oe-R)":null).attr("marker-start",f=>f.skipped?null:f.dir==="openehr->fhir"&&f.modelSide==="fh"&&f.side==="left"?"url(#arrow-fh-L)":f.dir==="fhir->openehr"&&f.modelSide==="oe"&&f.side==="left"?"url(#arrow-oe-L)":null),X()}function ne(){document.querySelectorAll("[data-preset]").forEach(c=>{let h=c.getAttribute("data-preset"),v=h==="scoped-json"&&!!n.editingRuleId||!n.editingRuleId&&h===n.preset;c.setAttribute("aria-pressed",v?"true":"false")}),document.querySelectorAll("[data-col-view]").forEach(c=>{c.setAttribute("aria-pressed",c.getAttribute("data-col-view")===n.colView?"true":"false")});let a=document.getElementById("btn-swap-sides");if(a){a.setAttribute("aria-pressed",n.side==="fh-left"?"true":"false");let c=document.getElementById("swap-sides-label");c&&(c.textContent=n.side==="oe-left"?"openEHR \u2223 FHIR":"FHIR \u2223 openEHR")}let l=document.getElementById("footer-yaml-status");if(l){let c=o();l.textContent=n.editingRuleId?`Editing ${n.editingRuleId} \xB7 ${n.side==="oe-left"?"openEHR \u2223 FHIR":"FHIR \u2223 openEHR"} \xB7 ${c.shortLabel}`:`${n.side==="oe-left"?"openEHR \u2223 FHIR":"FHIR \u2223 openEHR"} \xB7 View: ${n.colView} \xB7 ${c.directionBadge}`}}function L(){W(),Q(),ne(),requestAnimationFrame(()=>et())}document.querySelectorAll("[data-preset]").forEach(a=>{a.addEventListener("click",()=>K(a.getAttribute("data-preset"),!0))}),document.querySelectorAll("[data-col-view]").forEach(a=>{a.addEventListener("click",()=>{n.colView=a.getAttribute("data-col-view"),L()})}),document.getElementById("btn-swap-sides")?.addEventListener("click",()=>{n.side=n.side==="oe-left"?"fh-left":"oe-left",L()}),document.querySelectorAll(".tile-row, .container-box").forEach(a=>{a.addEventListener("mouseenter",l=>{l.stopPropagation(),D({kind:"node",id:a.id})}),a.addEventListener("mouseleave",()=>D(null)),a.addEventListener("click",l=>{if(a.classList.contains("tile-row")){l.stopPropagation();let c=n.rules.find(h=>u(h).includes(a.id)||d(h).includes(a.id));if(c){let h=n.clusters.find(v=>v.id===c.clusterId);h&&(h.collapsed=!1),n.editingRuleId=c.id,L()}}})});let ct=document.getElementById("bridge-stage");return ct&&typeof ResizeObserver<"u"&&new ResizeObserver(()=>requestAnimationFrame(et)).observe(ct),window.addEventListener("resize",()=>requestAnimationFrame(et)),ct?.addEventListener("transitionrun",()=>{let a=0,l=()=>{et(),++a<24&&requestAnimationFrame(l)};requestAnimationFrame(l)}),window.__altA2Debug={applyPreset:K,setSide:a=>{n.side=a,L()},setColView:a=>{n.colView=a,L()},setTestCase:a=>{n.activeCaseId=a,L()},selectCandidate:(a,l)=>{let c=n.rules.find(h=>h.id===a);c?.aiCandidates?.length&&(c.activeCandidateIdx=l,L())},openRuleEditor:a=>{let l=n.rules.find(c=>c.id===a);if(l){let c=n.clusters.find(h=>h.id===l.clusterId);c&&(c.collapsed=!1)}n.editingRuleId=a,L()},setHover:D,renderWires:et,getState:()=>n},L(),window.__altA2Debug}typeof document<"u"&&(document.readyState==="loading"?document.addEventListener("DOMContentLoaded",()=>ee()):ee());})();
 </script>
 </body>
 </html>
