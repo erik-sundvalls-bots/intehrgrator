@@ -20,7 +20,11 @@ import {
   isEventFamilyType,
   isItemStructureFamilyType,
 } from "./blocks/rm_blocks.ts";
-import { isGenericValueBlockType, isSchemaStructureBlock } from "./blocks/target_blocks.ts";
+import {
+  ensureSchemaStructureType,
+  isGenericValueBlockType,
+  isSchemaStructureBlock,
+} from "./blocks/target_blocks.ts";
 import { registerSchemaBlocksFromSkeleton } from "./schema_blocks.ts";
 import { ensureStockBlocklyMessages } from "./stock_messages.ts";
 import { TERM_PICK_BLOCK_TYPE } from "./blocks/term_pick.ts";
@@ -76,6 +80,20 @@ import {
   INSTANCE_ENCODING_FIELD,
   parseInstanceEncoding,
 } from "../core/output/instance_encoding.ts";
+import { extraStateOf, xmlName, xmlTagName } from "./go_template_codegen.ts";
+import {
+  XML_ATTRIBUTES_INPUT,
+  XML_ATTRIBUTE_TYPE,
+  XML_CDATA_TYPE,
+  XML_CHILDREN_INPUT,
+  XML_DOCUMENT_TYPE,
+  XML_ELEMENT_TYPE,
+  XML_ROOT_INPUT,
+  XML_TEXT_INPUT,
+  XML_TEXT_TYPE,
+  xmlDeclarationLine,
+  type XmlNamespaceDecl,
+} from "../core/xml_shape.ts";
 
 const STATEMENT_INPUT_TYPE = 3;
 
@@ -118,6 +136,7 @@ export function generateTypeScriptFromBlocklyState(
     runWithoutBlocklyEvents(() => {
       ensureStockBlocklyMessages();
       if (skeleton?.length) registerSchemaBlocksFromSkeleton(skeleton);
+      prepareSnapshotForLoad(snapshot);
       Blockly.serialization.workspaces.load(snapshot, workspace);
       generated = generateTypeScriptFromWorkspace(workspace, model, webTemplateJson, skeleton);
     });
@@ -127,6 +146,69 @@ export function generateTypeScriptFromBlocklyState(
     return null;
   } finally {
     workspace.dispose();
+  }
+}
+
+const STATEMENT_CHILD_TYPES = new Set([
+  "for_each_list",
+  "include_when",
+  "controls_if",
+  XML_ELEMENT_TYPE,
+  XML_DOCUMENT_TYPE,
+  XML_ATTRIBUTE_TYPE,
+  "composition",
+  "element",
+  "target_structure",
+]);
+
+function prepareSnapshotForLoad(snapshot: Record<string, unknown>): void {
+  const visit = (node: unknown, asValue: boolean): void => {
+    if (!node || typeof node !== "object") return;
+    const block = node as {
+      type?: unknown;
+      extraState?: Record<string, unknown>;
+      inputs?: Record<string, { block?: unknown; shadow?: unknown }>;
+      next?: { block?: unknown; shadow?: unknown };
+    };
+    if (typeof block.type === "string" && block.type.startsWith("schema_")) {
+      ensureSchemaStructureType(block.type);
+      if (!block.extraState) {
+        const fields: Array<
+          { name: string; kind: "value" | "statement"; check: null; slotId: string }
+        > = [];
+        for (const [inputName, conn] of Object.entries(block.inputs ?? {})) {
+          if (!inputName.startsWith("TARGET_") && !inputName.startsWith("SCHEMA_OPT_")) continue;
+          const child = conn?.block as { type?: unknown; next?: unknown } | undefined;
+          const childType = typeof child?.type === "string" ? child.type : "";
+          const isStmt = Boolean(child?.next) ||
+            STATEMENT_CHILD_TYPES.has(childType) ||
+            childType.startsWith("schema_");
+          fields.push({
+            name: inputName.replace(/^TARGET_|^SCHEMA_OPT_/, ""),
+            kind: isStmt ? "statement" : "value",
+            check: null,
+            slotId: "",
+          });
+        }
+        block.extraState = {
+          connection: asValue ? "value" : "statement",
+          ...(fields.length ? { fields } : {}),
+        };
+      }
+    }
+    for (const [inputName, conn] of Object.entries(block.inputs ?? {})) {
+      if (!conn || typeof conn !== "object") continue;
+      const childAsValue = inputName === "VALUE" || inputName.startsWith("ARG") ||
+        inputName.startsWith("ADD");
+      if (conn.block) visit(conn.block, childAsValue);
+      if (conn.shadow) visit(conn.shadow, childAsValue);
+    }
+    if (block.next?.block) visit(block.next.block, false);
+    if (block.next?.shadow) visit(block.next.shadow, false);
+  };
+  const blocks = (snapshot.blocks as { blocks?: unknown[] } | undefined)?.blocks;
+  if (Array.isArray(blocks)) {
+    for (const top of blocks) visit(top, false);
   }
 }
 
@@ -168,7 +250,8 @@ export function generateTypeScriptFromWorkspace(
     : parseInstanceEncoding(model.instanceEncodings?.[0]);
 
   if (stacked && stack.length) {
-    body = emitJuxtaposedStack(stack, ctx, extraImports, webTemplateJson);
+    const stackCtx: TsEmitContext = targetFormat === "xml-schema" ? { ...ctx, xmlMode: true } : ctx;
+    body = emitJuxtaposedStack(stack, stackCtx, extraImports, webTemplateJson);
     rootType = "string";
   } else if (instanceRoot?.type === TEXT_DOCUMENT_BLOCK_TYPE) {
     const value = instanceRoot.getInputTargetBlock("VALUE");
@@ -189,17 +272,29 @@ export function generateTypeScriptFromWorkspace(
   } else if (instanceRoot && (
     isSchemaStructureBlock(instanceRoot) ||
     instanceRoot.type === "json_object" ||
-    instanceRoot.type === "xml_element" ||
-    instanceRoot.type === "xml_document"
+    instanceRoot.type === XML_ELEMENT_TYPE ||
+    instanceRoot.type === XML_DOCUMENT_TYPE
   )) {
-    body = `return ${emitGeneric(instanceRoot, ctx, 0)};`;
+    if (isXmlTargetCanvas(instanceRoot, targetFormat)) {
+      const emitted = emitXmlRootReturn(instanceRoot, ctx);
+      body = emitted.body;
+      rootType = "string";
+    } else {
+      body = `return ${emitGeneric(instanceRoot, ctx, 0)};`;
+    }
   } else if (targetFormat && targetFormat !== "openehr-template") {
     const generic = instanceRoot ?? roots.find((block) =>
       isSchemaStructureBlock(block) || block.type === "json_object" ||
-      block.type === "xml_element" || block.type === "xml_document"
+      block.type === XML_ELEMENT_TYPE || block.type === XML_DOCUMENT_TYPE
     );
     if (generic) {
-      body = `return ${emitGeneric(generic, ctx, 0)};`;
+      if (isXmlTargetCanvas(generic, targetFormat)) {
+        const emitted = emitXmlRootReturn(generic, ctx);
+        body = emitted.body;
+        rootType = "string";
+      } else {
+        body = `return ${emitGeneric(generic, ctx, 0)};`;
+      }
     } else {
       return null;
     }
@@ -284,10 +379,21 @@ function emitFragmentPush(
     return `parts.push(${tsSerializeCall(code, encoding, extraImports, webTemplateJson)});`;
   }
   if (
+    block.type === XML_DOCUMENT_TYPE ||
+    block.type === XML_ELEMENT_TYPE ||
+    (isSchemaStructureBlock(block) && ctx.xmlMode)
+  ) {
+    const xmlCtx: TsEmitContext = { ...ctx, xmlMode: true, xmlTagged: true };
+    if (block.type === XML_DOCUMENT_TYPE) {
+      const { documentExpr, declaration } = emitXmlDocument(block, xmlCtx, 0);
+      const opts = declaration ? `, { declaration: ${JSON.stringify(declaration)} }` : "";
+      return `parts.push(toXml(${documentExpr}${opts}));`;
+    }
+    return `parts.push(toXml(${emitXmlStructure(block, xmlCtx, 0, true)}));`;
+  }
+  if (
     isSchemaStructureBlock(block) ||
-    block.type === "json_object" ||
-    block.type === "xml_element" ||
-    block.type === "xml_document"
+    block.type === "json_object"
   ) {
     const code = emitGeneric(block, ctx, 0);
     return `parts.push(typeof (${code}) === "string" ? String((${code}) ?? "") : JSON.stringify((${code}) ?? null));`;
@@ -339,6 +445,21 @@ function emitBlock(block: Block, ctx: TsEmitContext, indent: number): string {
   const fromExpr = emitExpressionBlock(block, ctx);
   if (fromExpr !== null) return wrapCodePhraseSlotEmit(block, fromExpr);
 
+  if (block.type === XML_TEXT_TYPE) {
+    const expr = emitXmlTextNodeValue(block, ctx, indent);
+    return ctx.xmlTagged ? `{ "#text": ${expr} }` : expr;
+  }
+  if (block.type === XML_CDATA_TYPE) {
+    const expr = emitXmlTextNodeValue(block, ctx, indent);
+    return `{ "#cdata": ${expr} }`;
+  }
+  if (block.type === XML_ATTRIBUTE_TYPE) {
+    return emitXmlTextNodeValue(block, ctx, indent);
+  }
+  if (block.type === XML_DOCUMENT_TYPE) {
+    return emitXmlDocument(block, { ...ctx, xmlMode: true, xmlTagged: true }, indent).documentExpr;
+  }
+
   if (block.type === "for_each_list") return emitForEachList(block, ctx, indent);
   if (block.type === INCLUDE_WHEN_BLOCK) return emitIncludeWhen(block, ctx, indent);
   if (block.type === "code_phrase") return emitCodePhrase(block, ctx, indent);
@@ -362,6 +483,9 @@ function emitBlock(block: Block, ctx: TsEmitContext, indent: number): string {
     return emitRmContainer(block, ctx, indent);
   }
   if (isRmValueObjectBlock(block)) return emitDvShell(block, ctx, indent);
+  if (ctx.xmlMode && (block.type === XML_ELEMENT_TYPE || isSchemaStructureBlock(block))) {
+    return emitXmlStructure(block, ctx, indent, Boolean(ctx.xmlTagged));
+  }
   if (isGenericValueBlockType(block.type) || isSchemaStructureBlock(block)) {
     return emitGeneric(block, ctx, indent);
   }
@@ -656,7 +780,12 @@ function emitForEachList(block: Block, ctx: TsEmitContext, indent: number): stri
       loopBindings: { ...ctx.loopBindings, [name]: ident },
     };
   const bodyBlock = block.getInputTargetBlock("DO");
-  const body = bodyBlock ? emitBlock(bodyBlock, innerCtx, indent) : "null";
+  const rawBody = bodyBlock
+    ? (bodyBlock.getNextBlock()
+      ? (emitStatementList(bodyBlock, true, innerCtx, indent, !innerCtx.xmlMode) ?? "[]")
+      : emitBlock(bodyBlock, innerCtx, indent))
+    : "null";
+  const body = rawBody.trimStart().startsWith("...") ? `[${rawBody}]` : rawBody;
   const bound = `(${emitTsLoopBind(name, ident)} ${body})`;
   if (sourcePath) {
     ctx.helpers.add("nodes");
@@ -697,7 +826,7 @@ function emitIncludeWhen(block: Block, ctx: TsEmitContext, indent: number, inLis
 /** A branch as array items: a statement chain is a list, one block is one item, none is `[]`. */
 function includeBranchItems(first: Block | null, ctx: TsEmitContext, indent: number): string {
   if (!first) return "[]";
-  if (first.getNextBlock()) return emitStatementList(first, true, ctx, indent) ?? "[]";
+  if (first.getNextBlock()) return emitStatementList(first, true, ctx, indent, !ctx.xmlMode) ?? "[]";
   const code = emitBlock(first, ctx, indent);
   const trimmed = code.trimStart();
   if (trimmed.startsWith("...")) return `(${trimmed.slice(3)})`;
@@ -708,7 +837,7 @@ function includeBranchItems(first: Block | null, ctx: TsEmitContext, indent: num
 function emitIncludeBranch(first: Block | null, ctx: TsEmitContext, indent: number): string {
   if (!first) return "null";
   if (first.getNextBlock()) {
-    return emitStatementList(first, true, ctx, indent) ?? "null";
+    return emitStatementList(first, true, ctx, indent, !ctx.xmlMode) ?? "null";
   }
   return emitBlock(first, ctx, indent);
 }
@@ -1025,6 +1154,241 @@ function emitGeneric(block: Block, ctx: TsEmitContext, indent: number): string {
   const name = String(block.getFieldValue("NAME") ?? "").trim();
   if (name && !props.length) return JSON.stringify(name);
   return formatObjectLiteral(props, indent);
+}
+
+function safeObjectKey(key: string): string {
+  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : JSON.stringify(key);
+}
+
+function isXmlTargetCanvas(root: Block | null, targetFormat: string | undefined): boolean {
+  if (targetFormat === "json-schema" || root?.type === "json_object") return false;
+  return (
+    targetFormat === "xml-schema" ||
+    root?.type === XML_DOCUMENT_TYPE ||
+    root?.type === XML_ELEMENT_TYPE
+  );
+}
+
+function emitXmlRootReturn(root: Block, ctx: TsEmitContext): { body: string } {
+  const xmlCtx: TsEmitContext = { ...ctx, xmlMode: true, xmlTagged: true };
+  let documentExpr: string;
+  let declaration = "";
+  if (root.type === XML_DOCUMENT_TYPE) {
+    const emitted = emitXmlDocument(root, xmlCtx, 0);
+    documentExpr = emitted.documentExpr;
+    declaration = emitted.declaration;
+  } else if (root.type === XML_ELEMENT_TYPE || isSchemaStructureBlock(root)) {
+    documentExpr = emitXmlStructure(root, xmlCtx, 0, true);
+  } else {
+    documentExpr = emitBlock(root, xmlCtx, 0);
+  }
+  const opts = declaration ? `, { declaration: ${JSON.stringify(declaration)} }` : "";
+  return {
+    body: `const document = ${documentExpr};\nreturn toXml(document${opts});`,
+  };
+}
+
+function emitXmlTextNodeValue(block: Block, ctx: TsEmitContext, indent: number): string {
+  const value = block.getInputTargetBlock(XML_TEXT_INPUT) ?? block.getInputTargetBlock("VALUE");
+  if (value) return emitBlock(value, { ...ctx, xmlMode: true, xmlTagged: false }, indent + 1);
+  return JSON.stringify(String(block.getFieldValue("TEXT") ?? ""));
+}
+
+function namespacesFromLiveDocument(
+  block: Block,
+  extra: { namespaces?: XmlNamespaceDecl[] },
+): XmlNamespaceDecl[] {
+  const live = block as Block & { xmlNamespaces_?: XmlNamespaceDecl[] };
+  if (live.xmlNamespaces_?.length) return live.xmlNamespaces_;
+  if (extra.namespaces?.length) return extra.namespaces;
+  const out: XmlNamespaceDecl[] = [];
+  let i = 0;
+  while (block.getField(`PREFIX_ns${i}`) || block.getField(`URI_ns${i}`)) {
+    out.push({
+      prefix: String(block.getFieldValue(`PREFIX_ns${i}`) ?? ""),
+      uri: String(block.getFieldValue(`URI_ns${i}`) ?? ""),
+    });
+    i++;
+  }
+  return out;
+}
+
+function emitXmlDocument(
+  block: Block,
+  ctx: TsEmitContext,
+  indent: number,
+): { documentExpr: string; declaration: string } {
+  const extra = extraStateOf(block);
+  const live = block as Block & { xmlDocExtras_?: string[] };
+  const extras = extra.extras ?? live.xmlDocExtras_ ?? [];
+  const hasDecl = extra.declaration !== false &&
+    (extras.length === 0 || extras.includes("declaration") || extra.declaration === true ||
+      Boolean(block.getField("VERSION")));
+  const declaration = hasDecl
+    ? xmlDeclarationLine({
+      version: String(block.getFieldValue("VERSION") || extra.version || "1.0"),
+      encoding: String(block.getFieldValue("ENCODING") || extra.encoding || "UTF-8"),
+      standalone: String(block.getFieldValue("STANDALONE") || extra.standalone || ""),
+    })
+    : "";
+  const extraAttrs: Array<[string, string]> = [];
+  for (const ns of namespacesFromLiveDocument(block, extra)) {
+    const uri = ns.uri.trim();
+    if (!uri) continue;
+    const prefix = ns.prefix.trim();
+    extraAttrs.push([safeObjectKey(prefix ? `@xmlns:${prefix}` : "@xmlns"), JSON.stringify(uri)]);
+  }
+  const root = block.getInputTargetBlock(XML_ROOT_INPUT);
+  if (!root) return { documentExpr: "{}", declaration };
+  const xmlCtx: TsEmitContext = { ...ctx, xmlMode: true, xmlTagged: true };
+  if (root.type === XML_ELEMENT_TYPE || isSchemaStructureBlock(root)) {
+    return {
+      documentExpr: emitXmlStructure(root, xmlCtx, indent, true, extraAttrs),
+      declaration,
+    };
+  }
+  return { documentExpr: emitBlock(root, xmlCtx, indent), declaration };
+}
+
+function statementMatchesAttr(first: Block | null, attr: string): boolean {
+  if (!first) return false;
+  let seen = false;
+  let cur: Block | null = first;
+  while (cur) {
+    if (cur.type === "for_each_list") {
+      if (!statementMatchesAttr(cur.getInputTargetBlock("DO"), attr)) return false;
+      seen = true;
+    } else if (cur.type === INCLUDE_WHEN_BLOCK) {
+      const doBlock = cur.getInputTargetBlock("DO");
+      const elseBlock = cur.getInputTargetBlock("ELSE");
+      if (!doBlock && !elseBlock) return false;
+      if (doBlock && !statementMatchesAttr(doBlock, attr)) return false;
+      if (elseBlock && !statementMatchesAttr(elseBlock, attr)) return false;
+      seen = true;
+    } else if (cur.type === XML_ELEMENT_TYPE || isSchemaStructureBlock(cur)) {
+      const tag = xmlTagName(cur);
+      if (tag !== attr && tag !== xmlName(attr)) return false;
+      seen = true;
+    } else {
+      return false;
+    }
+    cur = cur.getNextBlock();
+  }
+  return seen;
+}
+
+function emitXmlStructure(
+  block: Block,
+  ctx: TsEmitContext,
+  indent: number,
+  tagged: boolean,
+  extraAttrs: Array<[string, string]> = [],
+): string {
+  const tag = xmlTagName(block);
+  const extra = extraStateOf(block);
+  const xmlAttributes = new Set<string>();
+  for (const name of extra.xmlAttributes ?? []) xmlAttributes.add(name);
+  for (const field of extra.fields ?? []) {
+    if (field.xmlKind === "attribute") xmlAttributes.add(field.name);
+  }
+  const props: Array<[string, string]> = [...extraAttrs];
+
+  if (block.type === XML_ELEMENT_TYPE) {
+    let attr = block.getInputTargetBlock(XML_ATTRIBUTES_INPUT);
+    while (attr) {
+      if (attr.type === XML_ATTRIBUTE_TYPE) {
+        const attrName = String(attr.getFieldValue("NAME") ?? "").trim();
+        if (attrName) {
+          props.push([safeObjectKey(`@${attrName}`), emitXmlTextNodeValue(attr, ctx, indent)]);
+        }
+      }
+      attr = attr.getNextBlock();
+    }
+    const text = block.getInputTargetBlock(XML_TEXT_INPUT);
+    if (text) {
+      if (text.type === XML_CDATA_TYPE) {
+        props.push([safeObjectKey("#cdata"), emitXmlTextNodeValue(text, ctx, indent)]);
+      } else {
+        const expr = emitBlock(text, { ...ctx, xmlMode: true, xmlTagged: false }, indent + 1);
+        if (!isBlankGeneratedExpr(expr)) props.push([safeObjectKey("#text"), expr]);
+      }
+    }
+    const firstChild = block.getInputTargetBlock(XML_CHILDREN_INPUT);
+    if (firstChild) {
+      const code = emitStatementList(
+        firstChild,
+        true,
+        { ...ctx, xmlMode: true, xmlTagged: true },
+        indent,
+        false,
+      );
+      if (code) props.push([safeObjectKey("#children"), code]);
+    }
+  } else {
+    const childrenParts: string[] = [];
+    for (const input of block.inputList) {
+      if (!input.name.startsWith("TARGET_") && !input.name.startsWith("SCHEMA_OPT_")) continue;
+      const attr = input.name.replace(/^TARGET_|^SCHEMA_OPT_/, "");
+      if (input.type === STATEMENT_INPUT_TYPE) {
+        const first = block.getInputTargetBlock(input.name);
+        if (!first) continue;
+        if (statementMatchesAttr(first, attr)) {
+          const code = emitStatementList(
+            first,
+            true,
+            { ...ctx, xmlMode: true, xmlTagged: false },
+            indent,
+            false,
+          );
+          if (code) props.push([safeObjectKey(attr), code]);
+        } else {
+          const code = emitStatementList(
+            first,
+            true,
+            { ...ctx, xmlMode: true, xmlTagged: true },
+            indent,
+            false,
+          );
+          if (code) childrenParts.push(code);
+        }
+        continue;
+      }
+      const child = block.getInputTargetBlock(input.name);
+      if (!child) continue;
+      if (xmlAttributes.has(attr) || child.type === XML_ATTRIBUTE_TYPE) {
+        const attrKey = child.type === XML_ATTRIBUTE_TYPE
+          ? (String(child.getFieldValue("NAME") ?? "").trim() || attr)
+          : attr;
+        const valExpr = child.type === XML_ATTRIBUTE_TYPE
+          ? emitXmlTextNodeValue(child, ctx, indent)
+          : emitBlock(child, { ...ctx, xmlMode: true, xmlTagged: false }, indent + 1);
+        if (!isBlankGeneratedExpr(valExpr)) {
+          props.push([safeObjectKey(`@${attrKey}`), valExpr]);
+        }
+        continue;
+      }
+      if (child.type === XML_CDATA_TYPE) {
+        props.push([
+          safeObjectKey(attr),
+          `{ "#cdata": ${emitXmlTextNodeValue(child, ctx, indent)} }`,
+        ]);
+        continue;
+      }
+      const code = emitBlock(child, { ...ctx, xmlMode: true, xmlTagged: false }, indent + 1);
+      if (!isBlankGeneratedExpr(code)) props.push([safeObjectKey(attr), code]);
+    }
+    if (childrenParts.length === 1) {
+      props.push([safeObjectKey("#children"), childrenParts[0]!]);
+    } else if (childrenParts.length > 1) {
+      props.push([
+        safeObjectKey("#children"),
+        `[${childrenParts.map((part) => `...${part}`).join(", ")}]`,
+      ]);
+    }
+  }
+
+  const body = props.length ? formatObjectLiteral(props, indent) : "{}";
+  return tagged ? formatObjectLiteral([[safeObjectKey(tag), body]], indent) : body;
 }
 
 function rmTypeOf(block: Block): string {

@@ -80,6 +80,10 @@ export interface TsEmitContext {
   fnParams?: Set<string>;
   fnLocals?: boolean;
   fnIdents?: Map<string, string>;
+  /** When true, schema/XML blocks emit an XML-shaped JS object for `toXml(...)`. */
+  xmlMode?: boolean;
+  /** When true inside `xmlMode`, each structure element wraps itself as `{ [tag]: ... }`. */
+  xmlTagged?: boolean;
 }
 
 export function createTsEmitContext(
@@ -508,6 +512,7 @@ function typescriptHelperImportNames(helpers: Set<string>, body: string): string
   if (uses("setIntersection(")) names.push("setIntersection");
   if (uses("setUnion(")) names.push("setUnion");
   if (helpers.has("rm") || uses("rm(")) names.push("rm");
+  if (uses("toXml(")) names.push("toXml");
   if (helpers.has("party") || uses("partyValue(")) names.push("partyValue");
   if (helpers.has("coded") || uses("codedText(")) names.push("igCodedText");
   for (const name of ["__blankValue", "__el", "__filled", "__keep", "__num", "__toBool", "__toNum", "__tree"]) {

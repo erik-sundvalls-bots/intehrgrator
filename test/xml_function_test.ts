@@ -138,7 +138,7 @@ Deno.test("XML schema Notes execute ordinary Function statements, locals and loo
       "report.xsd",
       `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="Report"><xs:complexType><xs:sequence><xs:element name="Record" maxOccurs="unbounded"><xs:complexType><xs:sequence><xs:element name="Note" type="xs:string"/><xs:element name="BlankNote" type="xs:string"/></xs:sequence></xs:complexType></xs:element></xs:sequence></xs:complexType></xs:element></xs:schema>`,
     );
-    for (const outputMode of ["preview", "handlebars"] as const) {
+    for (const outputMode of ["preview", "handlebars", "typescript"] as const) {
       const result = runTest(model, "{}", "json", {
         target,
         outputMode,
