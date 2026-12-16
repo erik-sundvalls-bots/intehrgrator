@@ -12,6 +12,10 @@ export const es: ChromeMessages = {
   menuCopyPrompt: "Copiar prompt",
   menuCallAi: "Llamar a la IA",
   menuAiCredentials: "Configurar credenciales de IA…",
+  menuAiUnloadLocalModel: "Descargar modelo de búsqueda local (liberar memoria)",
+  menuAiUnloadLocalModelTitle:
+    "Descarga el modelo local EmbeddingGemma de la RAM/VRAM (los archivos en caché se conservan)",
+  localSearchModelUnloaded: "Modelo de búsqueda local descargado (memoria liberada; caché conservada)",
   menuEmbedFiles: "Incrustar archivos en el prompt",
   menuAttachFiles: "Adjuntar archivos en el chat",
   menuBrowseUris: "Explorar URI (cuando existan)",

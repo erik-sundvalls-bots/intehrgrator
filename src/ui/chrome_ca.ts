@@ -12,6 +12,10 @@ export const ca: ChromeMessages = {
   menuCopyPrompt: "Copia la indicació",
   menuCallAi: "Crida la IA",
   menuAiCredentials: "Configura les credencials d'IA…",
+  menuAiUnloadLocalModel: "Descarrega el model de cerca local (allibera memòria)",
+  menuAiUnloadLocalModelTitle:
+    "Descarrega el model local EmbeddingGemma de la RAM/VRAM (els fitxers en memòria cau es mantenen)",
+  localSearchModelUnloaded: "Model de cerca local descarregat (memòria alliberada; memòria cau conservada)",
   menuEmbedFiles: "Incrusta els fitxers a la indicació",
   menuAttachFiles: "Adjunta fitxers al xat",
   menuBrowseUris: "Explora els URI (quan n'hi hagi)",

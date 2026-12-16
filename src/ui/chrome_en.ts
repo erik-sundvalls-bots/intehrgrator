@@ -9,6 +9,10 @@ export const en = {
   menuCopyPrompt: "Copy prompt",
   menuCallAi: "Call AI",
   menuAiCredentials: "Configure AI credentials…",
+  menuAiUnloadLocalModel: "Unload local search model (free memory)",
+  menuAiUnloadLocalModelTitle:
+    "Unload the local EmbeddingGemma search model from RAM/VRAM (cached files stay on disk)",
+  localSearchModelUnloaded: "Local search model unloaded (memory freed; cached files kept)",
   menuEmbedFiles: "Embed files in prompt",
   menuAttachFiles: "Attach files in chat",
   menuBrowseUris: "Browse URIs (when available)",

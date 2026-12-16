@@ -12,6 +12,10 @@ export const fr: ChromeMessages = {
   menuCopyPrompt: "Copier l'invite",
   menuCallAi: "Appeler l'IA",
   menuAiCredentials: "Configurer les identifiants d'IA…",
+  menuAiUnloadLocalModel: "Décharger le modèle de recherche local (libérer la mémoire)",
+  menuAiUnloadLocalModelTitle:
+    "Décharge le modèle local EmbeddingGemma de la RAM/VRAM (les fichiers en cache restent sur le disque)",
+  localSearchModelUnloaded: "Modèle de recherche local déchargé (mémoire libérée ; cache conservé)",
   menuEmbedFiles: "Intégrer les fichiers dans l'invite",
   menuAttachFiles: "Joindre les fichiers dans le chat",
   menuBrowseUris: "Parcourir les URI (si disponibles)",

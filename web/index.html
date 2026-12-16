@@ -63,6 +63,9 @@
         <button type="button" class="split-btn-menu-item" role="menuitem" data-ai-action="credentials" data-i18n="menuAiCredentials">
           Configure AI credentials…
         </button>
+        <button id="btn-unload-local-model" type="button" class="split-btn-menu-item" role="menuitem" data-ai-action="unload-local-model" data-i18n="menuAiUnloadLocalModel" data-i18n-title="menuAiUnloadLocalModelTitle" title="Unload the local EmbeddingGemma search model from RAM/VRAM (cached files stay on disk)" disabled>
+          Unload local search model (free memory)
+        </button>
         <div id="ai-menu-desktop" hidden>
           <div class="split-btn-menu-heading" data-ai-section="desktop" data-i18n="menuAiDesktopHeading">Desktop</div>
           <button type="button" class="split-btn-menu-item" role="menuitem" data-ai-action="local-mcp" data-i18n="menuLocalMcp">

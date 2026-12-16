@@ -43,6 +43,7 @@ Deno.test({
         "btn-import-ai",
         "own",
         "credentials",
+        "unload-local-model",
         "desktop",
         "local-mcp",
       ]);

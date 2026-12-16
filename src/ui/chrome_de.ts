@@ -12,6 +12,10 @@ export const de: ChromeMessages = {
   menuCopyPrompt: "Prompt kopieren",
   menuCallAi: "KI aufrufen",
   menuAiCredentials: "KI-Zugangsdaten konfigurieren…",
+  menuAiUnloadLocalModel: "Lokales Suchmodell entladen (Speicher freigeben)",
+  menuAiUnloadLocalModelTitle:
+    "Das lokale EmbeddingGemma-Suchmodell aus RAM/VRAM entladen (Zwischenspeicher bleibt erhalten)",
+  localSearchModelUnloaded: "Lokales Suchmodell entladen (Speicher freigegeben; Cache behalten)",
   menuEmbedFiles: "Dateien in den Prompt einbetten",
   menuAttachFiles: "Dateien im Chat anhängen",
   menuBrowseUris: "URIs durchsuchen (falls vorhanden)",

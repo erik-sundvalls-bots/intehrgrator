@@ -146,6 +146,18 @@ exports.deactivate = async () => extension ? (await extension).deactivate() : un
 `,
 );
 
+await esbuild.build({
+  absWorkingDir: root,
+  plugins: [...denoPlugins({ configPath })],
+  entryPoints: ["extension/semantic_node_worker.ts"],
+  bundle: true,
+  outfile: "dist/semantic_node_worker.mjs",
+  format: "esm",
+  target: "node18",
+  platform: "node",
+  sourcemap: true,
+});
+
 await copy(join(root, "web", "index.html"), join(outDir, "index.html"), { overwrite: true });
 await copy(join(root, "web", "styles.css"), join(outDir, "styles.css"), { overwrite: true });
 const shoelaceThemeDir = join(outDir, "vendor", "shoelace", "themes");

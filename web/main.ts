@@ -335,6 +335,7 @@ import {
   canonicalizeSourceFields,
   type EmbeddingProvider,
   getSharedSemanticIndex,
+  HostEmbeddingGemmaProvider,
   type SemanticNodeInput,
   type SemanticSearchMode,
   setSharedSemanticProvider,
@@ -367,6 +368,9 @@ import { createLanguageWidget, type LanguageWidget } from "../src/ui/language_wi
 import { isKnownLanguage, parseLanguageList } from "../src/core/languages.ts";
 
 const host = createHostAdapter();
+if (host.embedTexts) {
+  setSharedSemanticProvider(new HostEmbeddingGemmaProvider(host));
+}
 const controller = new WorkbenchController(host, { urlStorage: localStorage });
 const testMode = isTestMode();
 let workbenchReadyResolve!: () => void;
@@ -5205,6 +5209,16 @@ function installCopyAiMenu(): void {
   const desktopSection = document.getElementById("ai-menu-desktop");
   if (desktopSection && isDesktopEnvironment()) desktopSection.hidden = false;
 
+  const unloadLocalBtn = document.getElementById("btn-unload-local-model");
+  const syncUnloadLocalModelBtn = () => {
+    if (unloadLocalBtn instanceof HTMLButtonElement) {
+      unloadLocalBtn.disabled = !getSharedSemanticIndex().isModelLoaded();
+    }
+  };
+  syncUnloadLocalModelBtn();
+  getSharedSemanticIndex().onModelStateChange(() => syncUnloadLocalModelBtn());
+  main.addEventListener("click", () => syncUnloadLocalModelBtn());
+
   menu.querySelectorAll<HTMLButtonElement>("[data-ai-action]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const action = btn.dataset.aiAction;
@@ -5215,6 +5229,15 @@ function installCopyAiMenu(): void {
         openLocalMcpDialog();
       } else if (action === "languages") {
         openAiLanguagesDialog();
+      } else if (action === "unload-local-model") {
+        void (async () => {
+          await getSharedSemanticIndex().unloadModel();
+          treemapSemanticScores = null;
+          setTreemapSemanticStatus(null);
+          if (editorMode === "treemap") renderTreemapAndModeBar();
+          statusMain.textContent = uiChrome().localSearchModelUnloaded;
+          syncUnloadLocalModelBtn();
+        })();
       }
     });
   });

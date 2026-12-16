@@ -3,6 +3,10 @@ import { en, type ChromeMessages } from "./chrome_en.ts";
 /** Swedish web app chrome. Unlisted keys stay English (product names and tokens). */
 export const sv: ChromeMessages = {
   ...en,
+  menuAiUnloadLocalModel: "Ladda ur lokal sökmodell (frigör minne)",
+  menuAiUnloadLocalModelTitle:
+    "Ladda ur den lokala EmbeddingGemma-sökmodellen från RAM/VRAM (cachade filer finns kvar på disk)",
+  localSearchModelUnloaded: "Lokal sökmodell urladdad (minne frigjort; cachade filer sparade)",
   sourceRmShowOptional: "Visa valfria referensmodellattribut för {name}",
   sourceRmHideOptional: "Dölj valfria referensmodellattribut för {name}",
   taskReadingTemplate: "Läser mallen",

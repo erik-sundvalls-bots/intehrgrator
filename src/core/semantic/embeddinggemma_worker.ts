@@ -4,19 +4,42 @@
  *
  * Built as a standalone `dist/semantic_worker.js` bundle by `scripts/build.ts`
  * and loaded lazily ONLY when the user activates Semantic or Hybrid search.
+ *
+ * Persistent offline caching (#401):
+ * - Caches the pinned Transformers.js ESM bundle + ORT WASM binary (~21 MB) in
+ *   Cache API (`SEMANTIC_RUNTIME_CACHE`) and loads them from Blob URLs / bytes.
+ * - Stores model weights (~197 MB q4) via `env.useCustomCache` backed by
+ *   `"transformers-cache"` (never wiped across PWA deploys), and passes
+ *   `progress_callback: undefined` once cached so Transformers.js takes its
+ *   fast `response.arrayBuffer()` path instead of chunk-by-chunk copying.
+ * - Handles `{ id, type: "dispose" }` to unload ONNX sessions/model/tokenizer
+ *   and revoke Blob URLs on demand without deleting cached disk files.
  */
 
 const MODEL_ID = "onnx-community/embeddinggemma-300m-ONNX";
 const MODEL_DTYPE = "q4"; // ~197 MB quantized; EmbeddingGemma does not support fp16
 const MRL_DIMS = 256; // Matryoshka Representation Learning truncation (3x smaller, ~same rank quality)
-const TRANSFORMERS_CDN_URL =
-  "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js";
+const TRANSFORMERS_DIST_BASE = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/";
+const TRANSFORMERS_CDN_URL = `${TRANSFORMERS_DIST_BASE}transformers.min.js`;
+const WASM_MJS_URL = `${TRANSFORMERS_DIST_BASE}ort-wasm-simd-threaded.jsep.mjs`;
+const WASM_BIN_URL = `${TRANSFORMERS_DIST_BASE}ort-wasm-simd-threaded.jsep.wasm`;
+const SEMANTIC_RUNTIME_CACHE = "intehrgrator-semantic-runtime-v1";
+const TRANSFORMERS_MODEL_CACHE = "transformers-cache";
+const MODEL_READY_MARKER_URL =
+  `https://intehrgrator.local/semantic-model-ready/${MODEL_ID}/${MODEL_DTYPE}`;
 
 interface EmbedRequest {
   id: number;
   type: "embed";
   texts: string[];
 }
+
+interface DisposeRequest {
+  id: number;
+  type: "dispose";
+}
+
+type IncomingMessage = EmbedRequest | DisposeRequest;
 
 interface ProgressMessage {
   id: number;
@@ -25,6 +48,7 @@ interface ProgressMessage {
   message: string;
   progressPct?: number;
   device?: "webgpu" | "wasm";
+  cached?: boolean;
 }
 
 interface ResultMessage {
@@ -35,26 +59,32 @@ interface ResultMessage {
   device: "webgpu" | "wasm";
 }
 
+interface DisposedMessage {
+  id: number;
+  type: "disposed";
+}
+
 interface ErrorMessage {
   id: number;
   type: "error";
   error: string;
 }
 
-type OutgoingMessage = ProgressMessage | ResultMessage | ErrorMessage;
+type OutgoingMessage = ProgressMessage | ResultMessage | DisposedMessage | ErrorMessage;
 
 // deno-lint-ignore no-explicit-any
 type TransformersModule = any;
 
-let runtimePromise:
-  | Promise<{
-    // deno-lint-ignore no-explicit-any
-    tokenizer: any;
-    // deno-lint-ignore no-explicit-any
-    model: any;
-    device: "webgpu" | "wasm";
-  }>
-  | null = null;
+interface LoadedRuntime {
+  // deno-lint-ignore no-explicit-any
+  tokenizer: any;
+  // deno-lint-ignore no-explicit-any
+  model: any;
+  device: "webgpu" | "wasm";
+}
+
+let runtimePromise: Promise<LoadedRuntime> | null = null;
+const activeBlobUrls: string[] = [];
 
 function post(msg: OutgoingMessage, transfer?: Transferable[]): void {
   // deno-lint-ignore no-explicit-any
@@ -80,7 +110,83 @@ function dynamicImportExternal(url: string): Promise<TransformersModule> {
   return (new Function("u", "return import(u);"))(url) as Promise<TransformersModule>;
 }
 
-function l2NormalizeTruncated(raw: ArrayLike<number>, offset: number, width: number, dims: number): Float32Array {
+async function openCacheSafe(name: string): Promise<Cache | null> {
+  try {
+    if (typeof caches === "undefined") return null;
+    return await caches.open(name);
+  } catch {
+    return null;
+  }
+}
+
+async function cachedFetchResponse(
+  cache: Cache | null,
+  url: string,
+  contentType: string,
+  offlineError: string,
+): Promise<Response> {
+  if (cache) {
+    const cached = await cache.match(url);
+    if (cached) return cached;
+  }
+  const nav = self.navigator as { onLine?: boolean } | undefined;
+  if (nav?.onLine === false) {
+    throw new Error(offlineError);
+  }
+  const fresh = await fetch(url);
+  if (!fresh.ok) {
+    throw new Error(`Failed to fetch ${url} (${fresh.status} ${fresh.statusText})`);
+  }
+  if (cache) {
+    try {
+      const headers = new Headers(fresh.headers);
+      if (!headers.has("Content-Type")) headers.set("Content-Type", contentType);
+      const clone = new Response(fresh.clone().body, {
+        status: fresh.status,
+        statusText: fresh.statusText,
+        headers,
+      });
+      await cache.put(url, clone);
+    } catch {
+      // Cache storage may be unavailable or full; proceed with live response.
+    }
+  }
+  return fresh;
+}
+
+function registerBlobUrl(blob: Blob): string {
+  const url = URL.createObjectURL(blob);
+  activeBlobUrls.push(url);
+  return url;
+}
+
+function revokeAllBlobUrls(): void {
+  while (activeBlobUrls.length > 0) {
+    const url = activeBlobUrls.pop();
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+
+async function hasCachedModelWeights(modelCache: Cache | null): Promise<boolean> {
+  if (!modelCache) return false;
+  try {
+    if (await modelCache.match(MODEL_READY_MARKER_URL)) return true;
+    const keys = await modelCache.keys();
+    return keys.some((req) =>
+      req.url.includes("embeddinggemma-300m-ONNX") &&
+      req.url.endsWith(`onnx/model_${MODEL_DTYPE}.onnx_data`)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function l2NormalizeTruncated(
+  raw: ArrayLike<number>,
+  offset: number,
+  width: number,
+  dims: number,
+): Float32Array {
   const n = Math.min(width, dims);
   const out = new Float32Array(n);
   let sumSq = 0;
@@ -96,23 +202,95 @@ function l2NormalizeTruncated(raw: ArrayLike<number>, offset: number, width: num
   return out;
 }
 
-async function loadRuntime(reqId: number) {
+async function loadRuntime(reqId: number): Promise<LoadedRuntime> {
   if (runtimePromise) return runtimePromise;
   runtimePromise = (async () => {
+    try {
+      // Request durable cache storage best-effort so Safari/Chrome keep weights.
+      (self.navigator as { storage?: { persist?: () => Promise<boolean> } } | undefined)
+        ?.storage?.persist?.().catch(() => {});
+    } catch {
+      // Ignore storage persistence errors.
+    }
+
+    const runtimeCache = await openCacheSafe(SEMANTIC_RUNTIME_CACHE);
+    const modelCache = await openCacheSafe(TRANSFORMERS_MODEL_CACHE);
+    const modelCached = await hasCachedModelWeights(modelCache);
+
     post({
       id: reqId,
       type: "progress",
       phase: "loading-runtime",
-      message: "Loading Transformers.js runtime…",
-      progressPct: 5,
+      message: modelCached
+        ? "Loading cached EmbeddingGemma runtime…"
+        : "Loading Transformers.js runtime…",
+      progressPct: modelCached ? 20 : 5,
+      cached: modelCached,
     });
-    const tf = await dynamicImportExternal(TRANSFORMERS_CDN_URL);
+
+    const [jsRes, mjsRes, wasmRes] = await Promise.all([
+      cachedFetchResponse(
+        runtimeCache,
+        TRANSFORMERS_CDN_URL,
+        "text/javascript",
+        "Offline and semantic search runtime is not cached yet. Connect once to download.",
+      ),
+      cachedFetchResponse(
+        runtimeCache,
+        WASM_MJS_URL,
+        "text/javascript",
+        "Offline and ONNX WASM helper is not cached yet. Connect once to download.",
+      ),
+      cachedFetchResponse(
+        runtimeCache,
+        WASM_BIN_URL,
+        "application/wasm",
+        "Offline and ONNX WASM binary are not cached yet. Connect once to download.",
+      ),
+    ]);
+
+    const [jsCode, mjsCode, wasmBuf] = await Promise.all([
+      jsRes.text(),
+      mjsRes.text(),
+      wasmRes.arrayBuffer(),
+    ]);
+
+    const tfBlobUrl = registerBlobUrl(new Blob([jsCode], { type: "text/javascript" }));
+    const mjsBlobUrl = registerBlobUrl(new Blob([mjsCode], { type: "text/javascript" }));
+    const wasmBlobUrl = registerBlobUrl(new Blob([wasmBuf], { type: "application/wasm" }));
+
+    const tf = await dynamicImportExternal(tfBlobUrl);
     if (tf.env) {
+      // Note: setting allowLocalModels=false + local_files_only=true throws in Transformers.js v3.7.2.
+      // Leaving allowRemoteModels=true with useCustomCache/useBrowserCache hits cache first with zero network.
       tf.env.allowLocalModels = false;
-      tf.env.useBrowserCache = true;
+      tf.env.allowRemoteModels = true;
+      if (modelCache) {
+        tf.env.useBrowserCache = false;
+        tf.env.useCustomCache = true;
+        tf.env.customCache = {
+          match: (request: RequestInfo | URL) => modelCache.match(request),
+          put: (request: RequestInfo | URL, response: Response) => modelCache.put(request, response),
+        };
+      } else {
+        tf.env.useBrowserCache = true;
+      }
+      if (tf.env.backends?.onnx?.wasm) {
+        tf.env.backends.onnx.wasm.wasmBinary = new Uint8Array(wasmBuf);
+        tf.env.backends.onnx.wasm.wasmPaths = {
+          mjs: mjsBlobUrl,
+          wasm: wasmBlobUrl,
+        };
+      }
     }
 
     const preferredDevice = await detectDevice();
+    if (!modelCached && (self.navigator as { onLine?: boolean } | undefined)?.onLine === false) {
+      throw new Error(
+        "Offline and EmbeddingGemma model is not cached yet. Connect once to download (~197 MB).",
+      );
+    }
+
     // deno-lint-ignore no-explicit-any
     const onModelProgress = (ev: any) => {
       if (!ev || typeof ev !== "object") return;
@@ -130,11 +308,16 @@ async function loadRuntime(reqId: number) {
         message: label,
         progressPct: pct,
         device: preferredDevice,
+        cached: false,
       });
     };
 
+    // Omitting progress_callback when already cached lets Transformers.js take
+    // its faster response.arrayBuffer() path rather than manual chunk copying.
+    const progressCb = modelCached ? undefined : onModelProgress;
+
     const tokenizer = await tf.AutoTokenizer.from_pretrained(MODEL_ID, {
-      progress_callback: onModelProgress,
+      progress_callback: progressCb,
     });
 
     let device: "webgpu" | "wasm" = preferredDevice;
@@ -144,7 +327,7 @@ async function loadRuntime(reqId: number) {
       model = await tf.AutoModel.from_pretrained(MODEL_ID, {
         dtype: MODEL_DTYPE,
         device,
-        progress_callback: onModelProgress,
+        progress_callback: progressCb,
       });
     } catch (err) {
       if (device === "webgpu") {
@@ -155,14 +338,28 @@ async function loadRuntime(reqId: number) {
           phase: "downloading-model",
           message: "WebGPU unavailable — falling back to WASM…",
           device,
+          cached: modelCached,
         });
         model = await tf.AutoModel.from_pretrained(MODEL_ID, {
           dtype: MODEL_DTYPE,
           device,
-          progress_callback: onModelProgress,
+          progress_callback: progressCb,
         });
       } else {
         throw err;
+      }
+    }
+
+    if (modelCache) {
+      try {
+        await modelCache.put(
+          MODEL_READY_MARKER_URL,
+          new Response(JSON.stringify({ modelId: MODEL_ID, dtype: MODEL_DTYPE, device, cachedAt: Date.now() }), {
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      } catch {
+        // Marker write is best-effort.
       }
     }
 
@@ -173,6 +370,7 @@ async function loadRuntime(reqId: number) {
       message: `EmbeddingGemma ready (${device.toUpperCase()}, ${MODEL_DTYPE})`,
       progressPct: 100,
       device,
+      cached: modelCached,
     });
     return { tokenizer, model, device };
   })();
@@ -181,13 +379,35 @@ async function loadRuntime(reqId: number) {
     return await runtimePromise;
   } catch (err) {
     runtimePromise = null;
+    revokeAllBlobUrls();
     throw err;
   }
 }
 
-self.addEventListener("message", async (event: MessageEvent<EmbedRequest>) => {
+async function disposeRuntime(): Promise<void> {
+  const pending = runtimePromise;
+  runtimePromise = null;
+  if (pending) {
+    try {
+      const rt = await pending;
+      await rt.model?.dispose?.();
+      await rt.tokenizer?.dispose?.();
+    } catch {
+      // Ignore errors from in-flight/failed initialization during unload.
+    }
+  }
+  revokeAllBlobUrls();
+}
+
+self.addEventListener("message", async (event: MessageEvent<IncomingMessage>) => {
   const data = event.data;
-  if (!data || data.type !== "embed") return;
+  if (!data) return;
+  if (data.type === "dispose") {
+    await disposeRuntime();
+    post({ id: data.id, type: "disposed" });
+    return;
+  }
+  if (data.type !== "embed") return;
   try {
     const { tokenizer, model, device } = await loadRuntime(data.id);
     const inputs = await tokenizer(data.texts, {

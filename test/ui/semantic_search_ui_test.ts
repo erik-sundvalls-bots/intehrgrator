@@ -76,6 +76,13 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
     await page.locator("#btn-mode-treemap").click();
     await page.locator("#treemap-host .tm-tile--leaf").first().waitFor({ state: "visible" });
 
+    // Unload local search model starts disabled before semantic search runs (#401).
+    await page.click("#btn-copy-ai");
+    await page.locator("#btn-unload-local-model").waitFor({ state: "visible" });
+    assertEquals(await page.locator("#btn-unload-local-model").isDisabled(), true);
+    await page.keyboard.press("Escape");
+    await page.locator("#menu-copy-ai").waitFor({ state: "hidden" });
+
     // 1. Treemap search: Swedish "övertryck" yields 0 hits in Lexical mode,
     //    then surfaces English "Systolic" with a 🧠 XX% badge in Semantic mode.
     await page.fill("#treemap-search", "övertryck");
@@ -245,6 +252,20 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
       `expected semantic match score in Target Schema pane find count, got "${tgtCountText}"`,
     );
     await targetFind.locator(".pane-find-input").press("Escape");
+
+    // Unload local search model is now enabled; clicking it unloads, disables itself, and shows status (#401).
+    await page.click("#btn-copy-ai");
+    await page.locator("#btn-unload-local-model").waitFor({ state: "visible" });
+    assertEquals(await page.locator("#btn-unload-local-model").isDisabled(), false);
+    await page.click("#btn-unload-local-model");
+    await page.waitForFunction(() => {
+      const text = document.getElementById("status-main")?.textContent ?? "";
+      return text.includes("Local search model unloaded");
+    }, undefined, { timeout: 5_000 });
+    await page.click("#btn-copy-ai");
+    assertEquals(await page.locator("#btn-unload-local-model").isDisabled(), true);
+    await page.keyboard.press("Escape");
+    await page.locator("#menu-copy-ai").waitFor({ state: "hidden" });
 
     // 5. Inline DV_TEXT ▾ / DV_CODED_TEXT ▾ switcher on a DV_TEXT leaf ("Comment") in Treemap popover.
     await page.fill("#treemap-search", "");
