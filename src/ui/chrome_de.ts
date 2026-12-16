@@ -53,6 +53,8 @@ export const de: ChromeMessages = {
   helpTitle: "Anleitung und Fehlermeldungen",
   helpMenuAria: "Hilfemenü",
   userTutorial: "Benutzeranleitung",
+  fhirconnectPlan: "FHIRconnect-Designplan",
+  designDocs: "Designpläne und Architektur",
   reportBug: "Fehler melden",
   requestFeature: "Funktion vorschlagen",
   uiLanguageAria: "Sprache der Oberfläche",

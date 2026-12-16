@@ -1,0 +1,2030 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Design Plan: AI-Assisted Bidirectional FHIRconnect Mapping Webapp (intEHRgrator + fhirconnect-ts)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --teal: #005C53;
+      --teal-deep: #003B49;
+      --teal-soft: #e6f2ef;
+      --warm: #E87722;
+      --warm-soft: #fff2e6;
+      --openehr-9: #1b7837;
+      --openehr-6: #5aae61;
+      --openehr-2: #d9f0d3;
+      --fhir-9: #762a83;
+      --fhir-6: #9970ab;
+      --fhir-2: #e7d4e8;
+      --bg: #f4f6f5;
+      --surface: #ffffff;
+      --surface-alt: #f7f8f7;
+      --surface-muted: #eef2f0;
+      --text: #17201e;
+      --text-muted: #52605d;
+      --border: #d0dbd7;
+      --border-strong: #9fb3ac;
+      --ok: #2E7D32;
+      --ok-bg: #e9f6ea;
+      --warn: #b45309;
+      --warn-bg: #fff8e6;
+      --err: #C62828;
+      --err-bg: #fdecec;
+      --code-bg: #111b19;
+      --code-fg: #e4efec;
+      --shadow: 0 2px 10px rgb(0 40 35 / 0.07);
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0c1413;
+        --surface: #131e1c;
+        --surface-alt: #182523;
+        --surface-muted: #1e2e2b;
+        --text: #e6efed;
+        --text-muted: #9eb3ae;
+        --border: #2a3e3a;
+        --border-strong: #415e58;
+        --teal: #34b3a0;
+        --teal-deep: #7ddcd0;
+        --teal-soft: #12332e;
+        --warm: #f5954b;
+        --warm-soft: #332011;
+        --openehr-9: #5aae61;
+        --openehr-6: #7bc77f;
+        --openehr-2: #16331e;
+        --fhir-9: #c28fd1;
+        --fhir-6: #ab70c0;
+        --fhir-2: #2e1936;
+        --ok: #66bb6a;
+        --ok-bg: #142c17;
+        --warn: #fbbf24;
+        --warn-bg: #31230c;
+        --err: #ef6c6c;
+        --err-bg: #351618;
+        --code-bg: #080e0d;
+        --code-fg: #dcebe7;
+        --shadow: 0 4px 16px rgb(0 0 0 / 0.45);
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--text);
+      background:
+        radial-gradient(900px 420px at 8% -4%, var(--openehr-2) 0%, transparent 55%),
+        radial-gradient(880px 420px at 94% -4%, var(--fhir-2) 0%, transparent 55%),
+        var(--bg);
+    }
+
+    a { color: var(--teal); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+    a:hover { text-decoration-thickness: 2px; }
+    code, pre { font-family: var(--mono); font-size: 0.875em; }
+    code {
+      background: var(--surface-muted);
+      padding: 0.1em 0.38em;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+    }
+    pre {
+      background: var(--code-bg);
+      color: var(--code-fg);
+      padding: 0.9rem 1rem;
+      border-radius: 9px;
+      overflow-x: auto;
+      line-height: 1.45;
+      margin: 0.65rem 0;
+      border: 1px solid var(--border);
+    }
+    pre code { background: none; border: 0; padding: 0; color: inherit; }
+
+    .page-shell {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 4rem;
+    }
+
+    /* Top Navigation Bar */
+    .top-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.65rem 1rem;
+      margin-bottom: 1.25rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      font-size: 13px;
+    }
+    .top-nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 0.9rem;
+      align-items: center;
+    }
+    .top-nav-links a {
+      text-decoration: none;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .top-nav-links a:hover { color: var(--teal); text-decoration: underline; }
+
+    /* Hero */
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.75rem 1.75rem 1.5rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.5rem;
+    }
+    .eyebrow {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin-bottom: 0.5rem;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .pill-openehr { background: var(--openehr-2); color: var(--openehr-9); border-color: var(--openehr-6); }
+    .pill-fhir { background: var(--fhir-2); color: var(--fhir-9); border-color: var(--fhir-6); }
+    .pill-teal { background: var(--teal-soft); color: var(--teal); border-color: var(--teal); }
+    .pill-warm { background: var(--warm-soft); color: var(--warm); border-color: var(--warm); }
+    .pill-ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+
+    h1 {
+      margin: 0.25rem 0 0.75rem;
+      font-size: clamp(1.6rem, 2.7vw, 2.35rem);
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+    }
+    h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1.4rem;
+      line-height: 1.25;
+      color: var(--teal-deep);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    h3 { margin: 1.1rem 0 0.45rem; font-size: 1.05rem; color: var(--text); }
+    h4 { margin: 0.8rem 0 0.35rem; font-size: 0.95rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .lead {
+      font-size: 1.03rem;
+      color: var(--text-muted);
+      max-width: 78ch;
+      margin: 0 0 1.15rem;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.85rem;
+      margin-top: 1rem;
+    }
+    .kpi-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+    }
+    .kpi-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); font-weight: 600; }
+    .kpi-value { font-size: 1.25rem; font-weight: 700; margin: 0.2rem 0; color: var(--text); }
+    .kpi-sub { font-size: 12.5px; color: var(--text-muted); }
+
+    section.card-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: var(--shadow);
+    }
+
+    .callout {
+      border-inline-start: 4px solid var(--teal);
+      background: var(--teal-soft);
+      padding: 0.85rem 1rem;
+      border-radius: 8px;
+      margin: 0.9rem 0;
+      font-size: 0.95rem;
+    }
+    .callout-warm {
+      border-inline-start-color: var(--warm);
+      background: var(--warm-soft);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 0.9rem;
+    }
+    .subcard {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+
+    /* Accessible Tabs (modern-web-guidance: focusgroup + aria-selected border indicator + hidden="until-found") */
+    .tabs-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+    .tablist {
+      display: flex;
+      overflow-x: auto;
+      gap: 0.25rem;
+      border-bottom: 1px solid var(--border);
+      scroll-snap-type: inline proximity;
+      scrollbar-width: thin;
+      padding-bottom: 2px;
+    }
+    .tablist [role="tab"] {
+      flex: none;
+      scroll-snap-align: start;
+      position: relative;
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 0.65rem 0.95rem;
+      cursor: pointer;
+      white-space: nowrap;
+      border-radius: 8px 8px 0 0;
+    }
+    .tablist [role="tab"]:hover {
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+    .tablist [role="tab"]:focus-visible {
+      outline: 2px solid var(--teal);
+      outline-offset: -2px;
+    }
+    .tablist [role="tab"][aria-selected="true"] {
+      color: var(--teal);
+    }
+    .tablist [role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--teal);
+    }
+
+    .tabpanel-wrap {
+      margin-top: 0.85rem;
+    }
+    /* IMPORTANT: No padding/border/background on [hidden="until-found"] host itself */
+    .panel-inner {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-alt);
+      padding: 1.15rem;
+    }
+    .all-expanded .tabpanel-wrap[hidden] {
+      display: block !important;
+      margin-top: 1rem;
+    }
+
+    /* Interactive Wireframe Canvas */
+    .wireframe {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 11px;
+      overflow: hidden;
+      margin: 0.9rem 0;
+      box-shadow: var(--shadow);
+    }
+    .wf-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      background: #003B49;
+      color: #ffffff;
+      font-size: 12px;
+    }
+    .wf-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+    .wf-btn {
+      appearance: none;
+      border: 1px solid rgb(255 255 255 / 0.28);
+      background: rgb(255 255 255 / 0.12);
+      color: #ffffff;
+      border-radius: 6px;
+      padding: 0.22rem 0.55rem;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .wf-btn:hover { background: rgb(255 255 255 / 0.22); }
+    .wf-btn[aria-pressed="true"] {
+      background: #E87722;
+      border-color: #ffd3b0;
+      color: #111;
+    }
+    .wf-panes {
+      display: grid;
+      grid-template-columns: minmax(200px, 1fr) minmax(300px, 1.85fr) minmax(240px, 1.25fr);
+      min-height: 310px;
+    }
+    .wf-panes.two-col {
+      grid-template-columns: minmax(220px, 1fr) minmax(360px, 2fr);
+    }
+    @media (max-width: 860px) {
+      .wf-panes, .wf-panes.two-col {
+        grid-template-columns: 1fr;
+      }
+    }
+    .wf-pane {
+      padding: 0.75rem;
+      border-right: 1px solid var(--border);
+      min-width: 0;
+      font-size: 12.5px;
+    }
+    .wf-pane:last-child { border-right: 0; }
+    @media (max-width: 860px) {
+      .wf-pane { border-right: 0; border-bottom: 1px solid var(--border); }
+      .wf-pane:last-child { border-bottom: 0; }
+    }
+    .wf-pane-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      font-weight: 700;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      padding-bottom: 0.45rem;
+      margin-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Treemap Mock Tiles */
+    .tm-group {
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--openehr-9);
+      border-radius: 7px;
+      padding: 0.45rem 0.55rem;
+      background: var(--surface-alt);
+      margin-bottom: 0.5rem;
+    }
+    .tm-group.fhir-accent {
+      border-left-color: var(--fhir-9);
+    }
+    .tm-group-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.4rem;
+      font-weight: 700;
+      font-size: 12.5px;
+      margin-bottom: 0.35rem;
+    }
+    .tm-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      gap: 0.35rem;
+    }
+    .tm-tile {
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--openehr-6);
+      background: var(--surface);
+      border-radius: 5px;
+      padding: 0.3rem 0.45rem;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+    .tm-tile.fhir-tile { border-left-color: var(--fhir-6); }
+    .tm-tile.ai-draft { border-color: var(--warm); background: var(--warm-soft); }
+    .tm-tile.missing { border-style: dashed; opacity: 0.85; }
+    .tm-tile-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+    .bridge-card {
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 0.45rem 0.55rem;
+      background: var(--surface-alt);
+      margin-bottom: 0.4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .bridge-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .tree-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      font-size: 12px;
+    }
+    .tree-list li {
+      padding: 0.22rem 0.35rem;
+      border-radius: 4px;
+      display: flex;
+      justify-content: space-between;
+      gap: 0.4rem;
+      align-items: center;
+    }
+    .tree-list li.indent-1 { padding-left: 1rem; }
+    .tree-list li.indent-2 { padding-left: 1.75rem; }
+    .tree-list li.active-hit { background: var(--teal-soft); font-weight: 600; }
+
+    /* Responsive Table (modern-web-guidance responsive-table) */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      container-type: inline-size;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 13.5px;
+    }
+    caption {
+      text-align: left;
+      font-weight: 700;
+      padding: 0.7rem 0.85rem;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+    th, td {
+      padding: 0.6rem 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--surface-muted);
+      font-weight: 700;
+      font-size: 12.5px;
+      color: var(--text);
+      border-bottom: 2px solid var(--border-strong);
+    }
+    tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      background: var(--surface);
+      font-weight: 600;
+      border-right: 1px solid var(--border);
+    }
+    tr.highlight-row th, tr.highlight-row td {
+      background: var(--teal-soft);
+    }
+
+    @container (width < 620px) {
+      .responsive-matrix table,
+      .responsive-matrix thead,
+      .responsive-matrix tbody,
+      .responsive-matrix tr,
+      .responsive-matrix th,
+      .responsive-matrix td {
+        display: block;
+      }
+      .responsive-matrix thead { display: none; }
+      .responsive-matrix tr {
+        margin-block-end: 0.9rem;
+        border: 1px solid var(--border-strong);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .responsive-matrix tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        background: var(--surface-muted);
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .responsive-matrix td::before {
+        content: attr(data-label) ": ";
+        font-weight: 700;
+        color: var(--text-muted);
+      }
+    }
+
+    /* Disclosures */
+    details {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-alt);
+      padding: 0.65rem 0.95rem;
+      margin: 0.75rem 0;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--teal-deep);
+      list-style-position: outside;
+    }
+    details[open] summary {
+      margin-bottom: 0.6rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* SVG figures */
+    .svg-box {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      padding: 0.75rem;
+      margin: 0.85rem 0;
+    }
+    .svg-box svg {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      min-width: 680px;
+    }
+
+    .btn-subtle {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 0.35rem 0.7rem;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-subtle:hover { background: var(--surface-muted); }
+
+    .roadmap-phase {
+      border-left: 4px solid var(--teal);
+      padding: 0.6rem 0.9rem;
+      margin-bottom: 0.85rem;
+      background: var(--surface-alt);
+      border-radius: 0 8px 8px 0;
+    }
+    .checklist { list-style: none; padding-left: 0; }
+    .checklist li { padding: 0.35rem 0; display: flex; gap: 0.5rem; align-items: baseline; }
+  </style>
+</head>
+<body>
+<div class="page-shell">
+
+  <nav class="top-nav" aria-label="Plan sections">
+    <div class="top-nav-links">
+      <a href="../index.html">← All Docs</a>
+      <strong>FHIRconnect Webapp Plan</strong>
+      <a href="#framing">1. Why Separate Webapp</a>
+      <a href="#alternatives">2. Design Alternatives</a>
+      <a href="#matrix">3. Matrix</a>
+      <a href="#fhirconnect-ts">4. fhirconnect-ts Foundation (✓)</a>
+      <a href="#reuse">5. intEHRgrator Reuse</a>
+      <a href="#ai-workflows">6. AI &amp; Validation</a>
+      <a href="#roadmap">7. Roadmap &amp; Decisions</a>
+    </div>
+    <div>
+      <a href="./fhirconnect-alt-a2-d3-sketch.html" style="font-size:12.5px; font-weight:700; color:var(--teal); text-decoration:none; margin-right:0.5rem;">↗ Playable D3 Sketch</a>
+      <span class="pill pill-openehr">openEHR</span>
+      <span>⇄</span>
+      <span class="pill pill-fhir">FHIR R4 / R4B / R5</span>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="eyebrow">
+      <span>Architecture &amp; UX Plan</span>
+      <span>·</span>
+      <span class="pill pill-teal">intEHRgrator companion app</span>
+      <span class="pill pill-ok">fhirconnect-ts #69 &amp; #72–#76 Shipped ✓</span>
+    </div>
+    <h1>AI-Assisted Bidirectional FHIRconnect Creator, Inspector &amp; Validator</h1>
+    <p class="lead">
+      Design plan and interactive UX alternatives for shipping a dedicated FHIRconnect (<code>FHIRConnect/v1.0.0</code>)
+      workbench inside the <code>intehrgrator</code> repository (<code>web/fhirconnect.html</code>), powered in-browser by
+      <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts"><code>erik-sundvalls-bots/fhirconnect-ts</code></a>
+      and connected to <a href="https://github.com/ErikSundvall/ehrtslib/issues/340"><code>ErikSundvall/ehrtslib#340</code></a>
+      and <a href="https://github.com/regionstockholm/intehrgrator/issues/396"><code>regionstockholm/intehrgrator#396</code></a>.
+    </p>
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Engine &amp; Editor Hooks Shipped</div>
+        <div class="kpi-value">561 Goldens · R4/R4B/R5</div>
+        <div class="kpi-sub"><code>fhirconnect-ts</code> (#69, #72–#76 merged): 0.822/0.951 F1, CST edit, <code>FhirProfileIndex</code>, trace &amp; round-trip</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Core Paradigm</div>
+        <div class="kpi-value">Bidirectional ⇄</div>
+        <div class="kpi-sub">Composable 3-layer YAML: <code>model</code> + <code>extension</code> + <code>context</code> (no Blockly AST)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Reused intEHRgrator Assets</div>
+        <div class="kpi-value">~70% Shared Core</div>
+        <div class="kpi-sub">Treemap engine, EmbeddingGemma worker, AI Chat + Drafts + Undo, MCP/Agent, HostAdapters</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Recommended UX</div>
+        <div class="kpi-value">Pivot + Studio Hybrid</div>
+        <div class="kpi-sub">Pivot Treemap + Live YAML CST Studio MVP, with wide-screen Dual-Treemap Bridge</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION 1: Strategic Framing -->
+  <section id="framing" class="card-section">
+    <h2>1. Why a Separate Companion Webapp Inside <code>intehrgrator</code></h2>
+    <p>
+      In <a href="https://github.com/regionstockholm/intehrgrator/issues/396"><code>regionstockholm/intehrgrator#396</code></a>,
+      FHIRconnect was analyzed as a downstream <em>Conversion script language</em> emitted from main intEHRgrator's Blockly canvas.
+      While main intEHRgrator excels at unidirectional arbitrary-source-to-target conversions (JSON, XML, openEHR, XSD, Handlebars,
+      Decision tables, OWL list quantifiers, and multi-root Product stacks), forcing a bidirectional FHIRconnect authoring workflow
+      into Blockly creates fundamental impedance mismatches:
+    </p>
+    <div class="grid-2">
+      <div class="subcard">
+        <h3>Main intEHRgrator (<code>web/index.html</code>)</h3>
+        <ul>
+          <li><strong>Canonical model:</strong> Blockly workspace JSON (<code>ProjectBundle.mapping.blocklyState</code>, ADR 0001).</li>
+          <li><strong>Directionality:</strong> Strictly <em>Source → Target</em> via <code>SourceFormatHandler</code> (<code>fontoxpath</code>) → Blockly <strong>Conversion start</strong> stack (ADR 0008 / ADR 0010).</li>
+          <li><strong>Expressivity:</strong> Arbitrary TypeScript/XQuery/Handlebars transforms, <code>Decision tables</code>, <code>Sheets</code>, <code>Blockly Functions</code> — many constructs cannot lower to declarative FHIRconnect and fail loudly or emit <code>PROGRAMMED</code> stubs.</li>
+          <li><strong>Import limit:</strong> Cannot losslessly round-trip existing <code>SevKohler/FHIRconnect-mapping-lib</code> YAML repositories with comments, extensions, and <code>followedBy</code> inheritance.</li>
+        </ul>
+      </div>
+      <div class="subcard">
+        <h3>FHIRconnect Companion (<code>web/fhirconnect.html</code>)</h3>
+        <ul>
+          <li><strong>Canonical model:</strong> Multi-file <code>FHIRConnect/v1.0.0</code> YAML (<code>context</code>, <code>model</code>, <code>extension</code>, <code>operational</code>), parsed &amp; patched via <code>@fhirconnect/model</code> CST.</li>
+          <li><strong>Directionality:</strong> Inherently <strong>bidirectional (<code>openEHR ⇄ FHIR</code>)</strong> with per-rule <code>unidirectional</code> overrides, symmetric <code>$tofhir</code> &amp; <code>$toopenehr</code> execution, and live round-trip validation.</li>
+          <li><strong>Composability:</strong> Archetype-reusable <code>model</code> files + national/IG <code>extension</code> deltas (<code>add</code> / <code>append</code> / <code>overwrite</code>) + template-bound <code>context</code> manifests.</li>
+          <li><strong>Zero-bloat build:</strong> Built as a second entry point in <code>scripts/build.ts</code> (<code>web/fhirconnect_main.ts</code> → <code>dist/fhirconnect.js</code>) without loading Blockly (~1+ MB), while reusing treemaps, AI, semantic search, and host adapters.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="svg-box" aria-label="Comparison diagram between unidirectional Blockly in main intEHRgrator and 3-layer bidirectional FHIRconnect">
+      <svg viewBox="0 0 920 265" role="img" aria-label="Architecture contrast diagram">
+        <defs>
+          <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#005C53"/>
+          </marker>
+          <marker id="arrow-bi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#762a83"/>
+          </marker>
+        </defs>
+        <!-- Top lane: Main intEHRgrator -->
+        <rect x="12" y="14" width="896" height="96" rx="10" fill="none" stroke="#9fb3ac" stroke-dasharray="5 4"/>
+        <text x="26" y="34" font-size="12" font-weight="700" fill="#52605d">MAIN INTEHRGRATOR (web/index.html) — UNIDIRECTIONAL BLOCKLY WORKBENCH</text>
+        <rect x="28" y="48" width="170" height="46" rx="8" fill="#e6f2ef" stroke="#005C53" stroke-width="1.5"/>
+        <text x="113" y="69" text-anchor="middle" font-size="12" font-weight="700" fill="#003B49">Any Source (JSON/XML/OPT)</text>
+        <text x="113" y="85" text-anchor="middle" font-size="11" fill="#52605d">fontoxpath queries</text>
+        <line x1="198" y1="71" x2="262" y2="71" stroke="#005C53" stroke-width="2" marker-end="url(#arrow-teal)"/>
+        <rect x="266" y="48" width="270" height="46" rx="8" fill="#fff2e6" stroke="#E87722" stroke-width="1.5"/>
+        <text x="401" y="69" text-anchor="middle" font-size="12" font-weight="700" fill="#17201e">Blockly Product Stack (ADR 0001/0010)</text>
+        <text x="401" y="85" text-anchor="middle" font-size="11" fill="#52605d">Decision tables, Functions, Loops, Hbs</text>
+        <line x1="536" y1="71" x2="600" y2="71" stroke="#005C53" stroke-width="2" marker-end="url(#arrow-teal)"/>
+        <rect x="604" y="48" width="286" height="46" rx="8" fill="#e6f2ef" stroke="#005C53" stroke-width="1.5"/>
+        <text x="747" y="69" text-anchor="middle" font-size="12" font-weight="700" fill="#003B49">One-way Target + Export Scripts</text>
+        <text x="747" y="85" text-anchor="middle" font-size="11" fill="#52605d">TS / Java / XQuery / Hbs (lossy to lower)</text>
+
+        <!-- Bottom lane: FHIRconnect companion -->
+        <rect x="12" y="128" width="896" height="124" rx="10" fill="none" stroke="#005C53" stroke-width="1.5"/>
+        <text x="26" y="148" font-size="12" font-weight="700" fill="#005C53">NEW COMPANION WEBAPP (web/fhirconnect.html) — SYMMETRIC BIDIRECTIONAL ENGINE</text>
+        <rect x="28" y="166" width="185" height="68" rx="8" fill="#d9f0d3" stroke="#1b7837" stroke-width="1.8"/>
+        <text x="120" y="191" text-anchor="middle" font-size="13" font-weight="700" fill="#1b7837">openEHR Side</text>
+        <text x="120" y="209" text-anchor="middle" font-size="11" fill="#17201e">OPT / WebTemplate index</text>
+        <text x="120" y="224" text-anchor="middle" font-size="11" fill="#52605d">Canonical JSON &amp; FLAT</text>
+
+        <line x1="215" y1="192" x2="292" y2="192" stroke="#762a83" stroke-width="2" marker-start="url(#arrow-bi)" marker-end="url(#arrow-bi)"/>
+        <text x="253" y="183" text-anchor="middle" font-size="11" font-weight="700" fill="#762a83">$tofhir / $toopenehr</text>
+
+        <rect x="296" y="160" width="320" height="80" rx="8" fill="#f7f8f7" stroke="#005C53" stroke-width="1.8"/>
+        <text x="456" y="180" text-anchor="middle" font-size="12.5" font-weight="700" fill="#003B49">3-Layer Canonical YAML + CST</text>
+        <text x="456" y="198" text-anchor="middle" font-size="11" fill="#17201e">1. context.yml (template ↔ profile)</text>
+        <text x="456" y="213" text-anchor="middle" font-size="11" fill="#17201e">2. model.yml (reusable archetype rules)</text>
+        <text x="456" y="228" text-anchor="middle" font-size="11" fill="#17201e">3. extension.yml (add / append / overwrite)</text>
+
+        <line x1="618" y1="192" x2="695" y2="192" stroke="#762a83" stroke-width="2" marker-start="url(#arrow-bi)" marker-end="url(#arrow-bi)"/>
+        <text x="656" y="183" text-anchor="middle" font-size="11" font-weight="700" fill="#762a83">Round-Trip ⇄</text>
+
+        <rect x="699" y="166" width="191" height="68" rx="8" fill="#e7d4e8" stroke="#762a83" stroke-width="1.8"/>
+        <text x="794" y="191" text-anchor="middle" font-size="13" font-weight="700" fill="#762a83">HL7 FHIR R4 / R4B / R5</text>
+        <text x="794" y="209" text-anchor="middle" font-size="11" fill="#17201e">FhirProfileIndex &amp; Tables</text>
+        <text x="794" y="224" text-anchor="middle" font-size="11" fill="#52605d">Resource &amp; Bundle JSON</text>
+      </svg>
+    </div>
+
+    <div class="callout">
+      <strong>Relationship to <code>regionstockholm/intehrgrator#396</code>:</strong> Both tracks complement each other cleanly.
+      <code>#396</code> adds general FHIR Profile Target/Source support to main Blockly intEHRgrator (plus one-way FHIRconnect export for simple Blockly mappings).
+      This companion webapp targets teams <strong>authoring, reviewing, debugging, extending, and validating native bidirectional FHIRconnect libraries</strong>
+      (e.g., KDS, IPS, EEHRxF, and regional profiles) directly in-browser on top of <code>fhirconnect-ts</code>.
+    </div>
+  </section>
+
+  <!-- SECTION 2: Design Alternatives -->
+  <section id="alternatives" class="card-section">
+    <div class="tabs-header-row">
+      <h2 style="margin:0;">2. UI &amp; Architecture Design Alternatives</h2>
+      <button type="button" id="toggle-expand-all" class="btn-subtle" aria-pressed="false">
+        Expand all alternatives for print / Ctrl+F
+      </button>
+    </div>
+    <p>
+      Treemaps work brilliantly in intEHRgrator because a single huge clinical model (300+ slots) is tiled hierarchically with calm status rollup and instant semantic search.
+      In FHIRconnect, however, <strong>both sides have deep trees</strong> (an openEHR OPT/archetype <em>and</em> a FHIR profile/resource bundle), rules can be <code>bidirectional</code> or <code>unidirectional</code>, and rules live across <strong>multiple layered YAML files</strong>.
+      Explore the four design alternatives and the recommended hybrid below:
+    </p>
+
+    <div id="design-tablist" class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Design alternatives">
+      <button type="button" role="tab" id="tab-hybrid" aria-selected="true" focusgroupstart>★ Recommended Hybrid</button>
+      <button type="button" role="tab" id="tab-a" aria-selected="false">Alt A: Dual-Treemap Bridge</button>
+      <button type="button" role="tab" id="tab-a2" aria-selected="false">Alt A2: Elastic D3 Chips &amp; Scoped JSON</button>
+      <button type="button" role="tab" id="tab-b" aria-selected="false">Alt B: Pivot Anchor Treemap</button>
+      <button type="button" role="tab" id="tab-c" aria-selected="false">Alt C: YAML Live Layer Studio</button>
+      <button type="button" role="tab" id="tab-d" aria-selected="false">Alt D: Card-Canvas &amp; Rule Tree</button>
+    </div>
+
+    <div id="panels-container">
+      <!-- PANEL: RECOMMENDED HYBRID -->
+      <div class="tabpanel-wrap" role="tabpanel" aria-labelledby="tab-hybrid" tabindex="0">
+        <div class="panel-inner">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <h3 style="margin:0;">★ Recommended Hybrid: Pivot Treemap + YAML CST Studio (+ Wide-Screen Dual Bridge)</h3>
+            <div>
+              <span class="pill pill-ok">Best Balance</span>
+              <span class="pill pill-teal">Phased Delivery</span>
+            </div>
+          </div>
+          <p>
+            Combines the <strong>lossless multi-file YAML CST core</strong> of Alt C, the <strong>compact 3-pane muscle memory and <code>⇄ Flip Anchor</code> switch</strong> of Alt B as the primary visual editor, an explicit <strong>Layer Target Switch (Base Model vs. Profile Extension)</strong> from Alt D, and the <strong>Dual-Treemap Bridge</strong> from Alt A as an optional wide-screen (<code>&ge; 1280px</code>) overview mode.
+            Try clicking the live simulator controls in the mockup below:
+          </p>
+
+          <div class="wireframe" id="hybrid-wireframe">
+            <div class="wf-bar">
+              <div class="wf-btn-row">
+                <strong>intEHRgrator · FHIRconnect Studio</strong>
+                <button type="button" class="wf-btn" id="sim-anchor-btn" aria-pressed="false" title="Switch which clinical model owns the center treemap vs counterpart tree">
+                  ⇄ Anchor: <span id="sim-anchor-label">openEHR (OPT)</span>
+                </button>
+                <button type="button" class="wf-btn" id="sim-layer-btn" aria-pressed="true" title="Choose whether new edits write to base model or profile extension file">
+                  Layer: <span id="sim-layer-label">Extension (KDS_vitalsigns.yml)</span>
+                </button>
+              </div>
+              <div class="wf-btn-row">
+                <button type="button" class="wf-btn sim-dir-btn" data-dir="tofhir" aria-pressed="false">openEHR → FHIR</button>
+                <button type="button" class="wf-btn sim-dir-btn" data-dir="toopenehr" aria-pressed="false">FHIR → openEHR</button>
+                <button type="button" class="wf-btn sim-dir-btn" data-dir="roundtrip" aria-pressed="true">⇄ Round-Trip Diff</button>
+              </div>
+            </div>
+            <div class="wf-panes">
+              <!-- Left Pane: Counterpart Tree + Package Layers -->
+              <div class="wf-pane">
+                <div class="wf-pane-title">
+                  <span id="sim-left-title">Counterpart: FHIR Profile (Observation)</span>
+                  <span class="pill pill-fhir" id="sim-left-badge">R4</span>
+                </div>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:0.4rem;">
+                  Click any node while a Treemap slot is armed to bind &amp; emit <code>with:</code>
+                </div>
+                <ul class="tree-list" id="sim-left-tree">
+                  <li><span>📦 Observation (KDS Vitalstatus / BP)</span><span><code>1..1</code></span></li>
+                  <li class="indent-1 active-hit"><span>🔹 code (LOINC 85354-9)</span><span class="pill pill-ok">⇄</span></li>
+                  <li class="indent-1"><span>🔹 effectiveDateTime</span><span class="pill pill-ok">⇄</span></li>
+                  <li class="indent-1"><span>📁 component:systolic</span><span><code>0..1</code></span></li>
+                  <li class="indent-2 active-hit"><span>🔹 valueQuantity</span><span class="pill pill-ok">⇄</span></li>
+                  <li class="indent-1"><span>📁 component:diastolic</span><span><code>0..1</code></span></li>
+                  <li class="indent-2"><span>🔹 valueQuantity</span><span class="pill pill-warm">✦ 89%</span></li>
+                  <li class="indent-1"><span>🔹 interpretation</span><span class="pill">○ unmapped</span></li>
+                </ul>
+                <hr style="border:0; border-top:1px solid var(--border); margin:0.65rem 0;" />
+                <div class="wf-pane-title" style="margin-bottom:0.3rem;">
+                  <span>Mapping Set Layers</span>
+                  <span><code>4 files</code></span>
+                </div>
+                <ul class="tree-list">
+                  <li><span>📄 <code>KDS_Vitalstatus.context.yaml</code></span><span class="pill pill-teal">ctx</span></li>
+                  <li><span>📄 <code>vital_status.v1.yml</code></span><span class="pill">model</span></li>
+                  <li class="active-hit"><span>📄 <code>KDS_vitalsigns.yml</code></span><span class="pill pill-warm">ext</span></li>
+                </ul>
+              </div>
+
+              <!-- Center Pane: Anchor Treemap + Bottom YAML/Rule Drawer -->
+              <div class="wf-pane">
+                <div class="wf-pane-title">
+                  <span id="sim-center-title">Treemap Overview · openEHR Anchor (blood_pressure.v2)</span>
+                  <span class="pill pill-openehr" id="sim-center-badge">78% covered</span>
+                </div>
+                <div id="sim-treemap-area">
+                  <div class="tm-group">
+                    <div class="tm-group-head">
+                      <span>✓ OBSERVATION.blood_pressure.v2</span>
+                      <span class="pill">model + ext</span>
+                    </div>
+                    <div class="tm-grid">
+                      <div class="tm-tile">
+                        <strong>Systolic (DV_QUANTITY)</strong>
+                        <span class="tm-tile-meta"><span>⇄ valueQuantity</span><span>✓</span></span>
+                      </div>
+                      <div class="tm-tile ai-draft">
+                        <strong>Diastolic (DV_QUANTITY)</strong>
+                        <span class="tm-tile-meta"><span>✦ 89% draft</span><span>⇄</span></span>
+                      </div>
+                      <div class="tm-tile">
+                        <strong>Position (DV_CODED_TEXT)</strong>
+                        <span class="tm-tile-meta"><span>→ ext.bodyPosition</span><span>→</span></span>
+                      </div>
+                      <div class="tm-tile missing">
+                        <strong>Mean arterial pressure</strong>
+                        <span class="tm-tile-meta"><span>○ unmapped</span><span>0..1</span></span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div style="margin-top:0.55rem; border:1px solid var(--border); border-radius:7px; padding:0.45rem 0.6rem; background:var(--surface-alt);">
+                  <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; margin-bottom:0.25rem;">
+                    <span>Synced YAML CST Slice (<span id="sim-yaml-file">KDS_vitalsigns.yml</span>)</span>
+                    <span class="pill">Line 24 · Schema Valid ✓</span>
+                  </div>
+                  <pre style="margin:0; font-size:11.5px; padding:0.5rem 0.65rem;" id="sim-yaml-code">- name: "systolicBp"
+  extension: overwrite  # preserves upstream model comments
+  with:
+    fhir: "$fhirRoot.component.where(code.coding.code='8480-6').value.as(Quantity)"
+    openehr: "$archetype/data[at0001]/events[at0006]/data[at0003]/items[at0004]"</pre>
+                </div>
+              </div>
+
+              <!-- Right Pane: Execution, Trace & AI Chat -->
+              <div class="wf-pane">
+                <div class="wf-pane-title">
+                  <span id="sim-right-title">Round-Trip Diff (openEHR → FHIR → openEHR')</span>
+                  <span class="pill pill-ok" id="sim-right-badge">F1 0.94</span>
+                </div>
+                <div id="sim-right-body" style="font-size:12px;">
+                  <div style="padding:0.35rem 0.5rem; border-radius:6px; background:var(--ok-bg); margin-bottom:0.35rem;">
+                    <strong>✓ Exact Round-Trip (5 fields):</strong> Systolic <code>120 mm[Hg]</code>, EffectiveTime, Status
+                  </div>
+                  <div style="padding:0.35rem 0.5rem; border-radius:6px; background:var(--teal-soft); margin-bottom:0.35rem;">
+                    <strong>→ Expected Unidirectional (1):</strong> <code>Position</code> marked <code>openehr→fhir</code>
+                  </div>
+                  <div style="padding:0.35rem 0.5rem; border-radius:6px; background:var(--warn-bg); margin-bottom:0.45rem;">
+                    <strong>⚠ Divergence D08 / Loss (1):</strong> Millisecond precision normalized lexically
+                  </div>
+                </div>
+                <div style="border-top:1px solid var(--border); padding-top:0.5rem; margin-top:0.4rem;">
+                  <div style="font-size:11.5px; font-weight:700; color:var(--warm); margin-bottom:0.25rem;">✦ AI Chat (Section-Scoped Chip)</div>
+                  <div style="font-size:11.5px; background:var(--surface-alt); border:1px solid var(--border); border-radius:6px; padding:0.4rem 0.5rem;">
+                    Chip: <code>[OBSERVATION.blood_pressure.v2 ↔ Observation.component]</code><br/>
+                    <em>"Draft diastolic rule into <code>KDS_vitalsigns.yml</code> and verify round-trip."</em>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="subcard">
+              <h4>Why Hybrid Wins</h4>
+              <ul>
+                <li>Ships usable value early: <strong>Phase 1</strong> delivers Live YAML Studio + Bidirectional Inspector; <strong>Phase 2</strong> overlays Pivot Treemap + CST rule patching; <strong>Phase 3</strong> adds wide-screen Dual-Treemap Bridge + AI/EmbeddingGemma.</li>
+                <li>Never traps users: clicking any tile jumps straight to the exact YAML line (<code>file.locate</code>), and editing YAML updates every tile live.</li>
+                <li>Respects real screen budgets: 3 panes fit on a 13" laptop (Pivot mode), while 27" monitors unlock the 3-column Dual-Treemap Bridge.</li>
+              </ul>
+            </div>
+            <div class="subcard">
+              <h4>Key Architectural Guardrails</h4>
+              <ul>
+                <li>All visual &amp; AI writes go through a single attributed Command/Patch seam (ADR 0014) wrapping <code>@fhirconnect/model/edit</code>.</li>
+                <li><code>unidirectional</code> defaults to bidirectional <code>⇄</code> whenever both paths are invertible, warning visibly when an asymmetric FHIRPath/AQL condition forces one-way.</li>
+                <li>Explicit <strong>Layer Selector</strong> prevents accidental edits to shared international <code>model</code> files when tailoring a national profile.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL: ALT A -->
+      <div class="tabpanel-wrap" role="tabpanel" aria-labelledby="tab-a" hidden="until-found">
+        <div class="panel-inner">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <h3 style="margin:0;">Alternative A: Dual-Treemap "Bridge" Workbench</h3>
+            <span class="pill pill-fhir">Wide-Screen Spatial Symmetry</span>
+          </div>
+          <p>
+            Puts an <strong>openEHR Treemap</strong> on the left (PRGn green) and a <strong>FHIR Profile / Resource Treemap</strong> on the right (PRGn purple),
+            with a center <strong>Bidirectional Rule Bridge</strong> column listing active rule bridges (<code>⇄</code>, <code>→</code>, <code>←</code>), conditions, and layer badges.
+            Clicking an unmapped openEHR leaf triggers <strong>Symmetric Listening Mode</strong>: the right-hand FHIR treemap lights up top EmbeddingGemma + datatype-compatible target tiles with percentage pie charts, and one click creates the rule pair.
+          </p>
+          <div class="wireframe">
+            <div class="wf-bar">
+              <span>Dual-Treemap Bridge · KDS_Todesursache.context.yaml</span>
+              <span>Filter: [All] [Unmapped Both] [Asymmetric →/←] [✦ AI Drafts]</span>
+            </div>
+            <div class="wf-panes">
+              <div class="wf-pane">
+                <div class="wf-pane-title"><span>openEHR OPT Treemap</span><span class="pill pill-openehr">OPT</span></div>
+                <div class="tm-group">
+                  <div class="tm-group-head"><span>EVALUATION.cause_of_death.v1</span><span>3/4</span></div>
+                  <div class="tm-grid">
+                    <div class="tm-tile"><strong>Cause of death</strong><span class="tm-tile-meta"><span>DV_CODED_TEXT</span><span>⇄</span></span></div>
+                    <div class="tm-tile ai-draft"><strong>Date of onset</strong><span class="tm-tile-meta"><span>DV_DATE_TIME</span><span>✦ 91%</span></span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="wf-pane">
+                <div class="wf-pane-title"><span>Bidirectional Rule Bridge (Selected Pair)</span><span class="pill pill-teal">compiled</span></div>
+                <div class="bridge-card">
+                  <div class="bridge-row">
+                    <span class="pill pill-openehr">items[at0002]/value</span>
+                    <strong>⇄</strong>
+                    <span class="pill pill-fhir">Condition.code</span>
+                  </div>
+                  <div style="font-size:11.5px; color:var(--text-muted);">
+                    <code>@fhirconnect/datatypes</code>: <code>DV_CODED_TEXT ↔ CodeableConcept</code> · File: <code>KDS_cause_of_death.yml</code> (ext: overwrite)
+                  </div>
+                </div>
+                <div class="bridge-card">
+                  <div class="bridge-row">
+                    <span class="pill pill-openehr">context/start_time</span>
+                    <strong>→</strong>
+                    <span class="pill pill-fhir">Condition.recordedDate</span>
+                  </div>
+                  <div style="font-size:11.5px; color:var(--text-muted);">
+                    <code>unidirectional: openehr→fhir</code> · Condition: <code>empty = false</code>
+                  </div>
+                </div>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-top:0.5rem;">
+                  Bottom resizable drawer: <strong>YAML CST Editor</strong> | <strong>$tofhir / $toopenehr / Round-Trip Runner</strong>
+                </div>
+              </div>
+              <div class="wf-pane">
+                <div class="wf-pane-title"><span>FHIR Profile Treemap</span><span class="pill pill-fhir">KDS Condition</span></div>
+                <div class="tm-group fhir-accent">
+                  <div class="tm-group-head"><span>Condition (MII KDS)</span><span>4/6</span></div>
+                  <div class="tm-grid">
+                    <div class="tm-tile fhir-tile"><strong>code (1..1 MS)</strong><span class="tm-tile-meta"><span>CodeableConcept</span><span>⇄</span></span></div>
+                    <div class="tm-tile fhir-tile ai-draft"><strong>onsetDateTime</strong><span class="tm-tile-meta"><span>✦ 91% candidate</span><span>○</span></span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="subcard">
+              <h4>Strengths</h4>
+              <ul>
+                <li>Makes bidirectional coverage gaps instantly visible on both models simultaneously (e.g., an unmapped <code>mustSupport</code> FHIR element stands out as clearly as an unmapped mandatory openEHR node).</li>
+                <li>Turn-key visual delight for EmbeddingGemma candidate highlights on the opposite treemap.</li>
+              </ul>
+            </div>
+            <div class="subcard">
+              <h4>Trade-Offs</h4>
+              <ul>
+                <li>Requires horizontal space: two cascaded treemaps + bridge + test panel becomes cramped below <code>1280px</code> width.</li>
+                <li>Relegates the live YAML + Test Run console to a bottom drawer unless the user switches tabs.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL: ALT A2 -->
+      <div class="tabpanel-wrap" role="tabpanel" aria-labelledby="tab-a2" hidden="until-found">
+        <div class="panel-inner">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <h3 style="margin:0;">Alternative A2: Elastic D3 Chip-Ribbon, Cross-Block Clusters, Synced Test Data &amp; Scoped JSON Bridge</h3>
+            <div style="display:flex; flex-wrap:wrap; gap:0.35rem;">
+              <span class="pill pill-teal">Elastic Density</span>
+              <span class="pill pill-ok">Live D3.js Sketch (v2)</span>
+            </div>
+          </div>
+          <p>
+            Refines Alternative A's middle bridge column into an <strong>elastic density spectrum</strong> backed by real
+            <strong>D3.js</strong> (<code>d3-selection</code> + <code>d3-shape</code> <code>linkHorizontal()</code>) cubic Bézier splines running across
+            dedicated <code>54 px</code> column gutters between interchangeable <strong>openEHR OPT</strong> and <strong>FHIR Profile</strong> columns.
+            Every block in the middle column scales smoothly between three states, while supporting cross-cluster routing, synchronized live test data, multi-candidate AI try-out, and instant column swapping:
+          </p>
+          <p>
+            <a class="btn-subtle" href="fhirconnect-alt-a2-d3-sketch.html" target="_blank" rel="noopener">
+              ↗ Open Playable Interactive D3.js Sketch v2 (<code>fhirconnect-alt-a2-d3-sketch.html</code>)
+            </a>
+          </p>
+
+          <div class="grid-3" style="margin:0.85rem 0;">
+            <div class="subcard">
+              <h4>1. Clustered Pill (Macro)</h4>
+              <p style="font-size:13px; margin:0;">
+                Hierarchically related rules (<code>followedBy</code>, <code>slotArchetype</code>, <code>slotContext</code>, <code>reference</code>)
+                collapse to one summary pill (<code>▸ pulseObservation · 2 rules [2⇄]</code>) while D3 emits <strong>bundled ribbons</strong> to every touched openEHR or FHIR container (<code>N:M</code> across clusters).
+              </p>
+            </div>
+            <div class="subcard">
+              <h4>2. Minimal Chip (Triage)</h4>
+              <p style="font-size:13px; margin:0;">
+                Expanding a cluster fans bundled ribbons out into <strong>multi-endpoint D3 splines</strong> via ~29 px chips
+                (<code>[⇄ systolicBp · Qty · ext]</code>, <code>[→ bpPerformer ◀ ✦ 1/3 · 86% ▶]</code>).
+                Multi-candidate AI drafts expose an inline <code>◀ ✦ 1/N ▶</code> try-out stepper right inside the chip.
+              </p>
+            </div>
+            <div class="subcard">
+              <h4>3. Scoped Rule JSON (Edit)</h4>
+              <p style="font-size:13px; margin:0;">
+                Clicking any chip or <code>{ }</code> expands <strong>only that block</strong> in place into a focused
+                <strong>Scoped Rule JSON Editor</strong> (validated against <code>#/$defs/mapping</code>) with a clickable AI Candidate comparison bar and live CST preview via
+                <code>@fhirconnect/model/edit</code>.
+              </p>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin:0.85rem 0;">
+            <div class="subcard">
+              <h4>Cross-Cluster N:1 &amp; 1:M Routing</h4>
+              <ul>
+                <li><strong>Shared composition/protocol nodes:</strong> A rule block like <code>bpPerformer</code> inside <code>bpReading</code> can bind both local <code>protocol/provider [at0011]</code> and composition-level <code>COMPOSITION › composer</code> while <code>composer</code> also feeds <code>contextAndMetadata</code> (<code>Provenance.agent[0].who</code>).</li>
+                <li><strong>Multi-container bundles &amp; 1→N fan-out:</strong> <code>effectiveTime</code> fans <code>context/start_time</code> across both <code>Observation (KDS Blood Pressure)</code> and <code>Observation (Heart Rate)</code>; collapsed clusters draw bundled ribbons to <em>each</em> connected container.</li>
+              </ul>
+            </div>
+            <div class="subcard">
+              <h4>Synced Test Data, Multi-AI Try-Out &amp; Side Swap</h4>
+              <ul>
+                <li><strong>Synced column view &amp; test-case tabs:</strong> Both columns share synchronized test-case tabs (<code>Case 1 ✓</code>, <code>Case 2 ⚠</code>, <code>Case 3 ←</code>) and a <code>Schema | Test Data (Live) | Schema + Values</code> toggle plus raw FLAT/FHIR previews with D3 splines kept anchored to each row.</li>
+                <li><strong>Live multi-candidate AI &amp; ⇄ Swap Sides:</strong> Stepping <code>◀ ✦ 1/N ▶</code> re-routes splines and updates live test outputs before clicking <code>✓ Accept</code>; toggling <strong>⇄ Swap Sides</strong> switches <code>openEHR ∣ FHIR</code> ↔ <code>FHIR ∣ openEHR</code> via CSS <code>grid-template-areas</code> and flips unidirectional arrows cleanly.</li>
+              </ul>
+            </div>
+          </div>
+
+          <figure style="margin:1rem 0;">
+            <img src="fhirconnect-plan-assets/alt-a2-clustered-vs-expanded.png"
+              alt="Alternative A2 D3 sketch showing bpReading expanded into minimal chips with cross-block amber dashed wire from COMPOSITON composer to bpPerformer, alongside collapsed pulseObservation and contextAndMetadata cluster pills with multi-container bundled ribbons"
+              style="width:100%; height:auto; border-radius:10px; border:1px solid var(--border-strong);" />
+            <figcaption style="font-size:12.5px; color:var(--text-muted); margin-top:0.4rem;">
+              <strong>Mixed Cluster State + Cross-Block Routing (Chrome + D3.js):</strong> <code>bpReading</code> is expanded into minimal chips with inline multi-candidate steppers (<code>diastolicBp</code> <code>◀ ✦ 1/2 · 92% ▶</code>, <code>bpPerformer</code> <code>◀ ✦ 1/3 · 86% ▶</code>). Notice shared <code>COMPOSITION › composer</code> wiring both across into <code>bpPerformer</code> (<code>2→1</code> amber dashed spline) and up to collapsed <code>contextAndMetadata</code>, while <code>contextAndMetadata</code> emits bundled ribbons to <code>KDS BP</code>, <code>Heart Rate</code> (<code>effectiveTime 1→2</code>), and <code>Encounter &amp; Provenance</code>.
+            </figcaption>
+          </figure>
+
+          <figure style="margin:1rem 0;">
+            <img src="fhirconnect-plan-assets/alt-a2-test-data-swapped-ai-tryout.png"
+              alt="Alternative A2 D3 sketch with columns swapped to FHIR left and openEHR right, synchronized Case 2 test data tabs active, and AI candidate 2 of 3 on bpPerformer showing empty MS warning"
+              style="width:100%; height:auto; border-radius:10px; border:1px solid var(--border-strong);" />
+            <figcaption style="font-size:12.5px; color:var(--text-muted); margin-top:0.4rem;">
+              <strong>Swapped Sides (FHIR ∣ openEHR) + Synced Test Data + AI Try-Out (#2/3):</strong> Clicking <strong>⇄ Swap Sides</strong> moves FHIR to the left and flips screen-relative arrows truthfully. Both columns synchronize on <code>Case 2 ⚠ (No-Provider)</code> in <code>Test Data (Live)</code> mode with live FLAT/FHIR payload footers. Stepping <code>bpPerformer</code> to Candidate <code>#2/3 (74%)</code> immediately drops the <code>composer</code> wire and surfaces <code>∅ empty (⚠ MS missing!)</code> before accepting.
+            </figcaption>
+          </figure>
+
+          <figure style="margin:1rem 0;">
+            <img src="fhirconnect-plan-assets/alt-a2-scoped-json-editor.png"
+              alt="Alternative A2 D3 sketch with bpPerformer expanded in place into a Scoped Rule JSON Editor featuring a 3-candidate AI try-out comparison bar, schema validation, and YAML CST preview alongside Schema + Values test pills"
+              style="width:100%; height:auto; border-radius:10px; border:1px solid var(--border-strong);" />
+            <figcaption style="font-size:12.5px; color:var(--text-muted); margin-top:0.4rem;">
+              <strong>In-Place Scoped JSON Editor + Schema &amp; Values + 3-Candidate Bar:</strong> Expanding <code>bpPerformer</code> reveals its 3-candidate AI try-out bar (with pass/warn summaries and rationale), <code>#/$defs/mapping</code>-validated JSON editor (<code>protocol/provider</code> + cross-block <code>$composition/composer</code> fallback), and live <code>@fhirconnect/model/edit</code> CST diff preview, while <code>Schema + Values</code> keeps Case 1 badges inline beside each schema path.
+            </figcaption>
+          </figure>
+
+          <figure style="margin:1rem 0;">
+            <img src="fhirconnect-plan-assets/alt-a2-all-clustered-macro.png"
+              alt="Alternative A2 D3 sketch with all clusters collapsed into 3 summary pills connected by multi-container bundled D3 ribbons and bpReading highlighted on hover"
+              style="width:100%; height:auto; border-radius:10px; border:1px solid var(--border-strong);" />
+            <figcaption style="font-size:12.5px; color:var(--text-muted); margin-top:0.4rem;">
+              <strong>All-Clustered Macro Mode + Multi-Container Hover Focus:</strong> Collapsing every hierarchy leaves 3 compact cluster pills with multi-container bundled ribbons. Hovering <code>bpReading</code> illuminates both incoming amber ribbons (from <code>blood_pressure.v2</code> and shared <code>COMPOSITION › composer</code>) plus the outgoing ribbon to <code>Observation (KDS Blood Pressure)</code>, while dimming unrelated wires to <code>14%</code> opacity.
+            </figcaption>
+          </figure>
+
+          <div class="grid-2">
+            <div class="subcard">
+              <h4>Why Scoped JSON Editing Over YAML CST Works Well</h4>
+              <ul>
+                <li><strong>No YAML indentation traps:</strong> A single <code>MappingRule</code> (from <code>MappingAst</code>) is pure JSON data — CodeMirror 6 validates it directly against FHIRconnect's <code>#/$defs/mapping</code> schema with autocomplete for <code>unidirectional</code>, <code>openehrCondition</code>, and <code>extension</code>.</li>
+                <li><strong>Lossless YAML preservation:</strong> Applying the scoped JSON updates only the target node at <code>origin.yamlPath</code> inside <code>yaml.Document.Parsed</code> via <code>@fhirconnect/model/edit</code> (<code>fhirconnect-ts#72</code>), leaving every human comment and sibling rule untouched.</li>
+                <li><strong>Dual granularity:</strong> If a rule has nested <code>followedBy.mappings[]</code>, users can expand either the parent cluster (to inspect individual child chips) or open the parent's scoped JSON to refactor the subtree together.</li>
+              </ul>
+            </div>
+            <div class="subcard">
+              <h4>Clustering &amp; Anti-Hairball Rules</h4>
+              <ul>
+                <li><strong>Natural FHIRconnect cluster boundaries:</strong> (1) <code>followedBy.mappings[]</code> scopes, (2) <code>slotArchetype</code> / <code>slotContext</code> boundaries, (3) <code>reference.mappings[]</code> Bundle targets, and (4) <code>context</code> / <code>manual</code> composition metadata — with non-exclusive N:M ribbons whenever a composition path participates in multiple blocks.</li>
+                <li><strong>Hover/focus dimming:</strong> Resting splines sit at <code>0.78</code> opacity inside dedicated <code>54 px</code> gutters; hovering any tile, chip, or cluster dims unrelated wires to <code>0.14</code> and illuminates the full <code>openEHR ↔ Rule ↔ FHIR</code> chain.</li>
+                <li><strong>Scroll-clamped off-screen routing (full app):</strong> When left/right treemaps scroll independently on 200+ node templates, off-screen endpoints clamp cleanly to top/bottom gutter badges or auto-collapse into their parent cluster ribbon.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL: ALT B -->
+      <div class="tabpanel-wrap" role="tabpanel" aria-labelledby="tab-b" hidden="until-found">
+        <div class="panel-inner">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <h3 style="margin:0;">Alternative B: Anchor-Swappable "Pivot Treemap"</h3>
+            <span class="pill pill-teal">Maximum intEHRgrator Muscle Memory</span>
+          </div>
+          <p>
+            Mirrors main intEHRgrator's 3-pane layout directly: <strong>Left</strong> = Counterpart tree + loaded Example instances;
+            <strong>Center</strong> = Cascaded Treemap of the active Anchor model (top) + synced YAML CST / Mapping Summary (bottom);
+            <strong>Right</strong> = Bidirectional Test Run (<code>toFhir</code> / <code>toOpenEhr</code> / Round-Trip), Validation diagnostics, and docked AI Chat.
+            A single <strong><code>⇄ Pivot Anchor</code></strong> button flips whether the Treemap visualizes the openEHR OPT or the FHIR Profile!
+          </p>
+          <div class="grid-2">
+            <div class="subcard">
+              <h4>Why Informaticians Love It</h4>
+              <ul>
+                <li><strong>One large treemap at a time</strong> gives generous room for clinical labels without truncation (learned from <code>treemap_mode_analysis.md</code>).</li>
+                <li><strong>When mapping openEHR → FHIR:</strong> Anchor = FHIR Profile (see every mandatory/<code>mustSupport</code> FHIR element to fill) and click openEHR nodes on the left.</li>
+                <li><strong>When auditing FHIR → openEHR:</strong> Flip Anchor = openEHR OPT (verify every mandatory clinical archetype slot is populated!).</li>
+              </ul>
+            </div>
+            <div class="subcard">
+              <h4>Trade-Offs</h4>
+              <ul>
+                <li>Only one clinical model is spatially treemapped at any moment; checking <em>both</em> models simultaneously requires either flipping the pivot or scanning the left tree.</li>
+                <li>Fits seamlessly on 13" laptops and tablets without horizontal squeeze.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL: ALT C -->
+      <div class="tabpanel-wrap" role="tabpanel" aria-labelledby="tab-c" hidden="until-found">
+        <div class="panel-inner">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <h3 style="margin:0;">Alternative C: YAML-First "Live Layer Studio"</h3>
+            <span class="pill pill-warm">Fastest MVP &amp; Power-User IDE</span>
+          </div>
+          <p>
+            Treats FHIRconnect YAML as a first-class multi-file codebase rather than hiding it.
+            <strong>Left pane:</strong> Context → Model → Extension package explorer + searchable openEHR &amp; FHIR path pickers (click-to-insert path at cursor).
+            <strong>Center pane:</strong> Multi-tab CodeMirror 6 editor with schema validation squiggles (<code>@fhirconnect/schema</code>), compiler path diagnostics (<code>@fhirconnect/compile</code>), inline base-vs-extension diff lens, and AI quick-fix actions.
+            <strong>Right pane:</strong> Live <code>toFhir</code> / <code>toOpenEhr</code> / Round-Trip sandbox with click-any-JSON-field provenance highlighting + compact Coverage Treemap summary tab.
+          </p>
+          <div class="wireframe">
+            <div class="wf-bar">
+              <span>Live Layer Studio · problem_list_nl.context.yml</span>
+              <span>Profile: [spec ▾] · [Validate Schema ✓] [Compile ✓] [Run Round-Trip]</span>
+            </div>
+            <div class="wf-panes two-col">
+              <div class="wf-pane">
+                <div class="wf-pane-title"><span>Layer Inheritance &amp; Paths</span></div>
+                <ul class="tree-list">
+                  <li><span>📦 <code>problem_list_nl.context.yml</code></span></li>
+                  <li class="indent-1"><span>├─ <code>problem_list.v2.yml</code></span><span class="pill">base</span></li>
+                  <li class="indent-1 active-hit"><span>│  └─ <code>nl_problem_list.yml</code></span><span class="pill pill-warm">ext</span></li>
+                  <li class="indent-1"><span>└─ <code>problem_diagnosis.v1.yml</code></span><span class="pill">base</span></li>
+                </ul>
+                <hr style="border:0; border-top:1px solid var(--border); margin:0.55rem 0;" />
+                <div style="font-size:11.5px; font-weight:700;">Path Inserter (Cursor-Aware)</div>
+                <div style="font-size:11.5px; color:var(--text-muted);">
+                  <code>$archetype/data[at0001]/items[at0002]</code><br/>
+                  <code>$fhirRoot.code.coding.where(...)</code>
+                </div>
+              </div>
+              <div class="wf-pane">
+                <div class="wf-pane-title"><span>CodeMirror 6 · nl_problem_list.yml (Extension Override)</span><span class="pill pill-ok">0 diagnostics</span></div>
+                <pre style="margin:0 0 0.5rem; font-size:11.5px;">spec:
+  extends: problem_diagnosis.v1
+  extension: overwrite
+mappings:
+  - name: "clinicalStatus"
+    appendTo: "problemStatus"  # inherited from base model
+    with:
+      fhir: "$fhirRoot.clinicalStatus"
+      openehr: "$archetype/data[at0001]/items[at0005]"</pre>
+                <div style="font-size:11.5px; background:var(--teal-soft); border:1px solid var(--teal); border-radius:6px; padding:0.4rem 0.55rem;">
+                  <strong>Hover Provenance:</strong> Overrides rule <code>problemStatus</code> in <code>problem_diagnosis.v1.yml:42</code> ·
+                  <a href="#fhirconnect-ts">Jump to base</a> · <strong>Trace hit:</strong> wrote <code>entry[1].resource.clinicalStatus</code>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="subcard">
+              <h4>Strengths</h4>
+              <ul>
+                <li>Directly surfaces the multi-file inheritance, <code>followedBy</code> nesting, <code>appendTo</code>, and <code>preprocessor.hierarchy</code> nuances that visual forms sometimes obscure.</li>
+                <li>Ships fastest (reuses <code>@fhirconnect/model</code>, <code>@fhirconnect/schema</code>, <code>@fhirconnect/compile</code>, and CodeMirror 6 immediately).</li>
+              </ul>
+            </div>
+            <div class="subcard">
+              <h4>Trade-Offs</h4>
+              <ul>
+                <li>Steeper syntax barrier for clinicians who prefer visual spatial overviews (Treemap) and 2-click slot binding over editing YAML paths by hand.</li>
+                <li>Without a Treemap primary view, spotting unmapped clinical sections across a 200-node KDS template takes more scrolling.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL: ALT D -->
+      <div class="tabpanel-wrap" role="tabpanel" aria-labelledby="tab-d" hidden="until-found">
+        <div class="panel-inner">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <h3 style="margin:0;">Alternative D: Structured Card-Canvas &amp; Resource Graph Composer</h3>
+            <span class="pill">Visual Context &amp; Hierarchy Explorer</span>
+          </div>
+          <p>
+            Models the workspace in two structural levels without Blockly:
+            <strong>Level 1 (Context Graph):</strong> Visual cards for every slotted archetype/sub-context in <code>context.yml</code>
+            (<code>slotArchetype</code>, <code>slotContext</code>, <code>reference</code> links, and <code>preprocessor.hierarchy</code> splits/unique keys).
+            <strong>Level 2 (Two-Rail Rule Tree):</strong> Opening any card displays its <code>mappings[]</code> tree with collapsible <code>followedBy</code> groups,
+            inline condition pill builders (<code>openehrCondition</code> / <code>fhirCondition</code>), manual constant chips, and an explicit
+            <strong>Write to: [Base Model | Extension]</strong> pill that patches YAML via <code>@fhirconnect/model/edit</code>.
+          </p>
+          <div class="grid-2">
+            <div class="subcard">
+              <h4>Strengths</h4>
+              <ul>
+                <li>Makes complex structural concepts — <code>reference</code> bundles, <code>slotContext</code> Composition chains, and <code>hierarchy.split</code> rules — immediately legible.</li>
+                <li>Guards syntax: clinicians never break YAML indentation or forget <code>followedBy</code> relative <code>$openehrRoot</code>/<code>$fhirRoot</code> prefixes.</li>
+              </ul>
+            </div>
+            <div class="subcard">
+              <h4>Trade-Offs</h4>
+              <ul>
+                <li>Requires building and maintaining a full custom form/card editor for every rule variant (<code>manual</code>, <code>terminology</code>, <code>link</code>, <code>hierarchy</code>).</li>
+                <li>Less dense overview than a Treemap when triaging 150+ leaf slots.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: Comparison Matrix -->
+  <section id="matrix" class="card-section">
+    <h2>3. Side-by-Side Comparison Matrix</h2>
+    <p>Evaluated against medical informatician authoring speed, mapping engineer fidelity, large clinical IG scale (KDS/IPS), and implementation leverage in <code>intehrgrator</code>.</p>
+    <div tabindex="0" role="region" aria-labelledby="matrix-caption" class="table-wrapper responsive-matrix">
+      <table>
+        <caption id="matrix-caption">Design alternatives scored across 10 engineering &amp; UX criteria</caption>
+        <thead>
+          <tr>
+            <th>Criterion</th>
+            <th>Alt A: Dual-Treemap Bridge</th>
+            <th>Alt A2: Elastic D3 Chips + JSON</th>
+            <th>Alt B: Pivot Anchor Treemap</th>
+            <th>Alt C: YAML Live Layer Studio</th>
+            <th>Alt D: Card-Canvas Composer</th>
+            <th>★ Recommended Hybrid</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th>Large Template Scalability (200+ nodes)</th>
+            <td data-label="Alt A">★★★★☆ Dual overview</td>
+            <td data-label="Alt A2">★★★★★ Clustered ribbons + chips</td>
+            <td data-label="Alt B">★★★★★ Crisp spatial tiles</td>
+            <td data-label="Alt C">★★★☆☆ Scroll-heavy YAML</td>
+            <td data-label="Alt D">★★★☆☆ Long card lists</td>
+            <td data-label="Hybrid">★★★★★ Pivot + Optional Alt A2</td>
+          </tr>
+          <tr>
+            <th>Bidirectional Symmetry Clarity</th>
+            <td data-label="Alt A">★★★★★ Both sides visible</td>
+            <td data-label="Alt A2">★★★★★ Direct curved visual trace</td>
+            <td data-label="Alt B">★★★★☆ Instant pivot flip</td>
+            <td data-label="Alt C">★★★☆☆ Text-level only</td>
+            <td data-label="Alt D">★★★★☆ Two-rail pills</td>
+            <td data-label="Hybrid">★★★★★ Pivot + Wide Alt A2</td>
+          </tr>
+          <tr>
+            <th>Multi-File Layers (<code>model</code> / <code>extension</code>)</th>
+            <td data-label="Alt A">★★★☆☆ Badge-only</td>
+            <td data-label="Alt A2">★★★★☆ Chip pills + scoped JSON</td>
+            <td data-label="Alt B">★★★☆☆ Layer pill + drawer</td>
+            <td data-label="Alt C">★★★★★ Native tree + diff</td>
+            <td data-label="Alt D">★★★★☆ Explicit target pill</td>
+            <td data-label="Hybrid">★★★★★ Layer Switch + Tree</td>
+          </tr>
+          <tr>
+            <th>Lossless YAML Round-Trip</th>
+            <td data-label="Alt A">★★★★☆ Via CST patcher</td>
+            <td data-label="Alt A2">★★★★★ Scoped JSON → CST patch</td>
+            <td data-label="Alt B">★★★★☆ Via CST patcher</td>
+            <td data-label="Alt C">★★★★★ Direct CST text</td>
+            <td data-label="Alt D">★★★★☆ Via CST patcher</td>
+            <td data-label="Hybrid">★★★★★ Direct + CST patcher</td>
+          </tr>
+          <tr>
+            <th>13" Laptop / Tablet Usability</th>
+            <td data-label="Alt A">★★☆☆☆ Too wide (4 cols)</td>
+            <td data-label="Alt A2">★★★☆☆ Better when clustered; best ≥1280px</td>
+            <td data-label="Alt B">★★★★★ 3-pane slide-away</td>
+            <td data-label="Alt C">★★★★☆ Standard IDE split</td>
+            <td data-label="Alt D">★★★★☆ Card drill-down</td>
+            <td data-label="Hybrid">★★★★★ Responsive auto-layout</td>
+          </tr>
+          <tr>
+            <th>Clinician Approachability</th>
+            <td data-label="Alt A">★★★★★ Visual + Click-to-Map</td>
+            <td data-label="Alt A2">★★★★★ Visual wires + optional JSON</td>
+            <td data-label="Alt B">★★★★★ Lean inline popover</td>
+            <td data-label="Alt C">★★☆☆☆ YAML/FHIRPath heavy</td>
+            <td data-label="Alt D">★★★★☆ Guided forms</td>
+            <td data-label="Hybrid">★★★★★ Visual first, JSON/YAML open</td>
+          </tr>
+          <tr>
+            <th>Complex Rules (<code>hierarchy</code>, <code>slotContext</code>)</th>
+            <td data-label="Alt A">★★★☆☆ Needs fallback panel</td>
+            <td data-label="Alt A2">★★★★☆ Cluster + inline JSON edit</td>
+            <td data-label="Alt B">★★★☆☆ Opens YAML slice</td>
+            <td data-label="Alt C">★★★★★ Full YAML power</td>
+            <td data-label="Alt D">★★★★☆ Visual graph cards</td>
+            <td data-label="Hybrid">★★★★★ Visual cards + JSON/YAML</td>
+          </tr>
+          <tr>
+            <th>Code Reuse from <code>intehrgrator</code></th>
+            <td data-label="Alt A">★★★★☆ 2x Treemap + AI</td>
+            <td data-label="Alt A2">★★★★☆ 2x Treemap + D3 overlay</td>
+            <td data-label="Alt B">★★★★★ Exact 3-pane + Treemap</td>
+            <td data-label="Alt C">★★★☆☆ CodeMirror + AI</td>
+            <td data-label="Alt D">★★☆☆☆ New graph UI</td>
+            <td data-label="Hybrid">★★★★★ Reuses ~70% of core</td>
+          </tr>
+          <tr>
+            <th>AI Draft Review &amp; EmbeddingGemma</th>
+            <td data-label="Alt A">★★★★★ Opposite-tree pies</td>
+            <td data-label="Alt A2">★★★★★ Amber splines + draft banner</td>
+            <td data-label="Alt B">★★★★★ Confidence pies + chips</td>
+            <td data-label="Alt C">★★★★☆ Inline diff + chat</td>
+            <td data-label="Alt D">★★★★☆ Card-level accept</td>
+            <td data-label="Hybrid">★★★★★ Section chips + pies</td>
+          </tr>
+          <tr class="highlight-row">
+            <th>MVP Time-to-Value</th>
+            <td data-label="Alt A">Medium (new bridge UI)</td>
+            <td data-label="Alt A2">Medium (D3 wires + JSON card)</td>
+            <td data-label="Alt B">Fast (reuses Treemap)</td>
+            <td data-label="Alt C">Very Fast (inspector first)</td>
+            <td data-label="Alt D">Slower (new form/graph)</td>
+            <td data-label="Hybrid"><strong>Very Fast (C → B → A2 phased)</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 4: fhirconnect-ts Deep Dive -->
+  <section id="fhirconnect-ts" class="card-section">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem;">
+      <h2 style="margin:0;">4. Shipped <code>erik-sundvalls-bots/fhirconnect-ts</code> Foundation (<code>#69</code> &amp; Wave 1–2 ✓)</h2>
+      <span class="pill pill-ok">All Phase 0 Hooks Merged on <code>main</code> (<code>69d67cf</code>)</span>
+    </div>
+    <p>
+      All planned upstream work in <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts"><code>erik-sundvalls-bots/fhirconnect-ts</code></a>
+      is now implemented, CI-green, and merged on <code>main</code> (layered on <code>ehrtslib v0.23</code>, fixing <code>#366</code> &amp; minification-safe <code>#369</code>):
+    </p>
+    <div class="callout">
+      <strong>Completion Wave Summary on <code>fhirconnect-ts@main</code>:</strong>
+      <ul>
+        <li><strong>Core Spec Completeness (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/69">#69</a> / PR #77):</strong> <code>LINK</code>ed compositions (composition-root &amp; child nodes), <code>PARTICIPATION</code> / <code>participationsFunction</code>, FHIR <strong>R4B &amp; R5</strong> element-table overlays + <code>integer64</code> + Builder + FHIRPath R5, <code>split.unique</code> &amp; nested reverse splits, <code>Range</code> ↔ <code>normal_range</code>, divergence <code>D150</code> (<code>quantityPrecision</code>), <code>fhirCondition</code> on <code>manual</code> rules, and both compile-time &amp; runtime <code>^</code> caret semantics (<code>D07</code>).</li>
+        <li><strong>Parallel Wave 1 (Disjoint packages — all ✓ closed):</strong> <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/72">#72</a> (<code>@fhirconnect/model/edit</code> CST patcher), <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/73">#73</a> (<code>@fhirconnect/fhir/profile</code> <code>FhirProfileIndex</code> &amp; zero-JVM validator), and <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/74">#74</a> (<code>@fhirconnect/engine/trace</code> <code>EngineOptions.trace</code> &amp; provenance).</li>
+        <li><strong>Wave 2 (Consuming Wave 1 interfaces — all ✓ closed):</strong> <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/75">#75</a> (<code>@fhirconnect/compile/coverage</code> consuming #73's <code>FhirProfileIndex</code>, <code>CompiledRule.extensionChain</code>, <code>TemplateNode.label</code>/<code>labels</code>, <code>CodecRegistry.isCompatiblePair</code> / <code>openehrTypesFor</code>) and <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/76">#76</a> (<code>@fhirconnect/engine/roundtrip</code> consuming #74's trace hooks).</li>
+      </ul>
+    </div>
+
+    <div tabindex="0" role="region" aria-labelledby="pkg-caption" class="table-wrapper">
+      <table>
+        <caption id="pkg-caption"><code>fhirconnect-ts</code> packages &amp; newly shipped subpath APIs mapped to <code>intehrgrator</code> companion webapp roles</caption>
+        <thead>
+          <tr>
+            <th>Package &amp; Subpaths</th>
+            <th>Core Runtime Capabilities</th>
+            <th>Webapp Role</th>
+            <th>Shipped Editor &amp; Validator APIs (✓ Merged on <code>main</code>)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>@fhirconnect/model</code><br/><code>@fhirconnect/model/edit</code></td>
+            <td><code>parseMappingFile</code> → <code>MappingFile</code> (<code>MappingAst</code> + <code>locate(yamlPath, key?)</code> + <code>Diagnostic[]</code>); <code>checkMappingSet</code></td>
+            <td>Canonical AST for Treemap projection, CodeMirror squiggles, jump-to-line &amp; comment-preserving writes</td>
+            <td><strong>✓ Wave 1 (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/72">#72</a> / PR #79):</strong> <code>keepDocument: true</code>, <code>parseEditableMappingFile(text, filename)</code>, <code>upsertRule</code>, <code>removeRule</code>, <code>setRuleDirection</code>, <code>upsertCondition</code>, <code>scaffoldMappingFile</code></td>
+          </tr>
+          <tr>
+            <td><code>@fhirconnect/schema</code></td>
+            <td>CSP-safe draft-07 <code>validateSchema</code> against vendored contextual &amp; model JSON Schemas</td>
+            <td>Instant browser schema linting with zero <code>eval</code> + Alt A2 scoped rule validation</td>
+            <td><strong>✓ Ready:</strong> Wire <code>SchemaViolation.instancePath</code> + <code>file.locate()</code> to CodeMirror &amp; Scoped JSON Card lint</td>
+          </tr>
+          <tr>
+            <td><code>@fhirconnect/openehr</code></td>
+            <td><code>indexOptXml</code>, <code>indexWebTemplate</code>, <code>OpenEhrTemplateIndex</code>, Canonical/FLAT converters (<code>ehrtslib v0.23</code>)</td>
+            <td>Populates openEHR Treemap, ValueSet/referenceSet hints, FLAT/Canonical test tabs &amp; outputs</td>
+            <td><strong>✓ Wave 2 (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/75">#75</a> / PR #81):</strong> Localized ontology <code>TemplateNode.label</code>, <code>description</code>, and multilingual <code>labels</code> for EmbeddingGemma</td>
+          </tr>
+          <tr>
+            <td><code>@fhirconnect/fhir</code><br/><code>@fhirconnect/fhir/profile</code></td>
+            <td>R4 + <strong>R4B/R5</strong> structural tables (<code>FhirTable.resolve</code>, <code>isRequiredPath</code>), <code>fhirpath.js</code> source &amp; Bundle builder</td>
+            <td>Drives base &amp; profiled FHIR trees, choice <code>[x]</code> expansion, and zero-JVM Bundle validation</td>
+            <td><strong>✓ Wave 1 (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/73">#73</a> / PR #78):</strong> <code>indexStructureDefinition</code> (<code>FhirProfileIndex</code> for slices, discriminators, <code>mustSupport</code>, bindings) + <code>validateAgainstProfile</code></td>
+          </tr>
+          <tr>
+            <td><code>@fhirconnect/compile</code><br/><code>@fhirconnect/compile/coverage</code></td>
+            <td><code>compile()</code> merges <code>context</code> + <code>model</code> + <code>extension</code> + <code>hierarchy</code> → <code>CompiledProgram</code></td>
+            <td>Resolves inheritance chains, direction filters, and bidirectional unmapped/mandatory/prohibited coverage</td>
+            <td><strong>✓ Wave 2 (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/75">#75</a> / PR #81):</strong> <code>CompiledRule</code> (<code>parentId</code>, <code>ruleKind</code>, <code>extensionChain</code>, <code>openehrResolution</code>, <code>conditions</code>) + <code>computeBidirectionalCoverage</code></td>
+          </tr>
+          <tr>
+            <td><code>@fhirconnect/datatypes</code></td>
+            <td>Bidirectional <code>DV_*</code> ↔ FHIR converters (incl. <code>Range</code> ↔ <code>normal_range</code> &amp; <code>D150</code>)</td>
+            <td>Powers datatype compatibility gating in EmbeddingGemma &amp; chip/tile datatype pills</td>
+            <td><strong>✓ Wave 2 (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/75">#75</a> / PR #81):</strong> <code>CodecRegistry.openehrTypesFor(fhirType)</code> &amp; <code>isCompatiblePair(openehrType, fhirType)</code></td>
+          </tr>
+          <tr>
+            <td><code>@fhirconnect/engine</code><br/><code>.../trace</code> · <code>.../roundtrip</code></td>
+            <td><code>initEngine</code>, <code>toFhir</code>/<code>toOpenEhr</code> (Sync + Async), <code>D01</code>–<code>D150</code>, <code>LINK</code>, <code>PARTICIPATION</code>, <code>split.unique</code>, R4/R4B/R5</td>
+            <td>Browser execution, <code>spec</code> vs <code>openfhir-compat</code> toggle, output provenance click-to-highlight &amp; loss diff</td>
+            <td><strong>✓ Wave 1 (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/74">#74</a>) &amp; Wave 2 (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/76">#76</a>):</strong> Opt-in <code>EngineOptions.trace</code>, <code>rulesForOutputPointer</code>, <code>semanticDiff</code>, and <code>validateRoundTrip</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <details>
+      <summary>Shipped <code>@fhirconnect/model/edit</code> API — Comment-Preserving CST Patchers (<code>#72</code> ✓)</summary>
+      <p>
+        With <code>ParseOptions.keepDocument: true</code>, <code>parseEditableMappingFile(text, filename)</code> retains <code>yaml</code>'s
+        <code>Document.Parsed</code> CST alongside the existing <code>MappingAst</code> and <code>locate()</code> closure.
+        Every rule mutation updates only the target YAML node at <code>origin.yamlPath</code> while leaving human comments and untouched rules byte-for-byte intact:
+      </p>
+      <pre><code>// Shipped in @fhirconnect/model/edit (fhirconnect-ts PR #79)
+export interface EditableMappingFile extends MappingFile {
+  readonly doc: import("yaml").Document.Parsed;
+}
+
+export function parseEditableMappingFile(text: string, filename: string, opts?: ParseOptions): EditableMappingFile;
+export function upsertRule(
+  file: EditableMappingFile,
+  parentYamlPath: string,   // "/mappings" or "/mappings/0/followedBy/mappings"
+  rulePatch: RulePatch,
+  opts?: { mode?: "insert" | "replace" | "appendToExtension"; index?: number },
+): EditResult;
+export function removeRule(file: EditableMappingFile, ruleYamlPath: string): EditResult;
+export function setRuleDirection(file: EditableMappingFile, ruleYamlPath: string, direction: DirectionFilter): EditResult;
+export function upsertCondition(file: EditableMappingFile, ruleYamlPath: string, side: "openehr" | "fhir", patch: ConditionSpec | ConditionSpec[]): EditResult;
+export function scaffoldMappingFile(kind: FileKind, init: { name: string; version?: string; [k: string]: unknown }): string;</code></pre>
+    </details>
+
+    <details>
+      <summary>Shipped Profile Validation, Execution Trace, Coverage &amp; Round-Trip APIs (<code>#73</code>–<code>#76</code> ✓)</summary>
+      <div class="grid-2">
+        <div>
+          <h4><code>#73</code> FhirProfileIndex &amp; <code>#74</code> Engine Trace</h4>
+          <pre><code>// @fhirconnect/fhir/profile (PR #78)
+export function indexStructureDefinition(sd: unknown, opts?: IndexStructureDefinitionOptions): FhirProfileIndex;
+export function validateAgainstProfile(resourceOrBundle: unknown, profileIndex: FhirProfileIndex): Diagnostic[];
+
+// @fhirconnect/engine/trace (PR #80) — enabled via EngineOptions { trace: true }
+export interface RuleTraceEntry {
+  ruleId: string;
+  origin: { file: string; yamlPath: string };
+  direction: "openehr->fhir" | "fhir->openehr";
+  outcome: "applied" | "skipped-condition" | "skipped-empty" | "skipped-direction" | "error";
+  conditionVerdicts?: { side: "openehr" | "fhir"; operator?: string; passed: boolean }[];
+  readPaths: string[];
+  writtenPointers: string[]; // RFC 6901 JSON pointers (plus FLAT keys when emitFlat: true)
+  codec?: string;
+}
+export function rulesForOutputPointer(trace: ReadonlyArray&lt;RuleTraceEntry&gt;, pointer: string): RuleTraceEntry[];</code></pre>
+        </div>
+        <div>
+          <h4><code>#75</code> Coverage &amp; <code>#76</code> Round-Trip Loss Classifier</h4>
+          <pre><code>// @fhirconnect/compile/coverage (PR #81 — consumes #73 FhirProfileIndex)
+export function computeBidirectionalCoverage(
+  program: CompiledProgram,
+  openEhrTemplate: OpenEhrTemplateIndex,
+  fhirProfile?: FhirProfileIndex,
+): BidirectionalCoverageReport;
+
+// @fhirconnect/engine/roundtrip (PR #82 — consumes #74 EngineOptions.trace)
+export type LossClassification =
+  | "exact"
+  | "expected-unidirectional"
+  | "unmapped-input"
+  | "known-divergence"
+  | "unexpected-loss";
+
+export function semanticDiff(expected: unknown, actual: unknown, opts?: SemanticDiffOptions): SemanticDiffResult;
+export function validateRoundTrip(
+  input: unknown,
+  direction: "from-openehr" | "from-fhir",
+  program: CompiledProgram,
+  template: OpenEhrTemplateIndex,
+  engineOpts?: EngineOptions,
+): RoundTripReport;</code></pre>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- SECTION 5: Shared Resource Reuse -->
+  <section id="reuse" class="card-section">
+    <h2>5. Shared Resources Inside the <code>intehrgrator</code> Repository</h2>
+    <p>
+      Because <code>intehrgrator</code> already builds multiple browser targets in <code>scripts/build.ts</code> (<code>web/index.html</code>, <code>web/better-form-viewer.html</code>, and <code>dist/semantic_worker.js</code>),
+      adding <code>web/fhirconnect.html</code> + <code>web/fhirconnect_main.ts</code> reuses the bulk of intEHRgrator's infrastructure with zero duplicated maintenance:
+    </p>
+
+    <div class="svg-box" aria-label="Module reuse architecture diagram for intehrgrator and fhirconnect-ts">
+      <svg viewBox="0 0 920 280" role="img" aria-label="Shared module architecture">
+        <!-- Apps Row -->
+        <rect x="20" y="14" width="265" height="62" rx="9" fill="#fff2e6" stroke="#E87722" stroke-width="1.6"/>
+        <text x="152" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#17201e">Main Workbench</text>
+        <text x="152" y="57" text-anchor="middle" font-size="11.5" fill="#52605d">web/index.html + Blockly + fontoxpath</text>
+
+        <rect x="315" y="14" width="290" height="62" rx="9" fill="#e6f2ef" stroke="#005C53" stroke-width="2"/>
+        <text x="460" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#003B49">FHIRconnect Workbench (New)</text>
+        <text x="460" y="57" text-anchor="middle" font-size="11.5" fill="#005C53">web/fhirconnect.html + Bidirectional UI</text>
+
+        <rect x="635" y="14" width="265" height="62" rx="9" fill="#f7f8f7" stroke="#9fb3ac" stroke-width="1.5"/>
+        <text x="767" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#17201e">Desktop / VS Code / MCP</text>
+        <text x="767" y="57" text-anchor="middle" font-size="11.5" fill="#52605d">src/desktop/* · extension/* · src/agent/*</text>
+
+        <!-- Shared Core Layer -->
+        <rect x="20" y="102" width="880" height="90" rx="10" fill="#f7f8f7" stroke="#005C53" stroke-width="1.5"/>
+        <text x="36" y="122" font-size="12" font-weight="700" fill="#005C53">SHARED INTEHRGRATOR MODULES (ZERO BLOCKLY COUPLING)</text>
+
+        <rect x="34" y="132" width="160" height="48" rx="6" fill="#ffffff" stroke="#d0dbd7"/>
+        <text x="114" y="152" text-anchor="middle" font-size="11.5" font-weight="700" fill="#17201e">src/treemap/*</text>
+        <text x="114" y="168" text-anchor="middle" font-size="10.5" fill="#52605d">Layout, Renderer, Search</text>
+
+        <rect x="206" y="132" width="165" height="48" rx="6" fill="#ffffff" stroke="#d0dbd7"/>
+        <text x="288" y="152" text-anchor="middle" font-size="11.5" font-weight="700" fill="#17201e">src/core/semantic/*</text>
+        <text x="288" y="168" text-anchor="middle" font-size="10.5" fill="#52605d">EmbeddingGemma Worker</text>
+
+        <rect x="383" y="132" width="160" height="48" rx="6" fill="#ffffff" stroke="#d0dbd7"/>
+        <text x="463" y="152" text-anchor="middle" font-size="11.5" font-weight="700" fill="#17201e">src/core/ai &amp; ui/*</text>
+        <text x="463" y="168" text-anchor="middle" font-size="10.5" fill="#52605d">AI Chat, Splits, Find, i18n</text>
+
+        <rect x="555" y="132" width="160" height="48" rx="6" fill="#ffffff" stroke="#d0dbd7"/>
+        <text x="635" y="152" text-anchor="middle" font-size="11.5" font-weight="700" fill="#17201e">src/host/* &amp; undo</text>
+        <text x="635" y="168" text-anchor="middle" font-size="10.5" fill="#52605d">HostAdapter, IDB, ADR 0014</text>
+
+        <rect x="727" y="132" width="160" height="48" rx="6" fill="#ffffff" stroke="#d0dbd7"/>
+        <text x="807" y="152" text-anchor="middle" font-size="11.5" font-weight="700" fill="#17201e">web/better-form</text>
+        <text x="807" y="168" text-anchor="middle" font-size="10.5" fill="#52605d">Clinical form inspect</text>
+
+        <!-- External Foundation Row -->
+        <rect x="20" y="212" width="430" height="52" rx="9" fill="#d9f0d3" stroke="#1b7837" stroke-width="1.5"/>
+        <text x="235" y="235" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b7837">ehrtslib (v0.23+)</text>
+        <text x="235" y="252" text-anchor="middle" font-size="11" fill="#17201e">RM classes, OPT/WebTemplate parser, Canonical/FLAT/STRUCTURED</text>
+
+        <rect x="470" y="212" width="430" height="52" rx="9" fill="#e7d4e8" stroke="#762a83" stroke-width="1.5"/>
+        <text x="685" y="235" text-anchor="middle" font-size="12.5" font-weight="700" fill="#762a83">erik-sundvalls-bots/fhirconnect-ts</text>
+        <text x="685" y="252" text-anchor="middle" font-size="10.5" fill="#17201e">@fhirconnect/{model/edit, schema, openehr, fhir/profile, compile/coverage, datatypes, engine/trace+roundtrip}</text>
+      </svg>
+    </div>
+
+    <div class="grid-3">
+      <div class="subcard">
+        <h4>1. Treemap Generalization</h4>
+        <p>
+          <code>src/treemap/renderer.ts</code> &amp; <code>hierarchy.ts</code> currently consume <code>TreemapDatum</code> built by <code>src/core/slice_engine.ts</code> from Blockly JSON.
+          Adding two thin pure adapters — <code>openEhrToTreemapDatum(opt, coverage, trace)</code> and <code>fhirToTreemapDatum(profileIndex, coverage, trace)</code> using <code>#73</code> &amp; <code>#75</code> — unlocks cascaded tiling, Depth slider, Search navigator, status rollup, and confidence pie charts with zero Blockly dependency.
+        </p>
+      </div>
+      <div class="subcard">
+        <h4>2. Semantic Search + AI Chrome</h4>
+        <p>
+          <code>WorkerEmbeddingGemmaProvider</code> (<code>dist/semantic_worker.js</code>), <code>ai_chat_panel.ts</code>, <code>provider_configs.ts</code>,
+          <code>stored_prompts.ts</code>, <code>history_panel.ts</code>, and <code>pane_find.ts</code> can be reused directly.
+          <code>TemplateNode.label</code>/<code>description</code> (<code>#75</code>) and <code>CodecRegistry.isCompatiblePair</code> / <code>openehrTypesFor</code> feed EmbeddingGemma alongside a <code>FhirProfileNode</code> text serializer.
+        </p>
+      </div>
+      <div class="subcard">
+        <h4>3. Dual Build &amp; Storage</h4>
+        <p>
+          <code>scripts/build.ts</code> bundles <code>web/fhirconnect.html</code> + <code>dist/fhirconnect.js</code> alongside <code>web/index.html</code> (linked in top toolbar + launcher),
+          plus a dedicated IndexedDB store (<code>intehrgrator-fhirconnect</code>), ADR 0014 multi-file Undo wrapping <code>upsertRule</code>, and multi-file mapping bundle export (<code>.zip</code> via bundled <code>fflate</code> or folder via File System Access / VS Code <code>HostAdapter</code>).
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 6: AI & Validation Workflows -->
+  <section id="ai-workflows" class="card-section">
+    <h2>6. AI-Assisted Creation, Inspection &amp; Closed-Loop Validation</h2>
+    <div class="grid-2">
+      <div class="subcard">
+        <h3>A. Zero-Cloud Semantic Candidate Discovery</h3>
+        <ul>
+          <li>Index every node in <code>OpenEhrTemplateIndex</code> (via localized <code>TemplateNode.label</code> / <code>description</code> / <code>labels</code>, <code>#75</code>) and <code>FhirProfileIndex</code> (<code>#73</code>) with ancestor clinical context using intEHRgrator's in-browser <strong>EmbeddingGemma</strong> worker.</li>
+          <li>Gate candidate scores with <code>CodecRegistry.isCompatiblePair</code> / <code>openehrTypesFor</code> (<code>#75</code>) so compatible pairs (<code>DV_QUANTITY ↔ Quantity</code>) rank high while incompatible pairs are suppressed.</li>
+          <li>Show ranked candidates inline as percentage pies or in Alt A2's <code>◀ ✦ 1/N ▶</code> stepper, completely offline and privacy-safe (no patient data sent).</li>
+        </ul>
+      </div>
+      <div class="subcard">
+        <h3>B. Layer-Aware AI Chat &amp; Draft Triage</h3>
+        <ul>
+          <li>Right-click any openEHR archetype or FHIR profile slice → <strong>Add to AI chat</strong> attaches a compact <strong>Context Chip</strong> showing only unmapped nodes from <code>computeBidirectionalCoverage</code> plus inherited base rules.</li>
+          <li>When extending an upstream library (e.g. <code>SevKohler/FHIRconnect-mapping-lib</code>), AI tools automatically emit <code>extension: add | append | overwrite</code> rules into the active <code>extension.yml</code> via <code>upsertRule</code> rather than mutating base files.</li>
+          <li>Every AI-proposed rule renders as a <code>✦ AI Draft</code> chip/tile with ranked candidates to audition live against synced test cases before clicking <strong>Accept</strong> under one ADR 0014 Undo step.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>C. Self-Healing AI &amp; MCP Validation Loop</h3>
+    <p>
+      Exposing dedicated FHIRconnect tools in <code>src/agent/tools.ts</code> (for both in-app AI Chat tool-calling and external MCP clients like Cursor / Claude / Antigravity) lets the AI verify its own mappings using the shipped <code>fhirconnect-ts</code> APIs before presenting candidates:
+    </p>
+    <pre><code>1. fc_get_coverage(scope)      → runs computeBidirectionalCoverage(program, opt, fhirProfileIndex) + CompiledRule.extensionChain
+2. fc_upsert_rules(layer, ...) → calls upsertRule / setRuleDirection / upsertCondition into model or extension CST YAML
+3. fc_compile_and_test(input)  → runs validateSchema + compile + toFhir/toOpenEhr(trace:true) + validateAgainstProfile + validateRoundTrip
+4. AI self-repairs             → reads exact trace &amp; LossClassification ("unexpected-loss" / D-ids), patches rule, re-verifies → emits ranked drafts</code></pre>
+  </section>
+
+  <!-- SECTION 7: Roadmap & Open Decisions -->
+  <section id="roadmap" class="card-section">
+    <h2>7. Phased Roadmap, Execution Waves &amp; Open Decisions</h2>
+
+    <div class="roadmap-phase" style="border-left-color: var(--openehr-9); background: var(--ok-bg);">
+      <strong>✅ Phase 0 Completed in <code>fhirconnect-ts</code> (<code>#69</code> + Parallel Wave 1 <code>#72</code>–<code>#74</code> + Wave 2 <code>#75</code>–<code>#76</code> Merged on <code>main</code>)</strong>
+      <p style="margin:0.25rem 0 0;">
+        All <code>fhirconnect-ts</code> prerequisites are now shipped: WP12/R4B/R5 spec completeness (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/69">#69</a>),
+        <strong>Wave 1</strong> (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/72">#72</a> <code>@fhirconnect/model/edit</code>, <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/73">#73</a> <code>@fhirconnect/fhir/profile</code>, <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/74">#74</a> <code>@fhirconnect/engine/trace</code>), and
+        <strong>Wave 2</strong> (<a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/75">#75</a> <code>@fhirconnect/compile/coverage</code> consuming <code>#73</code>, <a href="https://github.com/erik-sundvalls-bots/fhirconnect-ts/issues/76">#76</a> <code>@fhirconnect/engine/roundtrip</code> consuming <code>#74</code>).
+        Companion webapp implementation in <code>intehrgrator</code> is now <strong>100% unblocked</strong>.
+      </p>
+    </div>
+
+    <div class="grid-3" style="margin:0.9rem 0 1.1rem;">
+      <div class="subcard" style="border-top: 3px solid var(--teal);">
+        <h4>Parallel Wave A · Core Adapters (Concurrent)</h4>
+        <p style="font-size:12.5px; margin:0 0 0.4rem;">Disjoint modules under <code>src/fhirconnect/*</code> with zero UI coupling:</p>
+        <ul style="font-size:12.5px; margin:0; padding-left:1.1rem;">
+          <li><strong>A1 (<code>deno.json</code> + <code>workspace.ts</code>):</strong> Pin all 12 <code>@fhirconnect/*</code> imports (<code>@69d67cf</code>+) &amp; <code>ehrtslib@v0.23</code>; wrap <code>parseEditableMappingFile</code>, <code>upsertRule</code>, and <code>compile</code> in an ADR 0014 multi-file Undo stack.</li>
+          <li><strong>A2 (<code>treemap_adapters.ts</code> + <code>semantic_nodes.ts</code>):</strong> Pure <code>openEhrToTreemapDatum</code> &amp; <code>fhirToTreemapDatum</code> using <code>#73</code> &amp; <code>#75</code>, plus <code>CodecRegistry.isCompatiblePair</code> gating for <code>EmbeddingGemma</code>.</li>
+          <li><strong>A3 (<code>runner.ts</code>):</strong> Synced test-case runner wrapping <code>toFhir</code>/<code>toOpenEhr</code> (<code>trace: true</code>, <code>#74</code>), <code>validateAgainstProfile</code> (<code>#73</code>), <code>validateRoundTrip</code> (<code>#76</code>), and <code>rulesForOutputPointer</code>.</li>
+        </ul>
+      </div>
+      <div class="subcard" style="border-top: 3px solid var(--fhir-9);">
+        <h4>Wave B · Companion UI &amp; D3 Bridge</h4>
+        <p style="font-size:12.5px; margin:0 0 0.4rem;">Consumes Wave A inside <code>web/fhirconnect.html</code>:</p>
+        <ul style="font-size:12.5px; margin:0; padding-left:1.1rem;">
+          <li><strong>B1 (Phase 1 MVP, Live YAML Studio):</strong> <code>scripts/build.ts</code> multi-entry bundle, CodeMirror 6 with <code>@fhirconnect/schema</code> + compiler diagnostics, synced test-case tabs, and click-to-trace highlighting.</li>
+          <li><strong>B2 (Phases 2 &amp; 4, Visual Authoring):</strong> <code>⇄ Pivot Anchor</code> / <code>⇄ Swap Sides</code>, <code>Base Model | Extension</code> layer guard, and <code>&ge; 1280px</code> <strong>Alt A2 Elastic D3 Bridge</strong> (bundled multi-container ribbons ↔ minimal chips ↔ Scoped Rule JSON Card).</li>
+        </ul>
+      </div>
+      <div class="subcard" style="border-top: 3px solid var(--warm);">
+        <h4>Wave C · Multi-Candidate AI &amp; MCP</h4>
+        <p style="font-size:12.5px; margin:0 0 0.4rem;">Consumes Wave A + B (Phase 3):</p>
+        <ul style="font-size:12.5px; margin:0; padding-left:1.1rem;">
+          <li><strong>C1 (AI Chat &amp; Stepper):</strong> Section-scoped Context Chips + inline <code>◀ ✦ 1/N ▶</code> multi-candidate stepper &amp; comparison bar auditioning candidates live against <code>validateRoundTrip</code> + <code>validateAgainstProfile</code> before <code>✓ Accept</code>.</li>
+          <li><strong>C2 (MCP Agent Loop):</strong> Expose <code>fc_get_coverage</code>, <code>fc_upsert_rules</code>, and <code>fc_compile_and_test</code> in <code>src/agent/tools.ts</code> with slot leases.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout" style="margin:0.85rem 0 1.1rem;">
+      <strong>Fast-Track Option — Alt A2+ Directly as First UI Wave (Wave B1):</strong>
+      <p style="margin:0.3rem 0 0; font-size:13.5px;">
+        Because all <code>fhirconnect-ts</code> <code>#69</code> &amp; <code>#72</code>–<code>#76</code> hooks are shipped and Alt A2 uses compact collapsible container/leaf lists paired with an in-place Scoped Rule JSON Card (<code>#/$defs/mapping</code> + <code>upsertRule</code>), launching directly with <strong>Alt A2+ plus a collapsible full-YAML drawer</strong> avoids building separate Alt C → Alt B UIs first (~75% straightforward UI on top of Wave A adapters: ~250 LOC for D3 splines + hover, ~150 LOC for the Scoped JSON Card, ~200 LOC for Synced Test Data + <code>⇄ Swap Sides</code>). Plan 3 scale details upfront for 200+ node templates: (1) independent column scroll clamping (<code>requestAnimationFrame</code> clamping off-screen wires to gutter pins), (2) automatic <code>CompiledRule</code> / <code>FhirProfileIndex</code> leaf resolution with container-header fallback for dynamic paths, and (3) <code>&lt; 1100px</code> single-column responsive fallback without SVG gutters. 2D squarified Treemap overview (<code>src/treemap/*</code>) can follow later as an optional heatmap tab.
+      </p>
+    </div>
+
+    <div class="roadmap-phase">
+      <strong>Phase 1 — Read-Only Bidirectional Inspector &amp; Validator (Live YAML Studio MVP · Wave B1)</strong>
+      <p style="margin:0.25rem 0 0;">
+        Add <code>web/fhirconnect.html</code> build target in <code>intehrgrator</code>. Load mapping sets (from ZIP, folder, GitHub URL, or bundled <code>fhirconnect-ts</code> examples), show Multi-File Inheritance + CodeMirror YAML with schema/compiler diagnostics, run <code>toFhir</code>, <code>toOpenEhr</code>, and <code>validateRoundTrip</code> with <code>rulesForOutputPointer</code> click-to-trace provenance and narrative/Better-form preview.
+      </p>
+    </div>
+    <div class="roadmap-phase">
+      <strong>Phase 2 — Visual Pivot Treemap &amp; Bidirectional Authoring (Wave B2)</strong>
+      <p style="margin:0.25rem 0 0;">
+        Wire <code>openEhrToTreemapDatum</code> &amp; <code>fhirToTreemapDatum</code> into <code>src/treemap/*</code> with the <code>⇄ Anchor</code> pivot toggle, <code>Base Model | Extension</code> target switch, Symmetric Click-to-Bind popover (writing via <code>@fhirconnect/model/edit</code> <code>upsertRule</code>), and multi-file ADR 0014 Undo/Redo.
+      </p>
+    </div>
+    <div class="roadmap-phase">
+      <strong>Phase 3 — EmbeddingGemma, Multi-Candidate AI &amp; MCP Self-Healing Loop (Wave C)</strong>
+      <p style="margin:0.25rem 0 0;">
+        Extend EmbeddingGemma indexing to <code>FhirProfileIndex</code> using <code>isCompatiblePair</code> gating, wire <code>ai_chat_panel.ts</code> Context Chips + <code>◀ ✦ 1/N ▶</code> draft try-out, and expose <code>fc_*</code> MCP tools with slot leases.
+      </p>
+    </div>
+    <div class="roadmap-phase">
+      <strong>Phase 4 — Wide-Screen Alt A2 Elastic D3 Bridge, Context Graph &amp; VS Code Editor (Wave B2 + Ecosystem)</strong>
+      <p style="margin:0.25rem 0 0;">
+        Add <code>&ge; 1280px</code> <strong>Alt A2 Elastic D3 Bridge</strong> (multi-container clustered ribbons ↔ minimal chips ↔ in-place scoped JSON rule editor, synced test data tabs, <code>⇄ Swap Sides</code>), visual Context Graph for multi-resource <code>reference</code> / <code>slotContext</code> / <code>hierarchy</code> rules, direct import from <code>SevKohler/FHIRconnect-mapping-lib</code>, and VS Code custom editor support for <code>*.context.yml</code>.
+      </p>
+    </div>
+
+    <h3>Open Design Decisions to Settle</h3>
+    <ul class="checklist">
+      <li><input type="checkbox" disabled /> <span><strong>Default visual landing mode:</strong> Open loaded projects in <em>Pivot Treemap + Bottom YAML</em> (Alt B) or <em>Live YAML Studio</em> (Alt C), with <strong>Alt A2 Elastic D3 Bridge</strong> auto-offered on wide screens (<code>&ge; 1280px</code>)?</span></li>
+      <li><input type="checkbox" disabled /> <span><strong>Layer safety policy:</strong> Require an explicit toggle/confirmation before editing an inherited upstream <code>model.yml</code> instead of emitting an <code>extension.yml</code> delta?</span></li>
+      <li><input type="checkbox" disabled /> <span><strong>FHIR profile input ergonomics:</strong> Support loading raw FHIR JSON <code>StructureDefinition</code> snapshots + Simplifier/IG <code>.tgz</code> packages + core R4/R4B/R5 fallback tables directly?</span></li>
+      <li><input type="checkbox" disabled /> <span><strong><code>fhirconnect-ts</code> consumption mode (all 12 exports live at <code>@69d67cf</code>+):</strong> Pin exact commit-SHA CDN URLs for all 12 <code>@fhirconnect/*</code> entries in <code>deno.json</code> (with an optional local sibling-workspace override map during co-development)?</span></li>
+      <li><input type="checkbox" disabled /> <span><strong>Divergence profile defaults:</strong> Default the validator/test-runner to strict <code>spec</code> (catching silent gaps early) with a one-click <code>openfhir-compat</code> comparison toggle?</span></li>
+    </ul>
+  </section>
+
+  <footer style="font-size:12.5px; color:var(--text-muted); text-align:center; padding-top:0.5rem;">
+    Plan document in <code>erik-sundvalls-bots/intehrgrator</code> · Self-contained HTML (zero external CDN dependencies) · Built with accessible tabs, container-responsive tables, and Karolinska/PRGn palette.
+  </footer>
+</div>
+
+<script>
+(() => {
+  // 1. Accessible Tab Switching (selection follows focus + arrow keys + beforematch sync)
+  const tablist = document.getElementById("design-tablist");
+  const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+  const panels = Array.from(document.querySelectorAll('#panels-container > [role="tabpanel"]'));
+  const expandAllBtn = document.getElementById("toggle-expand-all");
+  const panelsContainer = document.getElementById("panels-container");
+
+  function selectTab(nextTab, moveFocus = false) {
+    const labelId = nextTab.id;
+    for (const t of tabs) {
+      const active = t === nextTab;
+      t.setAttribute("aria-selected", active ? "true" : "false");
+      t.toggleAttribute("focusgroupstart", active);
+      t.tabIndex = active ? 0 : -1;
+    }
+    if (!panelsContainer.classList.contains("all-expanded")) {
+      for (const p of panels) {
+        const match = p.getAttribute("aria-labelledby") === labelId;
+        if (match) {
+          p.removeAttribute("hidden");
+        } else {
+          p.setAttribute("hidden", "until-found");
+        }
+      }
+    }
+    nextTab.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (moveFocus) nextTab.focus();
+  }
+
+  tabs.forEach((tab, idx) => {
+    tab.tabIndex = tab.getAttribute("aria-selected") === "true" ? 0 : -1;
+    tab.addEventListener("click", () => selectTab(tab, false));
+    tab.addEventListener("keydown", (ev) => {
+      let nextIdx = -1;
+      if (ev.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+      else if (ev.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+      else if (ev.key === "Home") nextIdx = 0;
+      else if (ev.key === "End") nextIdx = tabs.length - 1;
+      if (nextIdx >= 0) {
+        ev.preventDefault();
+        selectTab(tabs[nextIdx], true);
+      }
+    });
+  });
+
+  // Sync tab selection when native browser Find-in-Page reveals a hidden="until-found" panel
+  panels.forEach((panel) => {
+    panel.addEventListener("beforematch", () => {
+      const tab = tabs.find((t) => t.id === panel.getAttribute("aria-labelledby"));
+      if (tab) selectTab(tab, false);
+    });
+  });
+
+  expandAllBtn.addEventListener("click", () => {
+    const expanded = panelsContainer.classList.toggle("all-expanded");
+    expandAllBtn.setAttribute("aria-pressed", expanded ? "true" : "false");
+    expandAllBtn.textContent = expanded
+      ? "Return to tabbed view"
+      : "Expand all alternatives for print / Ctrl+F";
+    if (expanded) {
+      panels.forEach((p) => p.removeAttribute("hidden"));
+    } else {
+      const selected = tabs.find((t) => t.getAttribute("aria-selected") === "true") || tabs[0];
+      selectTab(selected, false);
+    }
+  });
+
+  // 2. Interactive Simulator inside the Recommended Hybrid Wireframe
+  let simAnchor = "openehr"; // "openehr" | "fhir"
+  let simLayer = "ext";      // "ext" | "model"
+  let simDir = "roundtrip";  // "tofhir" | "toopenehr" | "roundtrip"
+
+  const anchorBtn = document.getElementById("sim-anchor-btn");
+  const layerBtn = document.getElementById("sim-layer-btn");
+  const dirBtns = Array.from(document.querySelectorAll(".sim-dir-btn"));
+
+  function renderSim() {
+    document.getElementById("sim-anchor-label").textContent =
+      simAnchor === "openehr" ? "openEHR (OPT)" : "FHIR Profile (R4)";
+    anchorBtn.setAttribute("aria-pressed", simAnchor === "fhir" ? "true" : "false");
+
+    document.getElementById("sim-layer-label").textContent =
+      simLayer === "ext" ? "Extension (KDS_vitalsigns.yml)" : "Base Model (vital_status.v1.yml)";
+    layerBtn.setAttribute("aria-pressed", simLayer === "ext" ? "true" : "false");
+
+    dirBtns.forEach((b) => b.setAttribute("aria-pressed", b.dataset.dir === simDir ? "true" : "false"));
+
+    const leftTitle = document.getElementById("sim-left-title");
+    const leftBadge = document.getElementById("sim-left-badge");
+    const leftTree = document.getElementById("sim-left-tree");
+    const centerTitle = document.getElementById("sim-center-title");
+    const centerBadge = document.getElementById("sim-center-badge");
+    const treemapArea = document.getElementById("sim-treemap-area");
+
+    if (simAnchor === "openehr") {
+      leftTitle.textContent = "Counterpart: FHIR Profile (Observation)";
+      leftBadge.textContent = "FHIR R4";
+      leftBadge.className = "pill pill-fhir";
+      leftTree.innerHTML = `
+        <li><span>📦 Observation (KDS Vitalstatus / BP)</span><span><code>1..1</code></span></li>
+        <li class="indent-1 active-hit"><span>🔹 code (LOINC 85354-9)</span><span class="pill pill-ok">⇄</span></li>
+        <li class="indent-1"><span>🔹 effectiveDateTime</span><span class="pill pill-ok">⇄</span></li>
+        <li class="indent-1"><span>📁 component:systolic</span><span><code>0..1</code></span></li>
+        <li class="indent-2 active-hit"><span>🔹 valueQuantity</span><span class="pill pill-ok">⇄</span></li>
+        <li class="indent-1"><span>📁 component:diastolic</span><span><code>0..1</code></span></li>
+        <li class="indent-2"><span>🔹 valueQuantity</span><span class="pill pill-warm">✦ 89%</span></li>
+        <li class="indent-1"><span>🔹 interpretation</span><span class="pill">○ unmapped</span></li>
+      `;
+      centerTitle.textContent = "Treemap Overview · openEHR Anchor (blood_pressure.v2)";
+      centerBadge.textContent = "78% covered";
+      centerBadge.className = "pill pill-openehr";
+      treemapArea.innerHTML = `
+        <div class="tm-group">
+          <div class="tm-group-head">
+            <span>✓ OBSERVATION.blood_pressure.v2</span>
+            <span class="pill">${simLayer === "ext" ? "model + ext" : "base model"}</span>
+          </div>
+          <div class="tm-grid">
+            <div class="tm-tile"><strong>Systolic (DV_QUANTITY)</strong><span class="tm-tile-meta"><span>⇄ valueQuantity</span><span>✓</span></span></div>
+            <div class="tm-tile ai-draft"><strong>Diastolic (DV_QUANTITY)</strong><span class="tm-tile-meta"><span>✦ 89% draft</span><span>⇄</span></span></div>
+            <div class="tm-tile"><strong>Position (DV_CODED_TEXT)</strong><span class="tm-tile-meta"><span>→ ext.bodyPosition</span><span>→</span></span></div>
+            <div class="tm-tile missing"><strong>Mean arterial pressure</strong><span class="tm-tile-meta"><span>○ unmapped</span><span>0..1</span></span></div>
+          </div>
+        </div>
+      `;
+    } else {
+      leftTitle.textContent = "Counterpart: openEHR OPT (blood_pressure.v2)";
+      leftBadge.textContent = "openEHR";
+      leftBadge.className = "pill pill-openehr";
+      leftTree.innerHTML = `
+        <li><span>📦 OBSERVATION.blood_pressure.v2</span><span><code>1..1</code></span></li>
+        <li class="indent-1 active-hit"><span>🔹 Systolic (at0004)</span><span class="pill pill-ok">⇄</span></li>
+        <li class="indent-1"><span>🔹 Diastolic (at0005)</span><span class="pill pill-warm">✦ 89%</span></li>
+        <li class="indent-1"><span>🔹 Mean arterial pressure</span><span class="pill">○ unmapped</span></li>
+        <li class="indent-1"><span>🔹 Position (at0008)</span><span class="pill pill-teal">→</span></li>
+        <li class="indent-1 active-hit"><span>🔹 Event time (POINT_EVENT)</span><span class="pill pill-ok">⇄</span></li>
+      `;
+      centerTitle.textContent = "Treemap Overview · FHIR Anchor (Observation Profile)";
+      centerBadge.textContent = "mustSupport 4/5";
+      centerBadge.className = "pill pill-fhir";
+      treemapArea.innerHTML = `
+        <div class="tm-group fhir-accent">
+          <div class="tm-group-head">
+            <span>✓ Observation (MII KDS Vitalstatus / BP)</span>
+            <span class="pill">${simLayer === "ext" ? "ext overlay" : "base model"}</span>
+          </div>
+          <div class="tm-grid">
+            <div class="tm-tile fhir-tile"><strong>status (1..1 MS)</strong><span class="tm-tile-meta"><span>manual: final</span><span>✓</span></span></div>
+            <div class="tm-tile fhir-tile"><strong>component:systolic</strong><span class="tm-tile-meta"><span>⇄ at0004</span><span>✓</span></span></div>
+            <div class="tm-tile fhir-tile ai-draft"><strong>component:diastolic</strong><span class="tm-tile-meta"><span>✦ 89% at0005</span><span>⇄</span></span></div>
+            <div class="tm-tile fhir-tile missing"><strong>interpretation (0..1 MS)</strong><span class="tm-tile-meta"><span>○ unmapped</span><span>0..1</span></span></div>
+          </div>
+        </div>
+      `;
+    }
+
+    const yamlFile = document.getElementById("sim-yaml-file");
+    const yamlCode = document.getElementById("sim-yaml-code");
+    if (simLayer === "ext") {
+      yamlFile.textContent = "KDS_vitalsigns.yml (extension)";
+      yamlCode.textContent = `- name: "systolicBp"\n  extension: overwrite  # preserves upstream model comments\n  appendTo: "bpMeasurement"\n  with:\n    fhir: "$fhirRoot.component.where(code.coding.code='8480-6').value.as(Quantity)"\n    openehr: "$archetype/data[at0001]/events[at0006]/data[at0003]/items[at0004]"`;
+    } else {
+      yamlFile.textContent = "vital_status.v1.yml (base model)";
+      yamlCode.textContent = `- name: "systolicBp"\n  with:\n    fhir: "$fhirRoot.component.where(code.coding.code='8480-6').value.as(Quantity)"\n    openehr: "$archetype/data[at0001]/events[at0006]/data[at0003]/items[at0004]"`;
+    }
+
+    const rightTitle = document.getElementById("sim-right-title");
+    const rightBadge = document.getElementById("sim-right-badge");
+    const rightBody = document.getElementById("sim-right-body");
+    if (simDir === "tofhir") {
+      rightTitle.textContent = "Test Run: toFhir() Output + Profile Check";
+      rightBadge.textContent = "Valid R4 ✓";
+      rightBadge.className = "pill pill-ok";
+      rightBody.innerHTML = `
+        <pre style="margin:0 0 0.4rem; font-size:11px; padding:0.45rem;">{
+  "resourceType": "Observation",
+  "status": "final",
+  "component": [{ "valueQuantity": { "value": 120, "unit": "mm[Hg]" } }]
+}</pre>
+        <div style="font-size:11.5px; color:var(--text-muted);">Provenance: clicking <code>valueQuantity</code> highlights <code>systolicBp</code> line 24.</div>
+      `;
+    } else if (simDir === "toopenehr") {
+      rightTitle.textContent = "Test Run: toOpenEhr() FLAT + Canonical";
+      rightBadge.textContent = "Valid OPT ✓";
+      rightBadge.className = "pill pill-ok";
+      rightBody.innerHTML = `
+        <pre style="margin:0 0 0.4rem; font-size:11px; padding:0.45rem;">{
+  "ctx/language": "sv",
+  "bp/blood_pressure/any_event:0/systolic|magnitude": 120,
+  "bp/blood_pressure/any_event:0/systolic|unit": "mm[Hg]"
+}</pre>
+        <div style="font-size:11.5px; color:var(--text-muted);">OPT mandatory check: <code>time</code> &amp; <code>language</code> satisfied by CompositionDefaults.</div>
+      `;
+    } else {
+      rightTitle.textContent = "Round-Trip Diff (openEHR → FHIR → openEHR')";
+      rightBadge.textContent = "F1 0.94";
+      rightBadge.className = "pill pill-ok";
+      rightBody.innerHTML = `
+        <div style="padding:0.35rem 0.5rem; border-radius:6px; background:var(--ok-bg); margin-bottom:0.35rem;">
+          <strong>✓ Exact Round-Trip (5 fields):</strong> Systolic <code>120 mm[Hg]</code>, EffectiveTime, Status
+        </div>
+        <div style="padding:0.35rem 0.5rem; border-radius:6px; background:var(--teal-soft); margin-bottom:0.35rem;">
+          <strong>→ Expected Unidirectional (1):</strong> <code>Position</code> marked <code>openehr→fhir</code>
+        </div>
+        <div style="padding:0.35rem 0.5rem; border-radius:6px; background:var(--warn-bg); margin-bottom:0.45rem;">
+          <strong>⚠ Divergence D08 / Loss (1):</strong> Millisecond precision normalized lexically
+        </div>
+      `;
+    }
+  }
+
+  anchorBtn.addEventListener("click", () => {
+    simAnchor = simAnchor === "openehr" ? "fhir" : "openehr";
+    renderSim();
+  });
+  layerBtn.addEventListener("click", () => {
+    simLayer = simLayer === "ext" ? "model" : "ext";
+    renderSim();
+  });
+  dirBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      simDir = btn.dataset.dir;
+      renderSim();
+    });
+  });
+
+  renderSim();
+})();
+</script>
+</body>
+</html>

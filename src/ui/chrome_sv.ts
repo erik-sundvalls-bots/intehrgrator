@@ -83,6 +83,8 @@ export const sv: ChromeMessages = {
   helpTitle: "Handledning och ärenderapportering",
   helpMenuAria: "Hjälpmeny",
   userTutorial: "Användarhandledning",
+  fhirconnectPlan: "FHIRconnect-designplan",
+  designDocs: "Designplaner och arkitektur",
   reportBug: "Rapportera ett fel",
   requestFeature: "Önska en funktion",
   uiLanguageAria: "Gränssnittsspråk",

@@ -53,6 +53,8 @@ export const es: ChromeMessages = {
   helpTitle: "Tutorial e informes de incidencias",
   helpMenuAria: "Menú de ayuda",
   userTutorial: "Tutorial de usuario",
+  fhirconnectPlan: "Plan de diseño FHIRconnect",
+  designDocs: "Planes de diseño y arquitectura",
   reportBug: "Informar de un error",
   requestFeature: "Pedir una función",
   uiLanguageAria: "Idioma de la interfaz",

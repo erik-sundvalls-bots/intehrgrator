@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>intEHRgrator — Design Plans &amp; Architecture Documentation</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f7f6;
+      --surface: #ffffff;
+      --surface-alt: #f8faf9;
+      --text: #17201e;
+      --muted: #52605d;
+      --border: #d0dbd7;
+      --border-strong: #9fb3ac;
+      --teal: #005C53;
+      --teal-deep: #003B49;
+      --teal-soft: #e6f2ef;
+      --oe: #1b7837;
+      --oe-soft: #d9f0d3;
+      --fh: #762a83;
+      --fh-soft: #e7d4e8;
+      --warm: #E87722;
+      --warm-soft: #fff2e6;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--text);
+      background: var(--bg);
+    }
+    .shell {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 1.25rem 1.25rem 3.5rem;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.75rem 1.1rem;
+      margin-bottom: 1.25rem;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-weight: 700;
+      color: var(--teal-deep);
+    }
+    .btn-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.42rem 0.85rem;
+      border-radius: 8px;
+      border: 1px solid var(--teal);
+      background: var(--teal-soft);
+      color: var(--teal);
+      font-weight: 600;
+      font-size: 13.5px;
+      text-decoration: none;
+    }
+    .btn-link:hover {
+      background: var(--teal);
+      color: #ffffff;
+    }
+    .hero {
+      background: linear-gradient(135deg, var(--surface) 0%, var(--teal-soft) 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.6rem 1.75rem;
+      margin-bottom: 1.5rem;
+    }
+    .pill {
+      display: inline-block;
+      padding: 0.12rem 0.55rem;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+    }
+    .pill-teal { background: var(--teal-soft); color: var(--teal); border-color: var(--teal); }
+    .pill-oe { background: var(--oe-soft); color: var(--oe); border-color: #5aae61; }
+    .pill-fh { background: var(--fh-soft); color: var(--fh); border-color: #9970ab; }
+    .pill-warm { background: var(--warm-soft); color: #9a4708; border-color: var(--warm); }
+    h1 {
+      margin: 0.45rem 0 0.4rem;
+      font-size: clamp(1.45rem, 2.5vw, 1.95rem);
+      line-height: 1.2;
+      color: var(--teal-deep);
+    }
+    h2 {
+      margin: 0 0 0.85rem;
+      font-size: 1.15rem;
+      color: var(--teal-deep);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.45rem;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.35rem 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1rem;
+    }
+    .doc-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      background: var(--surface-alt);
+      padding: 1.1rem 1.15rem;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+    }
+    .doc-card:hover {
+      border-color: var(--teal);
+      box-shadow: 0 6px 18px rgb(0 59 73 / 0.1);
+      transform: translateY(-1px);
+    }
+    .doc-card:focus-visible {
+      outline: 2px solid var(--teal);
+      outline-offset: 2px;
+    }
+    .doc-title {
+      font-weight: 700;
+      font-size: 1.02rem;
+      color: var(--teal-deep);
+    }
+    .doc-desc {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--muted);
+      flex: 1;
+    }
+    .doc-cta {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--teal);
+    }
+    code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 0.08rem 0.35rem;
+      border-radius: 5px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .doc-card { transition: none; transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span>intEHRgrator · Documentation &amp; Plans</span>
+        <span class="pill pill-oe">openEHR</span>
+        <span class="pill pill-fh">FHIR</span>
+      </div>
+      <nav aria-label="Primary links">
+        <a class="btn-link" href="../">← Open intEHRgrator Workbench</a>
+      </nav>
+    </header>
+
+    <main>
+      <div class="hero">
+        <span class="pill pill-teal">Static Web Documentation</span>
+        <h1>Design Plans, Interactive Prototypes &amp; Architecture Reviews</h1>
+        <p style="margin:0; color:var(--muted);">
+          Shareable HTML design documents hosted directly on GitHub Pages — zero GitHub account or IDE required.
+        </p>
+      </div>
+
+      <section aria-labelledby="fhirconnect-heading">
+        <h2 id="fhirconnect-heading">Bidirectional FHIRconnect Companion Webapp</h2>
+        <div class="cards">
+          <a class="doc-card" href="./design/fhirconnect-webapp-plan.html">
+            <div style="display:flex; flex-wrap:wrap; gap:0.35rem;">
+              <span class="pill pill-teal">Architecture &amp; UX Plan</span>
+              <span class="pill pill-oe">4 High-DPI Screenshots</span>
+            </div>
+            <div class="doc-title">AI-Assisted Bidirectional FHIRconnect Creator, Inspector &amp; Validator</div>
+            <p class="doc-desc">
+              Full design plan covering UX alternatives (including Alternative A2+), the shipped
+              <code>fhirconnect-ts</code> foundation (<code>#69</code> &amp; Wave 1–2 <code>#72</code>–<code>#76</code>),
+              reused intEHRgrator modules, and Execution Waves A → B → C.
+            </p>
+            <span class="doc-cta">↗ Open Full Design Plan (<code>fhirconnect-webapp-plan.html</code>)</span>
+          </a>
+
+          <a class="doc-card" href="./design/fhirconnect-alt-a2-d3-sketch.html">
+            <div style="display:flex; flex-wrap:wrap; gap:0.35rem;">
+              <span class="pill pill-warm">Interactive Prototype</span>
+              <span class="pill pill-fh">D3.js v2</span>
+            </div>
+            <div class="doc-title">Alternative A2 (v2) — Playable Elastic D3 Chip-Ribbon &amp; Scoped JSON Prototype</div>
+            <p class="doc-desc">
+              Click clusters to collapse/fan cross-block D3 splines (<code>COMPOSITION › composer</code> &amp; <code>1→2</code> rules),
+              audition multi-candidate AI drafts live (<code>◀ ✦ 1/N ▶</code>), switch synced openEHR/FHIR Test Data views,
+              open the in-place Scoped JSON editor, and toggle <code>⇄ Swap Sides</code>.
+            </p>
+            <span class="doc-cta">↗ Open Playable D3 Sketch (<code>fhirconnect-alt-a2-d3-sketch.html</code>)</span>
+          </a>
+        </div>
+      </section>
+
+      <section aria-labelledby="reviews-heading">
+        <h2 id="reviews-heading">Architecture Reviews</h2>
+        <div class="cards">
+          <a class="doc-card" href="./reviews/architecture-review-plugin-and-host-seams.html">
+            <span class="pill">Architecture Review</span>
+            <div class="doc-title">Plugin &amp; Host Seams Review</div>
+            <p class="doc-desc">
+              Seam boundaries for host adapters, conversion script plugins, and desktop/extension integration.
+            </p>
+            <span class="doc-cta">↗ Open Review (<code>architecture-review-plugin-and-host-seams.html</code>)</span>
+          </a>
+
+          <a class="doc-card" href="./reviews/architecture-review-openehr-source-dual-builds.html">
+            <span class="pill">Architecture Review</span>
+            <div class="doc-title">openEHR Source &amp; Dual Builds Review</div>
+            <p class="doc-desc">
+              Analysis of openEHR source formats and dual build pipeline targets in intEHRgrator.
+            </p>
+            <span class="doc-cta">↗ Open Review (<code>architecture-review-openehr-source-dual-builds.html</code>)</span>
+          </a>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
