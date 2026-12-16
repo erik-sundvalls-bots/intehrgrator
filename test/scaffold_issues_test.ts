@@ -410,11 +410,20 @@ Deno.test("#194 collapse children folds nested blocks and leaves the parent expa
   workspace.dispose();
 });
 
-Deno.test("#374 relabelWorkspaceFromSkeleton preserves human block labels when OPT skeleton only has bare at-codes", async () => {
-  const obxOpt = await Deno.readTextFile(
-    new URL("./fixtures/Obstetrix-MHV1/target/mhv1-prenatal-visit.encounter.v1.opt", import.meta.url),
+Deno.test("#374 relabelWorkspaceFromSkeleton preserves human block labels when skeleton only has bare at-codes", async () => {
+  const obxWt = await Deno.readTextFile(
+    new URL(
+      "./fixtures/Obstetric-legacy-via-generic-entry/MHV1/target-schema/mhv1-prenatal-visit.encounter.v1.wt.json",
+      import.meta.url,
+    ),
   );
-  const obxDef = getTargetFormatHandler(detectTargetFormat("t.opt", obxOpt)).load("t.opt", obxOpt);
+  const obxDef = getTargetFormatHandler(detectTargetFormat("t.wt.json", obxWt)).load("t.wt.json", obxWt);
+  const stripTerms = (nodes: SkeletonNode[]): SkeletonNode[] =>
+    nodes.map((n) => ({
+      ...n,
+      label: n.nodeId && /^(?:at|id)\d+(?:\.\d+)*$/i.test(n.nodeId) ? n.nodeId : n.label,
+      children: stripTerms(n.children),
+    }));
   const obxSaved = JSON.parse(
     await Deno.readTextFile(
       new URL("./fixtures/Obstetrix-MHV1/mapping/mapping.blockly.json", import.meta.url),
@@ -427,7 +436,7 @@ Deno.test("#374 relabelWorkspaceFromSkeleton preserves human block labels when O
   registerRmBlocksFromJson(obxSaved);
   const workspace = new Blockly.Workspace();
   Blockly.serialization.workspaces.load(obxSaved, workspace);
-  relabelWorkspaceFromSkeleton(workspace, obxDef.skeleton);
+  relabelWorkspaceFromSkeleton(workspace, stripTerms(obxDef.skeleton));
 
   const sectionNames = workspace.getAllBlocks(false)
     .filter((b) => b.type === "section")

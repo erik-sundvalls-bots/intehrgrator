@@ -436,9 +436,8 @@ Deno.test("UI: MHV1 loads instantaneously into Treemap Overview (<300ms), filter
     );
 
     // 8. Obsolete top-bar #openehr-instance-shape dropdown is removed (ADR 0010),
-    //    and loading a small model whose OPT exceeds 400 nodes (OBX MHV1 — 800-node
-    //    OPT + 385-block mapping) must immediately render a non-zero Blockly SVG
-    //    without requiring a Treemap -> Total Blockly toggle.
+    //    and switching back to a <= 400-block model (Karda ordination — 364 blocks)
+    //    must immediately render a non-zero Blockly SVG without requiring a toggle.
     assertEquals(
       await page.locator("#openehr-instance-shape").count(),
       0,
@@ -447,7 +446,7 @@ Deno.test("UI: MHV1 loads instantaneously into Treemap Overview (<300ms), filter
     page.on("dialog", (dialog) => dialog.accept());
     await page.keyboard.press("Escape");
     await page.click("#btn-example-sets");
-    await page.click('[data-example-set-id="obx-mhv1-mapped-json-to-openehr"]');
+    await page.click('[data-example-set-id="karda-ordinationsdata-to-openehr-flat"]');
     await page.waitForFunction(() => {
       const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi }).intehrgratorTestApi;
       const svg = document.querySelector("#blockly-mount > .injectionDiv > svg.blocklySvg") as SVGSVGElement | null;
@@ -456,6 +455,21 @@ Deno.test("UI: MHV1 loads instantaneously into Treemap Overview (<300ms), filter
         api.getMountedBlockCount() > 300 &&
         Boolean(rect && rect.width > 300 && rect.height > 200);
     }, undefined, { timeout: 30_000 });
+
+    // 9. OBX MHV1 (unmapped) renders human Web Template section labels in Treemap (never bare at-codes).
+    await page.click("#btn-example-sets");
+    await page.click('[data-example-set-id="obx-mhv1-unmapped-json-to-openehr"]');
+    await page.waitForFunction(() => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi }).intehrgratorTestApi;
+      if (api.getEditorMode() !== "treemap") return false;
+      const text = document.getElementById("treemap-host")?.textContent ?? "";
+      return text.includes("General information") && text.includes("Social summary");
+    }, undefined, { timeout: 30_000 });
+    const obxTreemapText = await page.locator("#treemap-host").textContent() ?? "";
+    assert(
+      !/\bat0\.\d+\b/.test(obxTreemapText) && !obxTreemapText.includes("at0000.1"),
+      `OBX MHV1 unmapped Treemap must not show bare at-codes, saw: ${obxTreemapText.slice(0, 200)}`,
+    );
   } finally {
     await browser.close();
   }

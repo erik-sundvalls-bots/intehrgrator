@@ -162,25 +162,27 @@ Deno.test("#374 relabelBlocklyJsonFromSkeleton preserves human labels over bare 
     "@intehrgrator/core/target/format_handler.ts"
   );
 
-  // 1. OBX MHV1 — mapped: OPT lacks term definitions (at0.6, at0.2, ...), saved mapping has real clinical names.
-  const obxOpt = await Deno.readTextFile(
-    new URL("./fixtures/Obstetrix-MHV1/target/mhv1-prenatal-visit.encounter.v1.opt", import.meta.url),
-  );
-  const obxDef = getTargetFormatHandler(detectTargetFormat("t.opt", obxOpt)).load("t.opt", obxOpt);
+  // 1. OBX MHV1 — mapped: human labels survive relabeling against a term-less (bare at-code) skeleton.
+  const wtText = await Deno.readTextFile(MHV1_WT_URL);
+  const wtDef = getTargetFormatHandler(detectTargetFormat("t.wt.json", wtText)).load("t.wt.json", wtText);
+  const stripTerms = (nodes: typeof wtDef.skeleton): typeof wtDef.skeleton =>
+    nodes.map((n) => ({
+      ...n,
+      label: n.nodeId && /^(?:at|id)\d+(?:\.\d+)*$/i.test(n.nodeId) ? n.nodeId : n.label,
+      children: stripTerms(n.children),
+    }));
   const obxSaved = JSON.parse(
     await Deno.readTextFile(
       new URL("./fixtures/Obstetrix-MHV1/mapping/mapping.blockly.json", import.meta.url),
     ),
   ) as BlocklyWorkspaceJson;
-  const obxRelabeled = relabelBlocklyJsonFromSkeleton(obxSaved, obxDef.skeleton);
+  const obxRelabeled = relabelBlocklyJsonFromSkeleton(obxSaved, stripTerms(wtDef.skeleton));
   const obxRoot = buildTreemapHierarchy(indexDocument(obxRelabeled))!;
   assertEquals(obxRoot.children[0].label, "General information");
-  assertEquals(obxRoot.children[0].children[0].label, "Body weight");
+  assertEquals(obxRoot.children[0].children[0].label, "Body weight during registration");
   assertEquals(obxRoot.children[1].label, "Social summary");
 
   // 2. MHV1 Web Template: path-exact labels avoid cross-archetype at0.2/at0004.1 collisions.
-  const wtText = await Deno.readTextFile(MHV1_WT_URL);
-  const wtDef = getTargetFormatHandler(detectTargetFormat("t.wt.json", wtText)).load("t.wt.json", wtText);
   const mhv1Saved = JSON.parse(await Deno.readTextFile(MHV1_MAPPING_URL)) as BlocklyWorkspaceJson;
   const wtRelabeled = relabelBlocklyJsonFromSkeleton(mhv1Saved, wtDef.skeleton);
   const wtRoot = buildTreemapHierarchy(indexDocument(wtRelabeled))!;

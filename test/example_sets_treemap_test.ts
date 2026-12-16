@@ -242,13 +242,24 @@ Deno.test("All mapped Example Sets pass Preview, TypeScript, Go Template WASM, a
 Deno.test("OBX MHV1 preserves HISTORY labels, MHV1 WT has zero Ad hoc heading/Rubrik (EN & SV), and OPT2 v0.18 fixtures resolve terms", async () => {
   const { generateSkeleton } = await import("@intehrgrator/core/skeleton/generate_skeleton.ts");
 
-  // 1. OBX MHV1 HISTORY blocks keep "history" instead of being overwritten by bare at0002/at0001.
-  const obxOptPath = resolve(CATALOG_DIR, "../test/fixtures/Obstetrix-MHV1/target/mhv1-prenatal-visit.encounter.v1.opt");
+  const mhv1WtPath = resolve(
+    CATALOG_DIR,
+    "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/target-schema/mhv1-prenatal-visit.encounter.v1.wt.json",
+  );
+  const mhv1WtText = await Deno.readTextFile(mhv1WtPath);
+
+  // 1. OBX MHV1 HISTORY blocks keep "History" instead of being overwritten by bare at0002/at0001.
   const obxMapPath = resolve(CATALOG_DIR, "../test/fixtures/Obstetrix-MHV1/mapping/mapping.blockly.json");
-  const obxSkel = generateSkeleton(await Deno.readTextFile(obxOptPath), { filename: obxOptPath, language: "en" }).skeleton;
+  const wtSkel = getTargetFormatHandler("openehr-template").load(mhv1WtPath, mhv1WtText, { language: "en" }).skeleton;
+  const stripTerms = (nodes: typeof wtSkel): typeof wtSkel =>
+    nodes.map((n) => ({
+      ...n,
+      label: n.nodeId && /^(?:at|id)\d+(?:\.\d+)*$/i.test(n.nodeId) ? n.nodeId : n.label,
+      children: stripTerms(n.children),
+    }));
   const obxRelabeled = relabelBlocklyJsonFromSkeleton(
     JSON.parse(await Deno.readTextFile(obxMapPath)) as BlocklyWorkspaceJson,
-    obxSkel,
+    stripTerms(wtSkel),
   );
   const historyNames: string[] = [];
   const collectHistory = (b: Record<string, unknown> | undefined) => {
@@ -273,12 +284,29 @@ Deno.test("OBX MHV1 preserves HISTORY labels, MHV1 WT has zero Ad hoc heading/Ru
     assert(!BARE_AT_RE.test(name), `HISTORY block header must not downgrade to bare at-code, got "${name}"`);
   }
 
+  // 1b. Both unmapped and mapped obx-mhv1-* catalog sets resolve full human labels in EN & SV (zero bare at-codes on depth 0..2).
+  for (const obxId of ["obx-mhv1-unmapped-json-to-openehr", "obx-mhv1-mapped-json-to-openehr"] as const) {
+    const entry = catalog.sets.find((s) => s.id === obxId);
+    assert(entry, `missing catalog entry ${obxId}`);
+    const tPath = resolve(CATALOG_DIR, entry.target);
+    const tText = await Deno.readTextFile(tPath);
+    const tDef = getTargetFormatHandler(detectTargetFormat(tPath, tText)).load(tPath, tText, { language: "en" });
+    assert(tDef.languages?.includes("en") && tDef.languages?.includes("sv"), `${obxId}: expected en and sv template languages`);
+    assertEquals(tDef.skeleton[0]?.label, "MHV1- Encounter.v1", `${obxId}: root label`);
+    const badNodes: string[] = [];
+    const checkDepth = (nodes: typeof tDef.skeleton, depth: number) => {
+      for (const n of nodes) {
+        if (depth <= 2 && BARE_AT_RE.test(String(n.label ?? "").trim())) {
+          badNodes.push(`d${depth}:${n.slotId}=${n.label}`);
+        }
+        if (depth < 2) checkDepth(n.children, depth + 1);
+      }
+    };
+    checkDepth(tDef.skeleton, 0);
+    assertEquals(badNodes, [], `${obxId}: bare at-code labels found at depth 0..2`);
+  }
+
   // 2. MHV1 WT has zero "Ad hoc heading" (EN) and zero "Rubrik" (SV), including nested Current pregnancy sections.
-  const mhv1WtPath = resolve(
-    CATALOG_DIR,
-    "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/target-schema/mhv1-prenatal-visit.encounter.v1.wt.json",
-  );
-  const mhv1WtText = await Deno.readTextFile(mhv1WtPath);
   for (const lang of ["en", "sv"] as const) {
     const skel = getTargetFormatHandler("openehr-template").load(mhv1WtPath, mhv1WtText, { language: lang }).skeleton;
     const badSections: string[] = [];
