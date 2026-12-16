@@ -358,8 +358,8 @@ Deno.test("GitHub .t.json optXml preserves root label and multilingual ontologie
   assertEquals(questionLabel(clusterByNodeId(skelSv.skeleton, "at0039.1")), "Fraga SV");
 });
 
-Deno.test("loadGitHubClinicalModel and scaffoldClinicalModelFileset normalize ADL 1.4 DV_ORDINAL shorthand and use_node", async () => {
-  const { normalizeAdl14ForEhrtslib, scaffoldClinicalModelFileset } = await import(
+Deno.test("loadGitHubClinicalModel and scaffoldClinicalModelFileset resolve ADL 1.4 DV_ORDINAL shorthand and use_node natively (ehrtslib v0.24)", async () => {
+  const { scaffoldClinicalModelFileset } = await import(
     "@intehrgrator/core/clinical_model/github_template.ts"
   );
   const { generateSkeleton } = await import("@intehrgrator/core/skeleton/generate_skeleton.ts");
@@ -476,10 +476,6 @@ ontology
     },
   });
 
-  const normalized = normalizeAdl14ForEhrtslib(auditAdl);
-  assertStringIncludes(normalized, "DV_ORDINAL matches");
-  assertStringIncludes(normalized, "use_node ITEM_TREE[at0003] /data[at0001]/events[at0002]/data[at0003]");
-
   const url = "https://github.com/org/repo/blob/main/local/AuditTest.v1.t.json";
   const loaded = await loadGitHubClinicalModel(url, {
     fetch: mockGithubFetch({
@@ -490,7 +486,7 @@ ontology
   assertEquals(
     loaded.warnings.filter((w) => w.includes("alcohol_audit_test")),
     [],
-    `normalized ADL 1.4 should resolve without parse warnings, got: ${loaded.warnings.join("; ")}`,
+    `ehrtslib v0.24 should resolve ADL 1.4 without parse warnings, got: ${loaded.warnings.join("; ")}`,
   );
 
   const enTree = generateSkeleton(loaded.optXml, { language: "en" }).skeleton;
@@ -504,8 +500,18 @@ ontology
     return undefined;
   };
   assertEquals(findByNodeId(enTree, "at0005.1")?.label, "Alcohol Audit (EN)");
+  assertEquals(findByNodeId(enTree, "at0004")?.label, "Frequency");
+  const enOrdinalChild = findByNodeId(enTree, "at0004")?.children.find((c) => c.rmType === "DV_ORDINAL");
+  assertEquals(
+    enOrdinalChild?.allowedOrdinals?.map((o) => ({ value: o.value, code: o.code, label: o.label })),
+    [
+      { value: 0, code: "at0005", label: "Never" },
+      { value: 1, code: "at0006", label: "Monthly" },
+    ],
+  );
   assertEquals(findByNodeId(enTree, "at0022")?.label, "AUDIT total score");
   assertEquals(findByNodeId(svTree, "at0005.1")?.label, "Alcohol Audit (SV)");
+  assertEquals(findByNodeId(svTree, "at0004")?.label, "Frekvens");
   assertEquals(findByNodeId(svTree, "at0022")?.label, "AUDIT total poäng");
 
   // Also verify scaffoldClinicalModelFileset restores Swedish cleanly from the unpatched fileset.

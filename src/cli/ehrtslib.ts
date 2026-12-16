@@ -18,7 +18,6 @@ import {
 import { OptXmlSerializer } from "ehrtslib/generation/opt_xml_serializer.ts";
 import { buildWebTemplate } from "ehrtslib/serialization/simplified/mod.ts";
 import { readTemplateId } from "ehrtslib/am/util/ontology_merge.ts";
-import { normalizeAdl14ForEhrtslib } from "../core/clinical_model/github_template.ts";
 import { webTemplateOptionsForFlatDialect } from "../core/output/flat_dialect.ts";
 
 const USAGE = `ehrtslib — local openEHR clinical-model tool (no network)
@@ -166,12 +165,7 @@ async function cmdFlatten(
       content: await Deno.readTextFile(path),
     });
   }
-  ws.addFiles(
-    entries.map((entry) => ({
-      path: entry.path,
-      content: /\.adl$/i.test(entry.path) ? normalizeAdl14ForEhrtslib(entry.content) : entry.content,
-    })),
-  );
+  ws.addFiles(entries);
   const resolved = ws.resolveOperational();
   if (resolved.warnings.length) {
     console.error(resolved.warnings.join("\n"));
