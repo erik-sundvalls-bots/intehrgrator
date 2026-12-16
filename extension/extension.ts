@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import * as vscode from "vscode";
+import { ZIP_QUIET_PREVIEW_SCRIPT } from "ehrtslib/serialization/zipehr/mod.ts";
 import { registerFileProjects } from "./file_project.ts";
 import { ExtensionSemanticHost } from "./semantic_host.ts";
 import { assertHttpUrl, filenameFromUrl, toFetchableUrl } from "../src/host/fetch_url.ts";
@@ -282,12 +284,13 @@ async function webviewHtml(
 ): Promise<string> {
   const dist = vscode.Uri.joinPath(context.extensionUri, "dist");
   const htmlBytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(dist, "index.html"));
+  const quietScriptHash = createHash("sha256").update(ZIP_QUIET_PREVIEW_SCRIPT).digest("base64");
   const csp = [
     "default-src 'none'",
     `style-src ${webview.cspSource} 'unsafe-inline' https://fonts.googleapis.com`,
     `font-src ${webview.cspSource} https://fonts.gstatic.com`,
     `img-src ${webview.cspSource} data:`,
-    `script-src ${webview.cspSource} 'unsafe-eval'`,
+    `script-src ${webview.cspSource} 'unsafe-eval' 'sha256-${quietScriptHash}'`,
     `worker-src ${webview.cspSource} blob:`,
     "frame-src 'self' data: blob:",
     `connect-src ${webview.cspSource} https:`,
