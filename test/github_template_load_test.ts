@@ -279,3 +279,243 @@ Deno.test("GitHub OPT in sv: labels in Swedish, Web Template ids from the origin
   assert(systolic, "id from the English original");
   assertEquals(systolic.name, "Systoliskt");
 });
+
+Deno.test("GitHub .t.json optXml preserves root label and multilingual ontologies standalone", async () => {
+  const { generateSkeleton } = await import("@intehrgrator/core/skeleton/generate_skeleton.ts");
+  const rootJson = JSON.stringify({
+    "@type": "TEMPLATE",
+    "templateId": "CollidingRoot.v1",
+    "archetypeId": {
+      "@type": "ARCHETYPE_HRID",
+      "value": "openEHR-EHR-COMPOSITION.colliding_root.v1",
+    },
+    "definition": {
+      "@type": "C_COMPLEX_OBJECT",
+      "rmTypeName": "COMPOSITION",
+      "nodeId": "at0000.1",
+      "attributes": [{
+        "@type": "C_ATTRIBUTE",
+        "rmAttributeName": "content",
+        "children": [templateSlot("at0039.1", "ChildSection.v1")],
+      }],
+    },
+    "terminology": {
+      "@type": "ARCHETYPE_TERMINOLOGY",
+      "termDefinitions": {
+        "en": { "at0000.1": { "text": "Root Encounter EN", "code": "at0000.1" } },
+        "sv": { "at0000.1": { "text": "Vardkontakt SV", "code": "at0000.1" } },
+      },
+    },
+  });
+  const childJson = JSON.stringify({
+    "@type": "TEMPLATE",
+    "templateId": "ChildSection.v1",
+    "archetypeId": {
+      "@type": "ARCHETYPE_HRID",
+      "value": "openEHR-EHR-CLUSTER.child_section.v1",
+    },
+    "definition": {
+      "@type": "C_COMPLEX_OBJECT",
+      "rmTypeName": "CLUSTER",
+      "nodeId": "at0000.1",
+      "attributes": [{
+        "@type": "C_ATTRIBUTE",
+        "rmAttributeName": "items",
+        "children": [{ "@type": "C_COMPLEX_OBJECT", "rmTypeName": "ELEMENT", "nodeId": "at0005.1" }],
+      }],
+    },
+    "terminology": {
+      "@type": "ARCHETYPE_TERMINOLOGY",
+      "termDefinitions": {
+        "en": {
+          "at0000.1": { "text": "Child Leaf EN", "code": "at0000.1" },
+          "at0005.1": { "text": "Question EN", "code": "at0005.1" },
+        },
+        "sv": {
+          "at0000.1": { "text": "Barnblad SV", "code": "at0000.1" },
+          "at0005.1": { "text": "Fraga SV", "code": "at0005.1" },
+        },
+      },
+    },
+  });
+
+  const url = "https://github.com/org/repo/blob/main/local/CollidingRoot.v1.t.json";
+  const loaded = await loadGitHubClinicalModel(url, {
+    fetch: mockGithubFetch({
+      "local/CollidingRoot.v1.t.json": rootJson,
+      "local/ChildSection.v1.t.json": childJson,
+    }),
+  });
+
+  const skelEn = generateSkeleton(loaded.optXml, { language: "en" });
+  const skelSv = generateSkeleton(loaded.optXml, { language: "sv" });
+  assertEquals(skelEn.languages.includes("sv"), true, `expected sv in ${skelEn.languages.join(",")}`);
+  assertEquals(skelEn.skeleton[0]?.label, "Root Encounter EN");
+  assertEquals(skelSv.skeleton[0]?.label, "Vardkontakt SV");
+  assertEquals(clusterByNodeId(skelEn.skeleton, "at0039.1")?.label, "Child Leaf EN");
+  assertEquals(clusterByNodeId(skelSv.skeleton, "at0039.1")?.label, "Barnblad SV");
+  assertEquals(questionLabel(clusterByNodeId(skelEn.skeleton, "at0039.1")), "Question EN");
+  assertEquals(questionLabel(clusterByNodeId(skelSv.skeleton, "at0039.1")), "Fraga SV");
+});
+
+Deno.test("loadGitHubClinicalModel and scaffoldClinicalModelFileset resolve ADL 1.4 DV_ORDINAL shorthand and use_node natively (ehrtslib v0.24)", async () => {
+  const { scaffoldClinicalModelFileset } = await import(
+    "@intehrgrator/core/clinical_model/github_template.ts"
+  );
+  const { generateSkeleton } = await import("@intehrgrator/core/skeleton/generate_skeleton.ts");
+
+  const auditAdl = `archetype (adl_version=1.4)
+\topenEHR-EHR-OBSERVATION.alcohol_audit_test.v0
+
+concept
+\t[at0000]
+
+language
+\toriginal_language = <[ISO_639-1::en]>
+\ttranslations = <
+\t\t["sv"] = <
+\t\t\tlanguage = <[ISO_639-1::sv]>
+\t\t\tauthor = <["name"] = <"Test">>
+\t\t>
+\t>
+
+definition
+\tOBSERVATION[at0000] matches {
+\t\tdata matches {
+\t\t\tHISTORY[at0001] matches {
+\t\t\t\tevents cardinality matches {1..*; unordered} matches {
+\t\t\t\t\tPOINT_EVENT[at0002] occurrences matches {0..1} matches {
+\t\t\t\t\t\tdata matches {
+\t\t\t\t\t\t\tITEM_TREE[at0003] matches {
+\t\t\t\t\t\t\t\titems cardinality matches {0..*; unordered} matches {
+\t\t\t\t\t\t\t\t\tELEMENT[at0004] occurrences matches {0..1} matches {
+\t\t\t\t\t\t\t\t\t\tvalue matches {
+\t\t\t\t\t\t\t\t\t\t\t0|[local::at0005],
+\t\t\t\t\t\t\t\t\t\t\t1|[local::at0006]
+\t\t\t\t\t\t\t\t\t\t}
+\t\t\t\t\t\t\t\t\t}
+\t\t\t\t\t\t\t\t\tELEMENT[at0022] occurrences matches {0..1} matches {
+\t\t\t\t\t\t\t\t\t\tvalue matches {
+\t\t\t\t\t\t\t\t\t\t\tDV_COUNT matches {*}
+\t\t\t\t\t\t\t\t\t\t}
+\t\t\t\t\t\t\t\t\t}
+\t\t\t\t\t\t\t\t}
+\t\t\t\t\t\t\t}
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t\tPOINT_EVENT[at0007] occurrences matches {0..1} matches {
+\t\t\t\t\t\tdata matches {
+\t\t\t\t\t\t\tuse_node ITEM_TREE /data[at0001]/events[at0002]/data[at0003]
+\t\t\t\t\t\t}
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t}
+
+ontology
+\tterm_definitions = <
+\t\t["en"] = <
+\t\t\titems = <
+\t\t\t\t["at0000"] = <text = <"Alcohol Audit (EN)"> description = <"Test">>
+\t\t\t\t["at0001"] = <text = <"Event Series"> description = <"@ internal @">>
+\t\t\t\t["at0002"] = <text = <"Any event"> description = <"@ internal @">>
+\t\t\t\t["at0003"] = <text = <"Tree"> description = <"@ internal @">>
+\t\t\t\t["at0004"] = <text = <"Frequency"> description = <"Q1">>
+\t\t\t\t["at0005"] = <text = <"Never"> description = <"0">>
+\t\t\t\t["at0006"] = <text = <"Monthly"> description = <"1">>
+\t\t\t\t["at0007"] = <text = <"Repeat event"> description = <"Repeat">>
+\t\t\t\t["at0022"] = <text = <"AUDIT total score"> description = <"Total">>
+\t\t\t>
+\t\t>
+\t\t["sv"] = <
+\t\t\titems = <
+\t\t\t\t["at0000"] = <text = <"Alcohol Audit (SV)"> description = <"Test">>
+\t\t\t\t["at0001"] = <text = <"Händelseserie"> description = <"@ internal @">>
+\t\t\t\t["at0002"] = <text = <"Ospecificerad tid"> description = <"@ internal @">>
+\t\t\t\t["at0003"] = <text = <"Träd"> description = <"@ internal @">>
+\t\t\t\t["at0004"] = <text = <"Frekvens"> description = <"Q1">>
+\t\t\t\t["at0005"] = <text = <"Aldrig"> description = <"0">>
+\t\t\t\t["at0006"] = <text = <"Månatligen"> description = <"1">>
+\t\t\t\t["at0007"] = <text = <"Upprepad händelse"> description = <"Repeat">>
+\t\t\t\t["at0022"] = <text = <"AUDIT total poäng"> description = <"Total">>
+\t\t\t>
+\t\t>
+\t>
+`;
+
+  const templateJson = JSON.stringify({
+    "@type": "TEMPLATE",
+    "templateId": "AuditTest.v1",
+    "archetypeId": {
+      "@type": "ARCHETYPE_HRID",
+      "value": "openEHR-EHR-COMPOSITION.audit_test.v1",
+    },
+    "definition": {
+      "@type": "C_COMPLEX_OBJECT",
+      "rmTypeName": "COMPOSITION",
+      "nodeId": "at0000.1",
+      "attributes": [{
+        "@type": "C_ATTRIBUTE",
+        "rmAttributeName": "content",
+        "children": [{
+          "@type": "C_ARCHETYPE_ROOT",
+          "rmTypeName": "OBSERVATION",
+          "occurrences": "0..1",
+          "nodeId": "at0005.1",
+          "archetypeRef": "openEHR-EHR-OBSERVATION.alcohol_audit_test.v0",
+        }],
+      }],
+    },
+    "terminology": {
+      "@type": "ARCHETYPE_TERMINOLOGY",
+      "termDefinitions": {
+        "en": { "at0000.1": { "text": "Audit Composition", "code": "at0000.1" } },
+        "sv": { "at0000.1": { "text": "Audit Komposition", "code": "at0000.1" } },
+      },
+    },
+  });
+
+  const url = "https://github.com/org/repo/blob/main/local/AuditTest.v1.t.json";
+  const loaded = await loadGitHubClinicalModel(url, {
+    fetch: mockGithubFetch({
+      "local/AuditTest.v1.t.json": templateJson,
+      "local/openEHR-EHR-OBSERVATION.alcohol_audit_test.v0.adl": auditAdl,
+    }),
+  });
+  assertEquals(
+    loaded.warnings.filter((w) => w.includes("alcohol_audit_test")),
+    [],
+    `ehrtslib v0.24 should resolve ADL 1.4 without parse warnings, got: ${loaded.warnings.join("; ")}`,
+  );
+
+  const enTree = generateSkeleton(loaded.optXml, { language: "en" }).skeleton;
+  const svTree = generateSkeleton(loaded.optXml, { language: "sv" }).skeleton;
+  const findByNodeId = (nodes: SkeletonNode[], id: string): SkeletonNode | undefined => {
+    for (const n of nodes) {
+      if (n.archetypeNodeId === id) return n;
+      const hit = findByNodeId(n.children, id);
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+  assertEquals(findByNodeId(enTree, "at0005.1")?.label, "Alcohol Audit (EN)");
+  assertEquals(findByNodeId(enTree, "at0004")?.label, "Frequency");
+  const enOrdinalChild = findByNodeId(enTree, "at0004")?.children.find((c) => c.rmType === "DV_ORDINAL");
+  assertEquals(
+    enOrdinalChild?.allowedOrdinals?.map((o) => ({ value: o.value, code: o.code, label: o.label })),
+    [
+      { value: 0, code: "at0005", label: "Never" },
+      { value: 1, code: "at0006", label: "Monthly" },
+    ],
+  );
+  assertEquals(findByNodeId(enTree, "at0022")?.label, "AUDIT total score");
+  assertEquals(findByNodeId(svTree, "at0005.1")?.label, "Alcohol Audit (SV)");
+  assertEquals(findByNodeId(svTree, "at0004")?.label, "Frekvens");
+  assertEquals(findByNodeId(svTree, "at0022")?.label, "AUDIT total poäng");
+
+  // Also verify scaffoldClinicalModelFileset restores Swedish cleanly from the unpatched fileset.
+  const svRe = scaffoldClinicalModelFileset(loaded.fileset, "sv");
+  assertEquals(findByNodeId(svRe.skeleton, "at0022")?.label, "AUDIT total poäng");
+});
+

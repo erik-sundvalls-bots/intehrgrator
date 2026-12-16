@@ -11,6 +11,7 @@
 import { Blockly } from "./blockly_core.ts";
 import { withBlocklyUndoGroup } from "./blockly_events.ts";
 import { detectLocale, msg } from "./i18n/locale.ts";
+import { formatMenuWithShortcut, menuOptionLabelText } from "./block_menu_shortcuts.ts";
 
 export const EXTRACT_TO_FUNCTION_MENU_ID = "intehrgrator_extract_to_function";
 
@@ -114,7 +115,7 @@ export function extractBlockToFunction(
 }
 
 type ContextMenuOption = {
-  text?: string;
+  text?: string | HTMLElement;
   enabled?: boolean;
   callback?: () => void;
   weight?: number;
@@ -178,9 +179,9 @@ export function installExtractToFunctionOnWorkspace(workspace: Blockly.Workspace
   proto.generateContextMenu = function (this: Blockly.Block) {
     const menu = original.call(this) ?? [];
     const label = msg(detectLocale()).EXTRACT_TO_FUNCTION;
-    if (canExtractToFunction(this) && !menu.some((item) => item.text === label)) {
+    if (canExtractToFunction(this) && !menu.some((item) => menuOptionLabelText(item.text) === label)) {
       menu.push({
-        text: label,
+        text: formatMenuWithShortcut(label, "F"),
         enabled: true,
         callback: () => extractBlockToFunction(this),
         weight: 6,

@@ -19,6 +19,9 @@ Deno.test("ZipEHR emojis match ehrtslib symbol table for common DV_* types", () 
   assertEquals(zipehrEmojiForRmType("DV_BOOLEAN"), "🗹");
   assertEquals(zipehrEmojiForRmType("CLUSTER"), "📁");
   assertEquals(zipehrEmojiForRmType("ELEMENT"), "🔹");
+  assertEquals(zipehrEmojiForRmType("INSTRUCTION_DETAILS"), "💬🔍");
+  assertEquals(zipehrEmojiForRmType("LOCATABLE_REF"), "↦🧭");
+  assertEquals(zipehrEmojiForRmType("HIER_OBJECT_ID"), "🌳🆔");
   assertEquals(zipehrEmojiForRmType("unknown_type"), undefined);
 });
 

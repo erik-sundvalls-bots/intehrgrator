@@ -248,7 +248,7 @@
             "fields": {
               "NAME": "MHV1- Encounter.v1",
               "INSTANCE_ENCODING": "canonical-json",
-              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1/",
+              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1/",
               "RM_TYPE": "COMPOSITION",
               "MANDATORY": "",
               "ARCHETYPE_NODE_ID": "at0000.1",
@@ -264,7 +264,7 @@
                   },
                   "fields": {
                     "NAME": "Coded Text",
-                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//category/value",
+                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//category/DV_CODED_TEXT/value",
                     "RM_TYPE": "DV_CODED_TEXT",
                     "MANDATORY": ""
                   },
@@ -295,6 +295,20 @@
                               "fields": {
                                 "TEXT": "openehr"
                               }
+                            },
+                            "block": {
+                              "type": "text",
+                              "fields": {
+                                "TEXT": "openehr"
+                              }
+                            }
+                          },
+                          "FLD_code_string": {
+                            "block": {
+                              "type": "text",
+                              "fields": {
+                                "TEXT": "433"
+                              }
                             }
                           }
                         }
@@ -321,7 +335,7 @@
                   },
                   "fields": {
                     "NAME": "composer",
-                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//composer",
+                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//composer",
                     "RM_TYPE": "PARTY_IDENTIFIED",
                     "MANDATORY": "1",
                     "ARCHETYPE_NODE_ID": "",
@@ -347,7 +361,7 @@
                   "id": "7//-L)jqVGb%|M.90~G*",
                   "fields": {
                     "NAME": "defaults",
-                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//language/value",
+                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//language/value",
                     "RM_TYPE": "CODE_PHRASE"
                   },
                   "inputs": {
@@ -370,7 +384,7 @@
                   "id": "j7YL}f.|`Psg3_+!vO9{",
                   "fields": {
                     "NAME": "defaults",
-                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//territory/value",
+                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//territory/value",
                     "RM_TYPE": "CODE_PHRASE"
                   },
                   "inputs": {
@@ -413,7 +427,7 @@
                   },
                   "fields": {
                     "NAME": "General information",
-                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6",
+                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6",
                     "RM_TYPE": "SECTION",
                     "MANDATORY": "",
                     "ARCHETYPE_NODE_ID": "at0.6",
@@ -472,8 +486,8 @@
                           }
                         },
                         "fields": {
-                          "NAME": "Body weight",
-                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.2",
+                          "NAME": "Body weight during registration",
+                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2",
                           "RM_TYPE": "OBSERVATION",
                           "MANDATORY": "",
                           "ARCHETYPE_NODE_ID": "at0.2",
@@ -486,7 +500,7 @@
                               "id": "+!m#7MbNDg1q.oEedy[|",
                               "fields": {
                                 "NAME": "defaults",
-                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.2/encoding/value",
+                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/encoding/value",
                                 "RM_TYPE": "CODE_PHRASE"
                               },
                               "inputs": {
@@ -509,7 +523,7 @@
                               "id": "!H5Z]PH`YVu=JUy2`GuL",
                               "fields": {
                                 "NAME": "defaults",
-                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.2/language/value",
+                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/language/value",
                                 "RM_TYPE": "CODE_PHRASE"
                               },
                               "inputs": {
@@ -540,7 +554,7 @@
                               },
                               "fields": {
                                 "NAME": "subject",
-                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.2/subject",
+                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/subject",
                                 "RM_TYPE": "PARTY_PROXY",
                                 "MANDATORY": "1",
                                 "ARCHETYPE_NODE_ID": "",
@@ -608,7 +622,7 @@
                               },
                               "fields": {
                                 "NAME": "history",
-                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.2/data/at0002",
+                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002",
                                 "RM_TYPE": "HISTORY",
                                 "MANDATORY": "1",
                                 "ARCHETYPE_NODE_ID": "at0002",
@@ -651,7 +665,7 @@
                                     "fields": {
                                       "RM_TYPE": "POINT_EVENT",
                                       "NAME": "Any event",
-                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1",
+                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1",
                                       "MANDATORY": "",
                                       "ARCHETYPE_NODE_ID": "at0003.1",
                                       "ARCHETYPE_CTX": "ovl-body_weight-001"
@@ -684,7 +698,7 @@
                                           "fields": {
                                             "RM_TYPE": "ITEM_TREE",
                                             "NAME": "Simple",
-                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/data/at0001.1",
+                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/data/at0001.1",
                                             "MANDATORY": "1",
                                             "ARCHETYPE_NODE_ID": "at0001.1",
                                             "ARCHETYPE_CTX": "ovl-body_weight-001"
@@ -706,7 +720,7 @@
                                                   "NAME": "Weight",
                                                   "RM_TYPE": "DV_QUANTITY",
                                                   "MANDATORY": "",
-                                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/data/at0001.1/items/at0004.1/value/DV_QUANTITY/value",
+                                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/data/at0001.1/items/at0004.1/value/DV_QUANTITY/value",
                                                   "ARCHETYPE_NODE_ID": "at0004.1",
                                                   "ARCHETYPE_CTX": "ovl-body_weight-001"
                                                 },
@@ -720,7 +734,7 @@
                                                       },
                                                       "fields": {
                                                         "NAME": "Quantity",
-                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/data/at0001.1/items/at0004.1/value/DV_QUANTITY/value",
+                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/data/at0001.1/items/at0004.1/value/DV_QUANTITY/value",
                                                         "RM_TYPE": "DV_QUANTITY",
                                                         "MANDATORY": ""
                                                       },
@@ -761,7 +775,7 @@
                                           },
                                           "fields": {
                                             "NAME": "time",
-                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/time/value",
+                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/time/value",
                                             "RM_TYPE": "DV_DATE_TIME",
                                             "MANDATORY": "1"
                                           },
@@ -791,7 +805,7 @@
                                     },
                                     "fields": {
                                       "NAME": "origin",
-                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.2/data/at0002/origin/value",
+                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002/origin/value",
                                       "RM_TYPE": "DV_DATE_TIME",
                                       "MANDATORY": "1"
                                     },
@@ -878,7 +892,7 @@
                             },
                             "fields": {
                               "NAME": "Height/Length",
-                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.4",
+                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4",
                               "RM_TYPE": "OBSERVATION",
                               "MANDATORY": "",
                               "ARCHETYPE_NODE_ID": "at0.4",
@@ -891,7 +905,7 @@
                                   "id": "G:ieHEe11$6BCeFNd-v~",
                                   "fields": {
                                     "NAME": "defaults",
-                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.4/encoding/value",
+                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4/encoding/value",
                                     "RM_TYPE": "CODE_PHRASE"
                                   },
                                   "inputs": {
@@ -914,7 +928,7 @@
                                   "id": "P,eL(hGt6[_p8X+TrCOs",
                                   "fields": {
                                     "NAME": "defaults",
-                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.4/language/value",
+                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4/language/value",
                                     "RM_TYPE": "CODE_PHRASE"
                                   },
                                   "inputs": {
@@ -945,7 +959,7 @@
                                   },
                                   "fields": {
                                     "NAME": "subject",
-                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.4/subject",
+                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4/subject",
                                     "RM_TYPE": "PARTY_PROXY",
                                     "MANDATORY": "1",
                                     "ARCHETYPE_NODE_ID": "",
@@ -1013,7 +1027,7 @@
                                   },
                                   "fields": {
                                     "NAME": "history",
-                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.4/data/at0001",
+                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4/data/at0001",
                                     "RM_TYPE": "HISTORY",
                                     "MANDATORY": "1",
                                     "ARCHETYPE_NODE_ID": "at0001",
@@ -1056,7 +1070,7 @@
                                         "fields": {
                                           "RM_TYPE": "POINT_EVENT",
                                           "NAME": "Any event",
-                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.4/data/at0001/events/at0002.1",
+                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4/data/at0001/events/at0002.1",
                                           "MANDATORY": "",
                                           "ARCHETYPE_NODE_ID": "at0002.1",
                                           "ARCHETYPE_CTX": "ovl-height-001"
@@ -1079,7 +1093,7 @@
                                               "fields": {
                                                 "RM_TYPE": "ITEM_TREE",
                                                 "NAME": "Simple",
-                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.4/data/at0001/events/at0002.1/data/at0003.1",
+                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4/data/at0001/events/at0002.1/data/at0003.1",
                                                 "MANDATORY": "1",
                                                 "ARCHETYPE_NODE_ID": "at0003.1",
                                                 "ARCHETYPE_CTX": "ovl-height-001"
@@ -1095,7 +1109,7 @@
                                               },
                                               "fields": {
                                                 "NAME": "time",
-                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.4/data/at0001/events/at0002.1/time/value",
+                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4/data/at0001/events/at0002.1/time/value",
                                                 "RM_TYPE": "DV_DATE_TIME",
                                                 "MANDATORY": "1"
                                               },
@@ -1137,7 +1151,7 @@
                                         },
                                         "fields": {
                                           "NAME": "origin",
-                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.4/data/at0001/origin/value",
+                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4/data/at0001/origin/value",
                                           "RM_TYPE": "DV_DATE_TIME",
                                           "MANDATORY": "1"
                                         },
@@ -1224,7 +1238,7 @@
                                 },
                                 "fields": {
                                   "NAME": "Body Mass Index (BMI)",
-                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.6",
+                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.6",
                                   "RM_TYPE": "OBSERVATION",
                                   "MANDATORY": "",
                                   "ARCHETYPE_NODE_ID": "at0.6",
@@ -1237,7 +1251,7 @@
                                       "id": "3=/YI7.psp)%LkPAiW%s",
                                       "fields": {
                                         "NAME": "defaults",
-                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.6/encoding/value",
+                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.6/encoding/value",
                                         "RM_TYPE": "CODE_PHRASE"
                                       },
                                       "inputs": {
@@ -1260,7 +1274,7 @@
                                       "id": "^H]7eY}BFN:$YKPjOjGM",
                                       "fields": {
                                         "NAME": "defaults",
-                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.6/language/value",
+                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.6/language/value",
                                         "RM_TYPE": "CODE_PHRASE"
                                       },
                                       "inputs": {
@@ -1291,7 +1305,7 @@
                                       },
                                       "fields": {
                                         "NAME": "subject",
-                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.6/subject",
+                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.6/subject",
                                         "RM_TYPE": "PARTY_PROXY",
                                         "MANDATORY": "1",
                                         "ARCHETYPE_NODE_ID": "",
@@ -1359,7 +1373,7 @@
                                       },
                                       "fields": {
                                         "NAME": "history",
-                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.6/data/at0001",
+                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.6/data/at0001",
                                         "RM_TYPE": "HISTORY",
                                         "MANDATORY": "1",
                                         "ARCHETYPE_NODE_ID": "at0001",
@@ -1402,7 +1416,7 @@
                                             "fields": {
                                               "RM_TYPE": "POINT_EVENT",
                                               "NAME": "Any event",
-                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.6/data/at0001/events/at0002.1",
+                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.6/data/at0001/events/at0002.1",
                                               "MANDATORY": "",
                                               "ARCHETYPE_NODE_ID": "at0002.1",
                                               "ARCHETYPE_CTX": "ovl-body_mass_index-001"
@@ -1425,7 +1439,7 @@
                                                   "fields": {
                                                     "RM_TYPE": "ITEM_TREE",
                                                     "NAME": "Single",
-                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.6/data/at0001/events/at0002.1/data/at0003",
+                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.6/data/at0001/events/at0002.1/data/at0003",
                                                     "MANDATORY": "1",
                                                     "ARCHETYPE_NODE_ID": "at0003",
                                                     "ARCHETYPE_CTX": "ovl-body_mass_index-001"
@@ -1441,7 +1455,7 @@
                                                   },
                                                   "fields": {
                                                     "NAME": "time",
-                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.6/data/at0001/events/at0002.1/time/value",
+                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.6/data/at0001/events/at0002.1/time/value",
                                                     "RM_TYPE": "DV_DATE_TIME",
                                                     "MANDATORY": "1"
                                                   },
@@ -1483,7 +1497,7 @@
                                             },
                                             "fields": {
                                               "NAME": "origin",
-                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.6/data/at0001/origin/value",
+                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.6/data/at0001/origin/value",
                                               "RM_TYPE": "DV_DATE_TIME",
                                               "MANDATORY": "1"
                                             },
@@ -1570,7 +1584,7 @@
                                     },
                                     "fields": {
                                       "NAME": "Local reg",
-                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.8",
+                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8",
                                       "RM_TYPE": "OBSERVATION",
                                       "MANDATORY": "",
                                       "ARCHETYPE_NODE_ID": "at0.8",
@@ -1583,7 +1597,7 @@
                                           "id": "mDy^TAE+^x3W*9U~w_U$",
                                           "fields": {
                                             "NAME": "defaults",
-                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.8/encoding/value",
+                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8/encoding/value",
                                             "RM_TYPE": "CODE_PHRASE"
                                           },
                                           "inputs": {
@@ -1606,7 +1620,7 @@
                                           "id": "b|FKa5+.8EghWNfkbDHl",
                                           "fields": {
                                             "NAME": "defaults",
-                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.8/language/value",
+                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8/language/value",
                                             "RM_TYPE": "CODE_PHRASE"
                                           },
                                           "inputs": {
@@ -1637,7 +1651,7 @@
                                           },
                                           "fields": {
                                             "NAME": "subject",
-                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.8/subject",
+                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8/subject",
                                             "RM_TYPE": "PARTY_PROXY",
                                             "MANDATORY": "1",
                                             "ARCHETYPE_NODE_ID": "",
@@ -1705,7 +1719,7 @@
                                           },
                                           "fields": {
                                             "NAME": "Event Series",
-                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.8/data/at0001",
+                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8/data/at0001",
                                             "RM_TYPE": "HISTORY",
                                             "MANDATORY": "1",
                                             "ARCHETYPE_NODE_ID": "at0001",
@@ -1748,7 +1762,7 @@
                                                 "fields": {
                                                   "RM_TYPE": "POINT_EVENT",
                                                   "NAME": "Any event",
-                                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.8/data/at0001/events/at0002.1",
+                                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8/data/at0001/events/at0002.1",
                                                   "MANDATORY": "",
                                                   "ARCHETYPE_NODE_ID": "at0002.1",
                                                   "ARCHETYPE_CTX": "ovl-container-001"
@@ -1771,7 +1785,7 @@
                                                       "fields": {
                                                         "RM_TYPE": "ITEM_TREE",
                                                         "NAME": "Tree",
-                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.8/data/at0001/events/at0002.1/data/at0003",
+                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8/data/at0001/events/at0002.1/data/at0003",
                                                         "MANDATORY": "1",
                                                         "ARCHETYPE_NODE_ID": "at0003",
                                                         "ARCHETYPE_CTX": "ovl-container-001"
@@ -1787,7 +1801,7 @@
                                                       },
                                                       "fields": {
                                                         "NAME": "time",
-                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.8/data/at0001/events/at0002.1/time/value",
+                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8/data/at0001/events/at0002.1/time/value",
                                                         "RM_TYPE": "DV_DATE_TIME",
                                                         "MANDATORY": "1"
                                                       },
@@ -1829,7 +1843,7 @@
                                                 },
                                                 "fields": {
                                                   "NAME": "origin",
-                                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.8/data/at0001/origin/value",
+                                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8/data/at0001/origin/value",
                                                   "RM_TYPE": "DV_DATE_TIME",
                                                   "MANDATORY": "1"
                                                 },
@@ -1898,7 +1912,7 @@
                       },
                       "fields": {
                         "NAME": "Social summary",
-                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20",
+                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20",
                         "RM_TYPE": "SECTION",
                         "MANDATORY": "",
                         "ARCHETYPE_NODE_ID": "at0.20",
@@ -1957,8 +1971,8 @@
                               }
                             },
                             "fields": {
-                              "NAME": "Living Arrangement",
-                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.2",
+                              "NAME": "Living arrangement",
+                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.2",
                               "RM_TYPE": "EVALUATION",
                               "MANDATORY": "",
                               "ARCHETYPE_NODE_ID": "at0.2",
@@ -1971,7 +1985,7 @@
                                   "id": "0pxvDpdiNNZz4vs@/9E=",
                                   "fields": {
                                     "NAME": "defaults",
-                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.2/encoding/value",
+                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.2/encoding/value",
                                     "RM_TYPE": "CODE_PHRASE"
                                   },
                                   "inputs": {
@@ -1994,7 +2008,7 @@
                                   "id": "!*;IXgxoG|.n-y^JOC1c",
                                   "fields": {
                                     "NAME": "defaults",
-                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.2/language/value",
+                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.2/language/value",
                                     "RM_TYPE": "CODE_PHRASE"
                                   },
                                   "inputs": {
@@ -2025,7 +2039,7 @@
                                   },
                                   "fields": {
                                     "NAME": "subject",
-                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.2/subject",
+                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.2/subject",
                                     "RM_TYPE": "PARTY_PROXY",
                                     "MANDATORY": "1",
                                     "ARCHETYPE_NODE_ID": "",
@@ -2085,7 +2099,7 @@
                                   "fields": {
                                     "RM_TYPE": "ITEM_TREE",
                                     "NAME": "Item tree",
-                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.2/data/at0001",
+                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.2/data/at0001",
                                     "MANDATORY": "1",
                                     "ARCHETYPE_NODE_ID": "at0001",
                                     "ARCHETYPE_CTX": "ovl-living_arrangement-001"
@@ -2107,7 +2121,7 @@
                                           "NAME": "Living arrangement",
                                           "RM_TYPE": "DV_CODED_TEXT",
                                           "MANDATORY": "1",
-                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.2/data/at0001/items/at0004.1/value/DV_CODED_TEXT/value",
+                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.2/data/at0001/items/at0004.1/value/DV_CODED_TEXT/value",
                                           "ARCHETYPE_NODE_ID": "at0004.1",
                                           "ARCHETYPE_CTX": "ovl-living_arrangement-001"
                                         },
@@ -2121,7 +2135,7 @@
                                               },
                                               "fields": {
                                                 "NAME": "Coded Text",
-                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.2/data/at0001/items/at0004.1/value/DV_CODED_TEXT/value",
+                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.2/data/at0001/items/at0004.1/value/DV_CODED_TEXT/value",
                                                 "RM_TYPE": "DV_CODED_TEXT",
                                                 "MANDATORY": ""
                                               }
@@ -2187,7 +2201,7 @@
                                 },
                                 "fields": {
                                   "NAME": "Occupation details",
-                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.6",
+                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.6",
                                   "RM_TYPE": "EVALUATION",
                                   "MANDATORY": "",
                                   "ARCHETYPE_NODE_ID": "at0.6",
@@ -2200,7 +2214,7 @@
                                       "id": "YGJ7B=^v}7]E41dWA[,U",
                                       "fields": {
                                         "NAME": "defaults",
-                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.6/encoding/value",
+                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.6/encoding/value",
                                         "RM_TYPE": "CODE_PHRASE"
                                       },
                                       "inputs": {
@@ -2223,7 +2237,7 @@
                                       "id": "wTXDwgiO,pI+ilO#22-u",
                                       "fields": {
                                         "NAME": "defaults",
-                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.6/language/value",
+                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.6/language/value",
                                         "RM_TYPE": "CODE_PHRASE"
                                       },
                                       "inputs": {
@@ -2254,7 +2268,7 @@
                                       },
                                       "fields": {
                                         "NAME": "subject",
-                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.6/subject",
+                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.6/subject",
                                         "RM_TYPE": "PARTY_PROXY",
                                         "MANDATORY": "1",
                                         "ARCHETYPE_NODE_ID": "",
@@ -2304,7 +2318,7 @@
                                       "fields": {
                                         "RM_TYPE": "ITEM_TREE",
                                         "NAME": "Tree",
-                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.6/data/at0001",
+                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.6/data/at0001",
                                         "MANDATORY": "1",
                                         "ARCHETYPE_NODE_ID": "at0001",
                                         "ARCHETYPE_CTX": "ovl-social_summary-001"
@@ -2365,7 +2379,7 @@
                                     },
                                     "fields": {
                                       "NAME": "Living and work enviornment problems",
-                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.8",
+                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.8",
                                       "RM_TYPE": "EVALUATION",
                                       "MANDATORY": "",
                                       "ARCHETYPE_NODE_ID": "at0.8",
@@ -2378,7 +2392,7 @@
                                           "id": "zgeM#ZlcrQSlN:N/W+,j",
                                           "fields": {
                                             "NAME": "defaults",
-                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.8/encoding/value",
+                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.8/encoding/value",
                                             "RM_TYPE": "CODE_PHRASE"
                                           },
                                           "inputs": {
@@ -2401,7 +2415,7 @@
                                           "id": "VSi{M^e?JrCZD7f8CU+q",
                                           "fields": {
                                             "NAME": "defaults",
-                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.8/language/value",
+                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.8/language/value",
                                             "RM_TYPE": "CODE_PHRASE"
                                           },
                                           "inputs": {
@@ -2432,7 +2446,7 @@
                                           },
                                           "fields": {
                                             "NAME": "subject",
-                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.8/subject",
+                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.8/subject",
                                             "RM_TYPE": "PARTY_PROXY",
                                             "MANDATORY": "1",
                                             "ARCHETYPE_NODE_ID": "",
@@ -2482,7 +2496,7 @@
                                           "fields": {
                                             "RM_TYPE": "ITEM_TREE",
                                             "NAME": "Tree",
-                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.20/items/at0.8/data/at0001",
+                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.8/data/at0001",
                                             "MANDATORY": "1",
                                             "ARCHETYPE_NODE_ID": "at0001",
                                             "ARCHETYPE_CTX": "ovl-container-001"
@@ -2523,7 +2537,7 @@
                           },
                           "fields": {
                             "NAME": "Involuntary childlessness",
-                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.8",
+                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.8",
                             "RM_TYPE": "SECTION",
                             "MANDATORY": "",
                             "ARCHETYPE_NODE_ID": "at0.8",
@@ -2582,8 +2596,8 @@
                                   }
                                 },
                                 "fields": {
-                                  "NAME": "Problem Screening",
-                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.8/items/at0.2",
+                                  "NAME": "Problem/Diagnosis screening questionnaire",
+                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2",
                                   "RM_TYPE": "OBSERVATION",
                                   "MANDATORY": "",
                                   "ARCHETYPE_NODE_ID": "at0.2",
@@ -2596,7 +2610,7 @@
                                       "id": "Kyf1dS-FA9khvM1sRg}0",
                                       "fields": {
                                         "NAME": "defaults",
-                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.8/items/at0.2/encoding/value",
+                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/encoding/value",
                                         "RM_TYPE": "CODE_PHRASE"
                                       },
                                       "inputs": {
@@ -2619,7 +2633,7 @@
                                       "id": "7QGMimfDg{B_4s`^bQW3",
                                       "fields": {
                                         "NAME": "defaults",
-                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.8/items/at0.2/language/value",
+                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/language/value",
                                         "RM_TYPE": "CODE_PHRASE"
                                       },
                                       "inputs": {
@@ -2650,7 +2664,7 @@
                                       },
                                       "fields": {
                                         "NAME": "subject",
-                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.8/items/at0.2/subject",
+                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/subject",
                                         "RM_TYPE": "PARTY_PROXY",
                                         "MANDATORY": "1",
                                         "ARCHETYPE_NODE_ID": "",
@@ -2718,7 +2732,7 @@
                                       },
                                       "fields": {
                                         "NAME": "History",
-                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.8/items/at0.2/data/at0001",
+                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001",
                                         "RM_TYPE": "HISTORY",
                                         "MANDATORY": "1",
                                         "ARCHETYPE_NODE_ID": "at0001",
@@ -2761,7 +2775,7 @@
                                             "fields": {
                                               "RM_TYPE": "POINT_EVENT",
                                               "NAME": "Any event",
-                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1",
+                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1",
                                               "MANDATORY": "",
                                               "ARCHETYPE_NODE_ID": "at0002.1",
                                               "ARCHETYPE_CTX": "ovl-problem_screening-001"
@@ -2784,7 +2798,7 @@
                                                   "fields": {
                                                     "RM_TYPE": "ITEM_TREE",
                                                     "NAME": "Tree",
-                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/data/at0003",
+                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/data/at0003",
                                                     "MANDATORY": "1",
                                                     "ARCHETYPE_NODE_ID": "at0003",
                                                     "ARCHETYPE_CTX": "ovl-problem_screening-001"
@@ -2800,7 +2814,7 @@
                                                   },
                                                   "fields": {
                                                     "NAME": "time",
-                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/time/value",
+                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/time/value",
                                                     "RM_TYPE": "DV_DATE_TIME",
                                                     "MANDATORY": "1"
                                                   },
@@ -2842,7 +2856,7 @@
                                             },
                                             "fields": {
                                               "NAME": "origin",
-                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.8/items/at0.2/data/at0001/origin/value",
+                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/origin/value",
                                               "RM_TYPE": "DV_DATE_TIME",
                                               "MANDATORY": "1"
                                             },
@@ -2905,7 +2919,7 @@
                               },
                               "fields": {
                                 "NAME": "Current pregnancy",
-                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21",
+                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21",
                                 "RM_TYPE": "SECTION",
                                 "MANDATORY": "",
                                 "ARCHETYPE_NODE_ID": "at0.21",
@@ -2938,7 +2952,7 @@
                                     },
                                     "fields": {
                                       "NAME": "Menstrual cycle",
-                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.2",
+                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2",
                                       "RM_TYPE": "SECTION",
                                       "MANDATORY": "",
                                       "ARCHETYPE_NODE_ID": "at0.2",
@@ -2997,8 +3011,8 @@
                                             }
                                           },
                                           "fields": {
-                                            "NAME": "Last Menstrual Period",
-                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.2/items/at0.2",
+                                            "NAME": "Last menstrual period",
+                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.2",
                                             "RM_TYPE": "EVALUATION",
                                             "MANDATORY": "",
                                             "ARCHETYPE_NODE_ID": "at0.2",
@@ -3011,7 +3025,7 @@
                                                 "id": "o^6HCDXbaI3Ipy0M7TFg",
                                                 "fields": {
                                                   "NAME": "defaults",
-                                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.2/items/at0.2/encoding/value",
+                                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.2/encoding/value",
                                                   "RM_TYPE": "CODE_PHRASE"
                                                 },
                                                 "inputs": {
@@ -3034,7 +3048,7 @@
                                                 "id": "f:^VAVY=o@x`)4(hA}a,",
                                                 "fields": {
                                                   "NAME": "defaults",
-                                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.2/items/at0.2/language/value",
+                                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.2/language/value",
                                                   "RM_TYPE": "CODE_PHRASE"
                                                 },
                                                 "inputs": {
@@ -3065,7 +3079,7 @@
                                                 },
                                                 "fields": {
                                                   "NAME": "subject",
-                                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.2/items/at0.2/subject",
+                                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.2/subject",
                                                   "RM_TYPE": "PARTY_PROXY",
                                                   "MANDATORY": "1",
                                                   "ARCHETYPE_NODE_ID": "",
@@ -3125,7 +3139,7 @@
                                                 "fields": {
                                                   "RM_TYPE": "ITEM_TREE",
                                                   "NAME": "Item tree",
-                                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.2/items/at0.2/data/at0001",
+                                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.2/data/at0001",
                                                   "MANDATORY": "1",
                                                   "ARCHETYPE_NODE_ID": "at0001",
                                                   "ARCHETYPE_CTX": "ovl-last_menstrual_period-001"
@@ -3138,31 +3152,31 @@
                                                       "extraState": {
                                                         "extras": [],
                                                         "attrs": [],
-                                                        "rmType": "DV_TEXT",
+                                                        "rmType": "DV_DATE",
                                                         "prohibited": [],
                                                         "slotCards": {},
                                                         "rmCards": {}
                                                       },
                                                       "fields": {
                                                         "NAME": "Date of onset (LMP)",
-                                                        "RM_TYPE": "DV_TEXT",
+                                                        "RM_TYPE": "DV_DATE",
                                                         "MANDATORY": "",
-                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.2/items/at0.2/data/at0001/items/at0002.1/value/value",
+                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.2/data/at0001/items/at0002.1/value/DV_DATE/value",
                                                         "ARCHETYPE_NODE_ID": "at0002.1",
                                                         "ARCHETYPE_CTX": "ovl-last_menstrual_period-001"
                                                       },
                                                       "inputs": {
                                                         "VALUE": {
                                                           "block": {
-                                                            "type": "dv_text",
+                                                            "type": "dv_date",
                                                             "id": "a+.94A|9bT,xJe.XC-U{",
                                                             "extraState": {
                                                               "fields": []
                                                             },
                                                             "fields": {
-                                                              "NAME": "Text",
-                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.2/items/at0.2/data/at0001/items/at0002.1/value/value",
-                                                              "RM_TYPE": "DV_TEXT",
+                                                              "NAME": "Date",
+                                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.2/data/at0001/items/at0002.1/value/DV_DATE/value",
+                                                              "RM_TYPE": "DV_DATE",
                                                               "MANDATORY": ""
                                                             },
                                                             "inputs": {
@@ -3239,7 +3253,7 @@
                                               },
                                               "fields": {
                                                 "NAME": "General details about menstrual cycle",
-                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.2/items/at0.6",
+                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.6",
                                                 "RM_TYPE": "EVALUATION",
                                                 "MANDATORY": "",
                                                 "ARCHETYPE_NODE_ID": "at0.6",
@@ -3252,7 +3266,7 @@
                                                     "id": "6!7S/::hTT}]{MP)8hRC",
                                                     "fields": {
                                                       "NAME": "defaults",
-                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.2/items/at0.6/encoding/value",
+                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.6/encoding/value",
                                                       "RM_TYPE": "CODE_PHRASE"
                                                     },
                                                     "inputs": {
@@ -3275,7 +3289,7 @@
                                                     "id": "fREJythfcZo%l#dPW1/,",
                                                     "fields": {
                                                       "NAME": "defaults",
-                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.2/items/at0.6/language/value",
+                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.6/language/value",
                                                       "RM_TYPE": "CODE_PHRASE"
                                                     },
                                                     "inputs": {
@@ -3306,7 +3320,7 @@
                                                     },
                                                     "fields": {
                                                       "NAME": "subject",
-                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.2/items/at0.6/subject",
+                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.6/subject",
                                                       "RM_TYPE": "PARTY_PROXY",
                                                       "MANDATORY": "1",
                                                       "ARCHETYPE_NODE_ID": "",
@@ -3356,7 +3370,7 @@
                                                     "fields": {
                                                       "RM_TYPE": "ITEM_TREE",
                                                       "NAME": "Tree",
-                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.2/items/at0.6/data/at0001",
+                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.6/data/at0001",
                                                       "MANDATORY": "1",
                                                       "ARCHETYPE_NODE_ID": "at0001",
                                                       "ARCHETYPE_CTX": "ovl-menstruation_summary-001"
@@ -3395,7 +3409,7 @@
                                         },
                                         "fields": {
                                           "NAME": "Pregnancy confirmation",
-                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.4",
+                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.4",
                                           "RM_TYPE": "SECTION",
                                           "MANDATORY": "",
                                           "ARCHETYPE_NODE_ID": "at0.4",
@@ -3455,7 +3469,7 @@
                                               },
                                               "fields": {
                                                 "NAME": "Pregnancy confirmation",
-                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.4/items/at0.2",
+                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.4/items/at0.2",
                                                 "RM_TYPE": "EVALUATION",
                                                 "MANDATORY": "",
                                                 "ARCHETYPE_NODE_ID": "at0.2",
@@ -3468,7 +3482,7 @@
                                                     "id": "(Lrr_m~7y%dBkMRCVB#V",
                                                     "fields": {
                                                       "NAME": "defaults",
-                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.4/items/at0.2/encoding/value",
+                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.4/items/at0.2/encoding/value",
                                                       "RM_TYPE": "CODE_PHRASE"
                                                     },
                                                     "inputs": {
@@ -3491,7 +3505,7 @@
                                                     "id": "27)yQsg:X|v;D`/RHjom",
                                                     "fields": {
                                                       "NAME": "defaults",
-                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.4/items/at0.2/language/value",
+                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.4/items/at0.2/language/value",
                                                       "RM_TYPE": "CODE_PHRASE"
                                                     },
                                                     "inputs": {
@@ -3522,7 +3536,7 @@
                                                     },
                                                     "fields": {
                                                       "NAME": "subject",
-                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.4/items/at0.2/subject",
+                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.4/items/at0.2/subject",
                                                       "RM_TYPE": "PARTY_PROXY",
                                                       "MANDATORY": "1",
                                                       "ARCHETYPE_NODE_ID": "",
@@ -3582,7 +3596,7 @@
                                                     "fields": {
                                                       "RM_TYPE": "ITEM_TREE",
                                                       "NAME": "Tree",
-                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.4/items/at0.2/data/at0001",
+                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.4/items/at0.2/data/at0001",
                                                       "MANDATORY": "1",
                                                       "ARCHETYPE_NODE_ID": "at0001",
                                                       "ARCHETYPE_CTX": "ovl-pregnancy_summary-001"
@@ -3604,7 +3618,7 @@
                                                             "NAME": "Pregnancy confirmed",
                                                             "RM_TYPE": "DV_DATE_TIME",
                                                             "MANDATORY": "",
-                                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.4/items/at0.2/data/at0001/items/at0158.1/value/DV_DATE_TIME/value",
+                                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.4/items/at0.2/data/at0001/items/at0158.1/value/DV_DATE_TIME/value",
                                                             "ARCHETYPE_NODE_ID": "at0158.1",
                                                             "ARCHETYPE_CTX": "ovl-pregnancy_summary-001"
                                                           }
@@ -3643,7 +3657,7 @@
                                             },
                                             "fields": {
                                               "NAME": "Information about contraceptives",
-                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.6",
+                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.6",
                                               "RM_TYPE": "SECTION",
                                               "MANDATORY": "",
                                               "ARCHETYPE_NODE_ID": "at0.6",
@@ -3702,8 +3716,8 @@
                                                     }
                                                   },
                                                   "fields": {
-                                                    "NAME": "Contraceptive Summary",
-                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.6/items/at0.2",
+                                                    "NAME": "Contraceptive use summary",
+                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.6/items/at0.2",
                                                     "RM_TYPE": "EVALUATION",
                                                     "MANDATORY": "",
                                                     "ARCHETYPE_NODE_ID": "at0.2",
@@ -3716,7 +3730,7 @@
                                                         "id": "k+6skv:_9l-3N|*St)4e",
                                                         "fields": {
                                                           "NAME": "defaults",
-                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.6/items/at0.2/encoding/value",
+                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.6/items/at0.2/encoding/value",
                                                           "RM_TYPE": "CODE_PHRASE"
                                                         },
                                                         "inputs": {
@@ -3739,7 +3753,7 @@
                                                         "id": "7mU)kH7V5kvg]EphD?]!",
                                                         "fields": {
                                                           "NAME": "defaults",
-                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.6/items/at0.2/language/value",
+                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.6/items/at0.2/language/value",
                                                           "RM_TYPE": "CODE_PHRASE"
                                                         },
                                                         "inputs": {
@@ -3770,7 +3784,7 @@
                                                         },
                                                         "fields": {
                                                           "NAME": "subject",
-                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.6/items/at0.2/subject",
+                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.6/items/at0.2/subject",
                                                           "RM_TYPE": "PARTY_PROXY",
                                                           "MANDATORY": "1",
                                                           "ARCHETYPE_NODE_ID": "",
@@ -3820,7 +3834,7 @@
                                                         "fields": {
                                                           "RM_TYPE": "ITEM_TREE",
                                                           "NAME": "Tree",
-                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.6/items/at0.2/data/at0001",
+                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.6/items/at0.2/data/at0001",
                                                           "MANDATORY": "1",
                                                           "ARCHETYPE_NODE_ID": "at0001",
                                                           "ARCHETYPE_CTX": "ovl-contraceptive_summary-001"
@@ -3857,7 +3871,7 @@
                                                 },
                                                 "fields": {
                                                   "NAME": "Estimated due date",
-                                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.8",
+                                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8",
                                                   "RM_TYPE": "SECTION",
                                                   "MANDATORY": "",
                                                   "ARCHETYPE_NODE_ID": "at0.8",
@@ -3916,8 +3930,8 @@
                                                         }
                                                       },
                                                       "fields": {
-                                                        "NAME": "Estimated Date Delivery",
-                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.8/items/at0.2",
+                                                        "NAME": "Estimated date of delivery (EDD)",
+                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2",
                                                         "RM_TYPE": "EVALUATION",
                                                         "MANDATORY": "",
                                                         "ARCHETYPE_NODE_ID": "at0.2",
@@ -3930,7 +3944,7 @@
                                                             "id": ".zg!8bKPUaR:z?%RV($?",
                                                             "fields": {
                                                               "NAME": "defaults",
-                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.8/items/at0.2/encoding/value",
+                                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/encoding/value",
                                                               "RM_TYPE": "CODE_PHRASE"
                                                             },
                                                             "inputs": {
@@ -3953,7 +3967,7 @@
                                                             "id": "+U4rfgwBh1v4^)@i1hr9",
                                                             "fields": {
                                                               "NAME": "defaults",
-                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.8/items/at0.2/language/value",
+                                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/language/value",
                                                               "RM_TYPE": "CODE_PHRASE"
                                                             },
                                                             "inputs": {
@@ -3984,7 +3998,7 @@
                                                             },
                                                             "fields": {
                                                               "NAME": "subject",
-                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.8/items/at0.2/subject",
+                                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/subject",
                                                               "RM_TYPE": "PARTY_PROXY",
                                                               "MANDATORY": "1",
                                                               "ARCHETYPE_NODE_ID": "",
@@ -4044,7 +4058,7 @@
                                                             "fields": {
                                                               "RM_TYPE": "ITEM_TREE",
                                                               "NAME": "Item tree",
-                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002",
+                                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002",
                                                               "MANDATORY": "1",
                                                               "ARCHETYPE_NODE_ID": "at0002",
                                                               "ARCHETYPE_CTX": "ovl-estimated_date_delivery-001"
@@ -4066,7 +4080,7 @@
                                                                     "NAME": "EDD by date of conception",
                                                                     "RM_TYPE": "DV_DATE_TIME",
                                                                     "MANDATORY": "",
-                                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0003.1/value/DV_DATE_TIME/value",
+                                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0003.1/value/DV_DATE_TIME/value",
                                                                     "ARCHETYPE_NODE_ID": "at0003.1",
                                                                     "ARCHETYPE_CTX": "ovl-estimated_date_delivery-001"
                                                                   },
@@ -4080,7 +4094,7 @@
                                                                         },
                                                                         "fields": {
                                                                           "NAME": "Date Time",
-                                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0003.1/value/DV_DATE_TIME/value",
+                                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0003.1/value/DV_DATE_TIME/value",
                                                                           "RM_TYPE": "DV_DATE_TIME",
                                                                           "MANDATORY": ""
                                                                         },
@@ -4106,31 +4120,31 @@
                                                                       "extraState": {
                                                                         "extras": [],
                                                                         "attrs": [],
-                                                                        "rmType": "DV_TEXT",
+                                                                        "rmType": "DV_DATE_TIME",
                                                                         "prohibited": [],
                                                                         "slotCards": {},
                                                                         "rmCards": {}
                                                                       },
                                                                       "fields": {
                                                                         "NAME": "EDD by cycle",
-                                                                        "RM_TYPE": "DV_TEXT",
+                                                                        "RM_TYPE": "DV_DATE_TIME",
                                                                         "MANDATORY": "",
-                                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0004.1/value/value",
+                                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0004.1/value/DV_DATE_TIME/value",
                                                                         "ARCHETYPE_NODE_ID": "at0004.1",
                                                                         "ARCHETYPE_CTX": "ovl-estimated_date_delivery-001"
                                                                       },
                                                                       "inputs": {
                                                                         "VALUE": {
                                                                           "block": {
-                                                                            "type": "dv_text",
+                                                                            "type": "dv_date_time",
                                                                             "id": "HN$7uY`!iMx+HTHQJBE!",
                                                                             "extraState": {
                                                                               "fields": []
                                                                             },
                                                                             "fields": {
-                                                                              "NAME": "Text",
-                                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0004.1/value/value",
-                                                                              "RM_TYPE": "DV_TEXT",
+                                                                              "NAME": "Date Time",
+                                                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0004.1/value/DV_DATE_TIME/value",
+                                                                              "RM_TYPE": "DV_DATE_TIME",
                                                                               "MANDATORY": ""
                                                                             },
                                                                             "inputs": {
@@ -4194,7 +4208,7 @@
                                   },
                                   "fields": {
                                     "NAME": "Medical history",
-                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28",
+                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28",
                                     "RM_TYPE": "SECTION",
                                     "MANDATORY": "",
                                     "ARCHETYPE_NODE_ID": "at0.28",
@@ -4227,7 +4241,7 @@
                                         },
                                         "fields": {
                                           "NAME": "Heredity",
-                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.2",
+                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.2",
                                           "RM_TYPE": "SECTION",
                                           "MANDATORY": "",
                                           "ARCHETYPE_NODE_ID": "at0.2",
@@ -4286,8 +4300,8 @@
                                                 }
                                               },
                                               "fields": {
-                                                "NAME": "at0007.1",
-                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.2/items/at0007.1",
+                                                "NAME": "Family history summary",
+                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.2/items/at0007.1",
                                                 "RM_TYPE": "EVALUATION",
                                                 "MANDATORY": "",
                                                 "ARCHETYPE_NODE_ID": "at0007.1",
@@ -4300,7 +4314,7 @@
                                                     "id": "5MdcmxoqvPgTtS^Gv$$`",
                                                     "fields": {
                                                       "NAME": "defaults",
-                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.2/items/at0007.1/encoding/value",
+                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.2/items/at0007.1/encoding/value",
                                                       "RM_TYPE": "CODE_PHRASE"
                                                     },
                                                     "inputs": {
@@ -4323,7 +4337,7 @@
                                                     "id": "F$~$jzb`lsnZW%SqIF`t",
                                                     "fields": {
                                                       "NAME": "defaults",
-                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.2/items/at0007.1/language/value",
+                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.2/items/at0007.1/language/value",
                                                       "RM_TYPE": "CODE_PHRASE"
                                                     },
                                                     "inputs": {
@@ -4354,7 +4368,7 @@
                                                     },
                                                     "fields": {
                                                       "NAME": "subject",
-                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.2/items/at0007.1/subject",
+                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.2/items/at0007.1/subject",
                                                       "RM_TYPE": "PARTY_PROXY",
                                                       "MANDATORY": "1",
                                                       "ARCHETYPE_NODE_ID": "",
@@ -4414,7 +4428,7 @@
                                                     "fields": {
                                                       "RM_TYPE": "ITEM_TREE",
                                                       "NAME": "Tree",
-                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.2/items/at0007.1/data/at0001",
+                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.2/items/at0007.1/data/at0001",
                                                       "MANDATORY": "1",
                                                       "ARCHETYPE_NODE_ID": "at0001",
                                                       "ARCHETYPE_CTX": "ovl-family_history-001"
@@ -4436,7 +4450,7 @@
                                                             "NAME": "Summary",
                                                             "RM_TYPE": "DV_TEXT",
                                                             "MANDATORY": "",
-                                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.2/items/at0007.1/data/at0001/items/at0002.1/value/value",
+                                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.2/items/at0007.1/data/at0001/items/at0002.1/value/DV_TEXT/value",
                                                             "ARCHETYPE_NODE_ID": "at0002.1",
                                                             "ARCHETYPE_CTX": "ovl-family_history-001"
                                                           }
@@ -4475,7 +4489,7 @@
                                             },
                                             "fields": {
                                               "NAME": "Previous diagnoses",
-                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.4",
+                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.4",
                                               "RM_TYPE": "SECTION",
                                               "MANDATORY": "",
                                               "ARCHETYPE_NODE_ID": "at0.4",
@@ -4534,8 +4548,8 @@
                                                     }
                                                   },
                                                   "fields": {
-                                                    "NAME": "structure",
-                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.4/items/at0001.1",
+                                                    "NAME": "Problem/Diagnosis",
+                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.4/items/at0001.1",
                                                     "RM_TYPE": "EVALUATION",
                                                     "MANDATORY": "",
                                                     "ARCHETYPE_NODE_ID": "at0001.1",
@@ -4548,7 +4562,7 @@
                                                         "id": "opMtOcxU%qfSL}oa]{S-",
                                                         "fields": {
                                                           "NAME": "defaults",
-                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.4/items/at0001.1/encoding/value",
+                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.4/items/at0001.1/encoding/value",
                                                           "RM_TYPE": "CODE_PHRASE"
                                                         },
                                                         "inputs": {
@@ -4571,7 +4585,7 @@
                                                         "id": "}ah7:HLSh}VIT)Q3M!FD",
                                                         "fields": {
                                                           "NAME": "defaults",
-                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.4/items/at0001.1/language/value",
+                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.4/items/at0001.1/language/value",
                                                           "RM_TYPE": "CODE_PHRASE"
                                                         },
                                                         "inputs": {
@@ -4602,7 +4616,7 @@
                                                         },
                                                         "fields": {
                                                           "NAME": "subject",
-                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.4/items/at0001.1/subject",
+                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.4/items/at0001.1/subject",
                                                           "RM_TYPE": "PARTY_PROXY",
                                                           "MANDATORY": "1",
                                                           "ARCHETYPE_NODE_ID": "",
@@ -4662,7 +4676,7 @@
                                                         "fields": {
                                                           "RM_TYPE": "ITEM_TREE",
                                                           "NAME": "structure",
-                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.4/items/at0001.1/data/at0001",
+                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.4/items/at0001.1/data/at0001",
                                                           "MANDATORY": "1",
                                                           "ARCHETYPE_NODE_ID": "at0001",
                                                           "ARCHETYPE_CTX": "ovl-problem_diagnosis-001"
@@ -4684,7 +4698,7 @@
                                                                 "NAME": "Problem/Diagnosis name",
                                                                 "RM_TYPE": "DV_CODED_TEXT",
                                                                 "MANDATORY": "1",
-                                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.4/items/at0001.1/data/at0001/items/at0002.1/value/DV_CODED_TEXT/value",
+                                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.4/items/at0001.1/data/at0001/items/at0002.1/value/DV_CODED_TEXT/value",
                                                                 "ARCHETYPE_NODE_ID": "at0002.1",
                                                                 "ARCHETYPE_CTX": "ovl-problem_diagnosis-001"
                                                               },
@@ -4698,7 +4712,7 @@
                                                                     },
                                                                     "fields": {
                                                                       "NAME": "Coded Text",
-                                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.28/items/at0.4/items/at0001.1/data/at0001/items/at0002.1/value/DV_CODED_TEXT/value",
+                                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.4/items/at0001.1/data/at0001/items/at0002.1/value/DV_CODED_TEXT/value",
                                                                       "RM_TYPE": "DV_CODED_TEXT",
                                                                       "MANDATORY": ""
                                                                     }
@@ -4745,7 +4759,7 @@
                                       },
                                       "fields": {
                                         "NAME": "Previous pregnancies and child birth details",
-                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.48",
+                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.48",
                                         "RM_TYPE": "SECTION",
                                         "MANDATORY": "",
                                         "ARCHETYPE_NODE_ID": "at0.48",
@@ -4778,7 +4792,7 @@
                                             },
                                             "fields": {
                                               "NAME": "Previous pregnancies and child birth details",
-                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.48/items/at0.6",
+                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6",
                                               "RM_TYPE": "SECTION",
                                               "MANDATORY": "",
                                               "ARCHETYPE_NODE_ID": "at0.6",
@@ -4837,8 +4851,8 @@
                                                     }
                                                   },
                                                   "fields": {
-                                                    "NAME": "Encounter",
-                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.48/items/at0.6/items/at0.8",
+                                                    "NAME": "Pregnancy summary",
+                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8",
                                                     "RM_TYPE": "EVALUATION",
                                                     "MANDATORY": "",
                                                     "ARCHETYPE_NODE_ID": "at0.8",
@@ -4851,7 +4865,7 @@
                                                         "id": "KV.=0vRX@@3$f1k]qOP2",
                                                         "fields": {
                                                           "NAME": "defaults",
-                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.48/items/at0.6/items/at0.8/encoding/value",
+                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8/encoding/value",
                                                           "RM_TYPE": "CODE_PHRASE"
                                                         },
                                                         "inputs": {
@@ -4874,7 +4888,7 @@
                                                         "id": "#d31E=^_fF$PcBxrw*Hq",
                                                         "fields": {
                                                           "NAME": "defaults",
-                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.48/items/at0.6/items/at0.8/language/value",
+                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8/language/value",
                                                           "RM_TYPE": "CODE_PHRASE"
                                                         },
                                                         "inputs": {
@@ -4905,7 +4919,7 @@
                                                         },
                                                         "fields": {
                                                           "NAME": "subject",
-                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.48/items/at0.6/items/at0.8/subject",
+                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8/subject",
                                                           "RM_TYPE": "PARTY_PROXY",
                                                           "MANDATORY": "1",
                                                           "ARCHETYPE_NODE_ID": "",
@@ -4954,10 +4968,10 @@
                                                         },
                                                         "fields": {
                                                           "RM_TYPE": "ITEM_TREE",
-                                                          "NAME": "data",
-                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.48/items/at0.6/items/at0.8/data",
+                                                          "NAME": "Tree",
+                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8/data/at0001",
                                                           "MANDATORY": "1",
-                                                          "ARCHETYPE_NODE_ID": "",
+                                                          "ARCHETYPE_NODE_ID": "at0001",
                                                           "ARCHETYPE_CTX": "Pregnancy summary"
                                                         }
                                                       }
@@ -4995,7 +5009,7 @@
                                           },
                                           "fields": {
                                             "NAME": "Medications",
-                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.31",
+                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.31",
                                             "RM_TYPE": "SECTION",
                                             "MANDATORY": "",
                                             "ARCHETYPE_NODE_ID": "at0.31",
@@ -5028,7 +5042,7 @@
                                                 },
                                                 "fields": {
                                                   "NAME": "Medications used before and during the pregnancy",
-                                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.31/items/at0.2",
+                                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2",
                                                   "RM_TYPE": "SECTION",
                                                   "MANDATORY": "",
                                                   "ARCHETYPE_NODE_ID": "at0.2",
@@ -5087,8 +5101,8 @@
                                                         }
                                                       },
                                                       "fields": {
-                                                        "NAME": "Encounter",
-                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.31/items/at0.2/items/at0.4",
+                                                        "NAME": "MedicationScreening.v1",
+                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4",
                                                         "RM_TYPE": "OBSERVATION",
                                                         "MANDATORY": "",
                                                         "ARCHETYPE_NODE_ID": "at0.4",
@@ -5101,7 +5115,7 @@
                                                             "id": "o`3piJ=x1M4?:6%_KPq9",
                                                             "fields": {
                                                               "NAME": "defaults",
-                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.31/items/at0.2/items/at0.4/encoding/value",
+                                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/encoding/value",
                                                               "RM_TYPE": "CODE_PHRASE"
                                                             },
                                                             "inputs": {
@@ -5124,7 +5138,7 @@
                                                             "id": "*e8+xSdRvH{i,*4qRW]{",
                                                             "fields": {
                                                               "NAME": "defaults",
-                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.31/items/at0.2/items/at0.4/language/value",
+                                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/language/value",
                                                               "RM_TYPE": "CODE_PHRASE"
                                                             },
                                                             "inputs": {
@@ -5155,7 +5169,7 @@
                                                             },
                                                             "fields": {
                                                               "NAME": "subject",
-                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.31/items/at0.2/items/at0.4/subject",
+                                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/subject",
                                                               "RM_TYPE": "PARTY_PROXY",
                                                               "MANDATORY": "1",
                                                               "ARCHETYPE_NODE_ID": "",
@@ -5222,17 +5236,17 @@
                                                               }
                                                             },
                                                             "fields": {
-                                                              "NAME": "data",
-                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.31/items/at0.2/items/at0.4/data",
+                                                              "NAME": "Event Series",
+                                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022",
                                                               "RM_TYPE": "HISTORY",
                                                               "MANDATORY": "1",
-                                                              "ARCHETYPE_NODE_ID": "",
+                                                              "ARCHETYPE_NODE_ID": "at0022",
                                                               "ARCHETYPE_CTX": "MedicationScreening"
                                                             },
                                                             "inputs": {
                                                               "ATTR_events": {
                                                                 "block": {
-                                                                  "type": "event",
+                                                                  "type": "point_event",
                                                                   "id": "_zF1^|HI}y~-!RC*iD+o",
                                                                   "extraState": {
                                                                     "extras": [],
@@ -5240,7 +5254,7 @@
                                                                       "data",
                                                                       "time"
                                                                     ],
-                                                                    "rmType": "EVENT",
+                                                                    "rmType": "POINT_EVENT",
                                                                     "prohibited": [],
                                                                     "slotCards": {
                                                                       "time": {
@@ -5264,11 +5278,11 @@
                                                                     }
                                                                   },
                                                                   "fields": {
-                                                                    "RM_TYPE": "EVENT",
-                                                                    "NAME": "events",
-                                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/events",
+                                                                    "RM_TYPE": "POINT_EVENT",
+                                                                    "NAME": "Any event",
+                                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023.1",
                                                                     "MANDATORY": "1",
-                                                                    "ARCHETYPE_NODE_ID": "",
+                                                                    "ARCHETYPE_NODE_ID": "at0023.1",
                                                                     "ARCHETYPE_CTX": "MedicationScreening"
                                                                   },
                                                                   "inputs": {
@@ -5288,10 +5302,10 @@
                                                                         },
                                                                         "fields": {
                                                                           "RM_TYPE": "ITEM_TREE",
-                                                                          "NAME": "data",
-                                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/events/data",
+                                                                          "NAME": "Tree",
+                                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023.1/data/at0001",
                                                                           "MANDATORY": "1",
-                                                                          "ARCHETYPE_NODE_ID": "",
+                                                                          "ARCHETYPE_NODE_ID": "at0001",
                                                                           "ARCHETYPE_CTX": "MedicationScreening"
                                                                         }
                                                                       }
@@ -5305,7 +5319,7 @@
                                                                         },
                                                                         "fields": {
                                                                           "NAME": "time",
-                                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/events/time/value",
+                                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023.1/time/value",
                                                                           "RM_TYPE": "DV_DATE_TIME",
                                                                           "MANDATORY": "1"
                                                                         },
@@ -5347,7 +5361,7 @@
                                                                   },
                                                                   "fields": {
                                                                     "NAME": "origin",
-                                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/origin/value",
+                                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/origin/value",
                                                                     "RM_TYPE": "DV_DATE_TIME",
                                                                     "MANDATORY": "1"
                                                                   },
@@ -5413,7 +5427,7 @@
                                               },
                                               "fields": {
                                                 "NAME": "Previous blood transfusion",
-                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.34",
+                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.34",
                                                 "RM_TYPE": "SECTION",
                                                 "MANDATORY": "",
                                                 "ARCHETYPE_NODE_ID": "at0.34",
@@ -5472,8 +5486,8 @@
                                                       }
                                                     },
                                                     "fields": {
-                                                      "NAME": "Encounter",
-                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.34/items/at0.2",
+                                                      "NAME": "Blood transfusion.v1",
+                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2",
                                                       "RM_TYPE": "OBSERVATION",
                                                       "MANDATORY": "",
                                                       "ARCHETYPE_NODE_ID": "at0.2",
@@ -5486,7 +5500,7 @@
                                                           "id": "o4pkrFmq7j5|F4z-=Pbb",
                                                           "fields": {
                                                             "NAME": "defaults",
-                                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.34/items/at0.2/encoding/value",
+                                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/encoding/value",
                                                             "RM_TYPE": "CODE_PHRASE"
                                                           },
                                                           "inputs": {
@@ -5509,7 +5523,7 @@
                                                           "id": "EO#rH4;[TbF6}$;w?rVa",
                                                           "fields": {
                                                             "NAME": "defaults",
-                                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.34/items/at0.2/language/value",
+                                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/language/value",
                                                             "RM_TYPE": "CODE_PHRASE"
                                                           },
                                                           "inputs": {
@@ -5540,7 +5554,7 @@
                                                           },
                                                           "fields": {
                                                             "NAME": "subject",
-                                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.34/items/at0.2/subject",
+                                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/subject",
                                                             "RM_TYPE": "PARTY_PROXY",
                                                             "MANDATORY": "1",
                                                             "ARCHETYPE_NODE_ID": "",
@@ -5608,16 +5622,16 @@
                                                           },
                                                           "fields": {
                                                             "NAME": "data",
-                                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.34/items/at0.2/data",
+                                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001",
                                                             "RM_TYPE": "HISTORY",
                                                             "MANDATORY": "1",
-                                                            "ARCHETYPE_NODE_ID": "",
+                                                            "ARCHETYPE_NODE_ID": "at0001",
                                                             "ARCHETYPE_CTX": "Blood transfusion"
                                                           },
                                                           "inputs": {
                                                             "ATTR_events": {
                                                               "block": {
-                                                                "type": "event",
+                                                                "type": "point_event",
                                                                 "id": "CdR/?zVO0/-#5$o:m-^e",
                                                                 "extraState": {
                                                                   "extras": [],
@@ -5625,7 +5639,7 @@
                                                                     "data",
                                                                     "time"
                                                                   ],
-                                                                  "rmType": "EVENT",
+                                                                  "rmType": "POINT_EVENT",
                                                                   "prohibited": [],
                                                                   "slotCards": {
                                                                     "time": {
@@ -5649,11 +5663,11 @@
                                                                   }
                                                                 },
                                                                 "fields": {
-                                                                  "RM_TYPE": "EVENT",
-                                                                  "NAME": "events",
-                                                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.34/items/at0.2/data/events",
+                                                                  "RM_TYPE": "POINT_EVENT",
+                                                                  "NAME": "Previous blood transfusion",
+                                                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/events/at0002.1",
                                                                   "MANDATORY": "1",
-                                                                  "ARCHETYPE_NODE_ID": "",
+                                                                  "ARCHETYPE_NODE_ID": "at0002.1",
                                                                   "ARCHETYPE_CTX": "Blood transfusion"
                                                                 },
                                                                 "inputs": {
@@ -5673,10 +5687,10 @@
                                                                       },
                                                                       "fields": {
                                                                         "RM_TYPE": "ITEM_TREE",
-                                                                        "NAME": "data",
-                                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.34/items/at0.2/data/events/data",
+                                                                        "NAME": "Tree",
+                                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/events/at0002.1/data/at0003",
                                                                         "MANDATORY": "1",
-                                                                        "ARCHETYPE_NODE_ID": "",
+                                                                        "ARCHETYPE_NODE_ID": "at0003",
                                                                         "ARCHETYPE_CTX": "Blood transfusion"
                                                                       }
                                                                     }
@@ -5690,7 +5704,7 @@
                                                                       },
                                                                       "fields": {
                                                                         "NAME": "time",
-                                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.34/items/at0.2/data/events/time/value",
+                                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/events/at0002.1/time/value",
                                                                         "RM_TYPE": "DV_DATE_TIME",
                                                                         "MANDATORY": "1"
                                                                       },
@@ -5732,7 +5746,7 @@
                                                                 },
                                                                 "fields": {
                                                                   "NAME": "origin",
-                                                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.34/items/at0.2/data/origin/value",
+                                                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/origin/value",
                                                                   "RM_TYPE": "DV_DATE_TIME",
                                                                   "MANDATORY": "1"
                                                                 },
@@ -5795,7 +5809,7 @@
                                                   },
                                                   "fields": {
                                                     "NAME": "Clinical assessment",
-                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.37",
+                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.37",
                                                     "RM_TYPE": "SECTION",
                                                     "MANDATORY": "",
                                                     "ARCHETYPE_NODE_ID": "at0.37",
@@ -5855,7 +5869,7 @@
                                                         },
                                                         "fields": {
                                                           "NAME": "Assessment at first visit",
-                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.37/items/at0.2",
+                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.37/items/at0.2",
                                                           "RM_TYPE": "EVALUATION",
                                                           "MANDATORY": "",
                                                           "ARCHETYPE_NODE_ID": "at0.2",
@@ -5868,7 +5882,7 @@
                                                               "id": "ppXFr_OQ#-7p-_zRBq6k",
                                                               "fields": {
                                                                 "NAME": "defaults",
-                                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.37/items/at0.2/encoding/value",
+                                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.37/items/at0.2/encoding/value",
                                                                 "RM_TYPE": "CODE_PHRASE"
                                                               },
                                                               "inputs": {
@@ -5891,7 +5905,7 @@
                                                               "id": "|Et6H3,b`/j=Z`$[m_r2",
                                                               "fields": {
                                                                 "NAME": "defaults",
-                                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.37/items/at0.2/language/value",
+                                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.37/items/at0.2/language/value",
                                                                 "RM_TYPE": "CODE_PHRASE"
                                                               },
                                                               "inputs": {
@@ -5922,7 +5936,7 @@
                                                               },
                                                               "fields": {
                                                                 "NAME": "subject",
-                                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.37/items/at0.2/subject",
+                                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.37/items/at0.2/subject",
                                                                 "RM_TYPE": "PARTY_PROXY",
                                                                 "MANDATORY": "1",
                                                                 "ARCHETYPE_NODE_ID": "",
@@ -5982,7 +5996,7 @@
                                                               "fields": {
                                                                 "RM_TYPE": "ITEM_TREE",
                                                                 "NAME": "List",
-                                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.37/items/at0.2/data/at0001",
+                                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.37/items/at0.2/data/at0001",
                                                                 "MANDATORY": "1",
                                                                 "ARCHETYPE_NODE_ID": "at0001",
                                                                 "ARCHETYPE_CTX": "ovl-clinical_synopsis-001"
@@ -6004,7 +6018,7 @@
                                                                       "NAME": "Synopsis",
                                                                       "RM_TYPE": "DV_TEXT",
                                                                       "MANDATORY": "",
-                                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.37/items/at0.2/data/at0001/items/at0002.1/value/DV_TEXT/value",
+                                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.37/items/at0.2/data/at0001/items/at0002.1/value/DV_TEXT/value",
                                                                       "ARCHETYPE_NODE_ID": "at0002.1",
                                                                       "ARCHETYPE_CTX": "ovl-clinical_synopsis-001"
                                                                     }
@@ -6043,7 +6057,7 @@
                                                       },
                                                       "fields": {
                                                         "NAME": "Clinical notes",
-                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.40",
+                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.40",
                                                         "RM_TYPE": "SECTION",
                                                         "MANDATORY": "",
                                                         "ARCHETYPE_NODE_ID": "at0.40",
@@ -6103,7 +6117,7 @@
                                                             },
                                                             "fields": {
                                                               "NAME": "Notes",
-                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.40/items/at0.2",
+                                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2",
                                                               "RM_TYPE": "OBSERVATION",
                                                               "MANDATORY": "",
                                                               "ARCHETYPE_NODE_ID": "at0.2",
@@ -6116,7 +6130,7 @@
                                                                   "id": "KQ,PA27=D6S6]6Mg0i/b",
                                                                   "fields": {
                                                                     "NAME": "defaults",
-                                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.40/items/at0.2/encoding/value",
+                                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/encoding/value",
                                                                     "RM_TYPE": "CODE_PHRASE"
                                                                   },
                                                                   "inputs": {
@@ -6139,7 +6153,7 @@
                                                                   "id": "SR,7?!U^8}6eSo[`ss7H",
                                                                   "fields": {
                                                                     "NAME": "defaults",
-                                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.40/items/at0.2/language/value",
+                                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/language/value",
                                                                     "RM_TYPE": "CODE_PHRASE"
                                                                   },
                                                                   "inputs": {
@@ -6170,7 +6184,7 @@
                                                                   },
                                                                   "fields": {
                                                                     "NAME": "subject",
-                                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.40/items/at0.2/subject",
+                                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/subject",
                                                                     "RM_TYPE": "PARTY_PROXY",
                                                                     "MANDATORY": "1",
                                                                     "ARCHETYPE_NODE_ID": "",
@@ -6238,7 +6252,7 @@
                                                                   },
                                                                   "fields": {
                                                                     "NAME": "Event Series",
-                                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.40/items/at0.2/data/at0001",
+                                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/data/at0001",
                                                                     "RM_TYPE": "HISTORY",
                                                                     "MANDATORY": "1",
                                                                     "ARCHETYPE_NODE_ID": "at0001",
@@ -6281,7 +6295,7 @@
                                                                         "fields": {
                                                                           "RM_TYPE": "POINT_EVENT",
                                                                           "NAME": "Any event",
-                                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.40/items/at0.2/data/at0001/events/at0002.1",
+                                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/data/at0001/events/at0002.1",
                                                                           "MANDATORY": "",
                                                                           "ARCHETYPE_NODE_ID": "at0002.1",
                                                                           "ARCHETYPE_CTX": "ovl-progress_note-001"
@@ -6314,7 +6328,7 @@
                                                                               "fields": {
                                                                                 "RM_TYPE": "ITEM_TREE",
                                                                                 "NAME": "Tree",
-                                                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.40/items/at0.2/data/at0001/events/at0002.1/data/at0003",
+                                                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/data/at0001/events/at0002.1/data/at0003",
                                                                                 "MANDATORY": "1",
                                                                                 "ARCHETYPE_NODE_ID": "at0003",
                                                                                 "ARCHETYPE_CTX": "ovl-progress_note-001"
@@ -6336,7 +6350,7 @@
                                                                                       "NAME": "Notes",
                                                                                       "RM_TYPE": "DV_TEXT",
                                                                                       "MANDATORY": "",
-                                                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.40/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0004.1/value/value",
+                                                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0004.1/value/DV_TEXT/value",
                                                                                       "ARCHETYPE_NODE_ID": "at0004.1",
                                                                                       "ARCHETYPE_CTX": "ovl-progress_note-001"
                                                                                     }
@@ -6354,7 +6368,7 @@
                                                                               },
                                                                               "fields": {
                                                                                 "NAME": "time",
-                                                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.40/items/at0.2/data/at0001/events/at0002.1/time/value",
+                                                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/data/at0001/events/at0002.1/time/value",
                                                                                 "RM_TYPE": "DV_DATE_TIME",
                                                                                 "MANDATORY": "1"
                                                                               },
@@ -6396,7 +6410,7 @@
                                                                         },
                                                                         "fields": {
                                                                           "NAME": "origin",
-                                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.40/items/at0.2/data/at0001/origin/value",
+                                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/data/at0001/origin/value",
                                                                           "RM_TYPE": "DV_DATE_TIME",
                                                                           "MANDATORY": "1"
                                                                         },
@@ -6458,8 +6472,8 @@
                                                             }
                                                           },
                                                           "fields": {
-                                                            "NAME": "Lifestyle Risk Factors",
-                                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10",
+                                                            "NAME": "Lifestyle risk factors",
+                                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10",
                                                             "RM_TYPE": "SECTION",
                                                             "MANDATORY": "",
                                                             "ARCHETYPE_NODE_ID": "at0.10",
@@ -6518,8 +6532,8 @@
                                                                   }
                                                                 },
                                                                 "fields": {
-                                                                  "NAME": "Former smoker",
-                                                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.1",
+                                                                  "NAME": "Tobacco smoking summary",
+                                                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.1",
                                                                   "RM_TYPE": "EVALUATION",
                                                                   "MANDATORY": "",
                                                                   "ARCHETYPE_NODE_ID": "at0005.1",
@@ -6532,7 +6546,7 @@
                                                                       "id": "=*s5nb3_1dLubc(.H9v^",
                                                                       "fields": {
                                                                         "NAME": "defaults",
-                                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.1/encoding/value",
+                                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.1/encoding/value",
                                                                         "RM_TYPE": "CODE_PHRASE"
                                                                       },
                                                                       "inputs": {
@@ -6555,7 +6569,7 @@
                                                                       "id": "S?/$++5;4O1SIcrQ5HwN",
                                                                       "fields": {
                                                                         "NAME": "defaults",
-                                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.1/language/value",
+                                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.1/language/value",
                                                                         "RM_TYPE": "CODE_PHRASE"
                                                                       },
                                                                       "inputs": {
@@ -6586,7 +6600,7 @@
                                                                       },
                                                                       "fields": {
                                                                         "NAME": "subject",
-                                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.1/subject",
+                                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.1/subject",
                                                                         "RM_TYPE": "PARTY_PROXY",
                                                                         "MANDATORY": "1",
                                                                         "ARCHETYPE_NODE_ID": "",
@@ -6636,7 +6650,7 @@
                                                                       "fields": {
                                                                         "RM_TYPE": "ITEM_TREE",
                                                                         "NAME": "Tree",
-                                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.1/data/at0001",
+                                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.1/data/at0001",
                                                                         "MANDATORY": "1",
                                                                         "ARCHETYPE_NODE_ID": "at0001",
                                                                         "ARCHETYPE_CTX": "ovl-tobacco_smoking_summary-001"
@@ -6696,8 +6710,8 @@
                                                                       }
                                                                     },
                                                                     "fields": {
-                                                                      "NAME": "Former user",
-                                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.2",
+                                                                      "NAME": "Snuff - Smokeless tobacco summary",
+                                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2",
                                                                       "RM_TYPE": "EVALUATION",
                                                                       "MANDATORY": "",
                                                                       "ARCHETYPE_NODE_ID": "at0005.2",
@@ -6710,7 +6724,7 @@
                                                                           "id": "B8{E?,}4m8gi`tYGH_SB",
                                                                           "fields": {
                                                                             "NAME": "defaults",
-                                                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.2/encoding/value",
+                                                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/encoding/value",
                                                                             "RM_TYPE": "CODE_PHRASE"
                                                                           },
                                                                           "inputs": {
@@ -6733,7 +6747,7 @@
                                                                           "id": "~Bb,M{NlquO.$xjMlnr]",
                                                                           "fields": {
                                                                             "NAME": "defaults",
-                                                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.2/language/value",
+                                                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/language/value",
                                                                             "RM_TYPE": "CODE_PHRASE"
                                                                           },
                                                                           "inputs": {
@@ -6764,7 +6778,7 @@
                                                                           },
                                                                           "fields": {
                                                                             "NAME": "subject",
-                                                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.2/subject",
+                                                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/subject",
                                                                             "RM_TYPE": "PARTY_PROXY",
                                                                             "MANDATORY": "1",
                                                                             "ARCHETYPE_NODE_ID": "",
@@ -6814,7 +6828,7 @@
                                                                           "fields": {
                                                                             "RM_TYPE": "ITEM_TREE",
                                                                             "NAME": "Tree",
-                                                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.2/data/at0001",
+                                                                            "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/data/at0001",
                                                                             "MANDATORY": "1",
                                                                             "ARCHETYPE_NODE_ID": "at0001",
                                                                             "ARCHETYPE_CTX": "ovl-smokeless_tobacco_summary-001"
@@ -6874,8 +6888,8 @@
                                                                           }
                                                                         },
                                                                         "fields": {
-                                                                          "NAME": "Former drinker",
-                                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.3",
+                                                                          "NAME": "Alcohol consumption summary",
+                                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.3",
                                                                           "RM_TYPE": "EVALUATION",
                                                                           "MANDATORY": "",
                                                                           "ARCHETYPE_NODE_ID": "at0005.3",
@@ -6888,7 +6902,7 @@
                                                                               "id": "+3}I6EtO[%.!zkW!PD8$",
                                                                               "fields": {
                                                                                 "NAME": "defaults",
-                                                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.3/encoding/value",
+                                                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.3/encoding/value",
                                                                                 "RM_TYPE": "CODE_PHRASE"
                                                                               },
                                                                               "inputs": {
@@ -6911,7 +6925,7 @@
                                                                               "id": "ewg/5t46Ga+H(+{DQMGN",
                                                                               "fields": {
                                                                                 "NAME": "defaults",
-                                                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.3/language/value",
+                                                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.3/language/value",
                                                                                 "RM_TYPE": "CODE_PHRASE"
                                                                               },
                                                                               "inputs": {
@@ -6942,7 +6956,7 @@
                                                                               },
                                                                               "fields": {
                                                                                 "NAME": "subject",
-                                                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.3/subject",
+                                                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.3/subject",
                                                                                 "RM_TYPE": "PARTY_PROXY",
                                                                                 "MANDATORY": "1",
                                                                                 "ARCHETYPE_NODE_ID": "",
@@ -6992,7 +7006,7 @@
                                                                               "fields": {
                                                                                 "RM_TYPE": "ITEM_TREE",
                                                                                 "NAME": "Tree",
-                                                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.3/data/at0001",
+                                                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.3/data/at0001",
                                                                                 "MANDATORY": "1",
                                                                                 "ARCHETYPE_NODE_ID": "at0001",
                                                                                 "ARCHETYPE_CTX": "ovl-alcohol_consumption_summary-001"
@@ -7052,8 +7066,8 @@
                                                                               }
                                                                             },
                                                                             "fields": {
-                                                                              "NAME": "Current user",
-                                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.4",
+                                                                              "NAME": "Substance use summary",
+                                                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.4",
                                                                               "RM_TYPE": "EVALUATION",
                                                                               "MANDATORY": "",
                                                                               "ARCHETYPE_NODE_ID": "at0005.4",
@@ -7066,7 +7080,7 @@
                                                                                   "id": ".ICveRp6hdrO6R~Mc)x#",
                                                                                   "fields": {
                                                                                     "NAME": "defaults",
-                                                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.4/encoding/value",
+                                                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.4/encoding/value",
                                                                                     "RM_TYPE": "CODE_PHRASE"
                                                                                   },
                                                                                   "inputs": {
@@ -7089,7 +7103,7 @@
                                                                                   "id": "HYqlpiHhOPoC})!irSjG",
                                                                                   "fields": {
                                                                                     "NAME": "defaults",
-                                                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.4/language/value",
+                                                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.4/language/value",
                                                                                     "RM_TYPE": "CODE_PHRASE"
                                                                                   },
                                                                                   "inputs": {
@@ -7120,7 +7134,7 @@
                                                                                   },
                                                                                   "fields": {
                                                                                     "NAME": "subject",
-                                                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.4/subject",
+                                                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.4/subject",
                                                                                     "RM_TYPE": "PARTY_PROXY",
                                                                                     "MANDATORY": "1",
                                                                                     "ARCHETYPE_NODE_ID": "",
@@ -7180,7 +7194,7 @@
                                                                                   "fields": {
                                                                                     "RM_TYPE": "ITEM_TREE",
                                                                                     "NAME": "Item tree",
-                                                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.4/data/at0001",
+                                                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.4/data/at0001",
                                                                                     "MANDATORY": "1",
                                                                                     "ARCHETYPE_NODE_ID": "at0001",
                                                                                     "ARCHETYPE_CTX": "ovl-substance_use_summary-001"
@@ -7202,7 +7216,7 @@
                                                                                           "NAME": "Substance name",
                                                                                           "RM_TYPE": "DV_TEXT",
                                                                                           "MANDATORY": "",
-                                                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.4/data/at0001/items/at0002.1/value/DV_TEXT/value",
+                                                                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.4/data/at0001/items/at0002.1/value/DV_TEXT/value",
                                                                                           "ARCHETYPE_NODE_ID": "at0002.1",
                                                                                           "ARCHETYPE_CTX": "ovl-substance_use_summary-001"
                                                                                         }
@@ -7264,8 +7278,8 @@
                                                                                   }
                                                                                 },
                                                                                 "fields": {
-                                                                                  "NAME": "Never",
-                                                                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.5",
+                                                                                  "NAME": "Alcohol Use Disorders Identification Test (AUDIT)",
+                                                                                  "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.5",
                                                                                   "RM_TYPE": "OBSERVATION",
                                                                                   "MANDATORY": "",
                                                                                   "ARCHETYPE_NODE_ID": "at0005.5",
@@ -7278,7 +7292,7 @@
                                                                                       "id": "I-W~I]IROSb(O2da[-w,",
                                                                                       "fields": {
                                                                                         "NAME": "defaults",
-                                                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.5/encoding/value",
+                                                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.5/encoding/value",
                                                                                         "RM_TYPE": "CODE_PHRASE"
                                                                                       },
                                                                                       "inputs": {
@@ -7301,7 +7315,7 @@
                                                                                       "id": "sYpKb;;4,3%IZ6}Bn$@H",
                                                                                       "fields": {
                                                                                         "NAME": "defaults",
-                                                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.5/language/value",
+                                                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.5/language/value",
                                                                                         "RM_TYPE": "CODE_PHRASE"
                                                                                       },
                                                                                       "inputs": {
@@ -7332,7 +7346,7 @@
                                                                                       },
                                                                                       "fields": {
                                                                                         "NAME": "subject",
-                                                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.5/subject",
+                                                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.5/subject",
                                                                                         "RM_TYPE": "PARTY_PROXY",
                                                                                         "MANDATORY": "1",
                                                                                         "ARCHETYPE_NODE_ID": "",
@@ -7400,7 +7414,7 @@
                                                                                       },
                                                                                       "fields": {
                                                                                         "NAME": "Event Series",
-                                                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.5/data/at0001",
+                                                                                        "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.5/data/at0001",
                                                                                         "RM_TYPE": "HISTORY",
                                                                                         "MANDATORY": "1",
                                                                                         "ARCHETYPE_NODE_ID": "at0001",
@@ -7443,7 +7457,7 @@
                                                                                             "fields": {
                                                                                               "RM_TYPE": "POINT_EVENT",
                                                                                               "NAME": "Any point in time",
-                                                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.5/data/at0001/events/at0002.1",
+                                                                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.5/data/at0001/events/at0002.1",
                                                                                               "MANDATORY": "",
                                                                                               "ARCHETYPE_NODE_ID": "at0002.1",
                                                                                               "ARCHETYPE_CTX": "ovl-alcohol_audit-001"
@@ -7466,7 +7480,7 @@
                                                                                                   "fields": {
                                                                                                     "RM_TYPE": "ITEM_TREE",
                                                                                                     "NAME": "Tree",
-                                                                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.5/data/at0001/events/at0002.1/data/at0003",
+                                                                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.5/data/at0001/events/at0002.1/data/at0003",
                                                                                                     "MANDATORY": "1",
                                                                                                     "ARCHETYPE_NODE_ID": "at0003",
                                                                                                     "ARCHETYPE_CTX": "ovl-alcohol_audit-001"
@@ -7482,7 +7496,7 @@
                                                                                                   },
                                                                                                   "fields": {
                                                                                                     "NAME": "time",
-                                                                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.5/data/at0001/events/at0002.1/time/value",
+                                                                                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.5/data/at0001/events/at0002.1/time/value",
                                                                                                     "RM_TYPE": "DV_DATE_TIME",
                                                                                                     "MANDATORY": "1"
                                                                                                   },
@@ -7524,7 +7538,7 @@
                                                                                             },
                                                                                             "fields": {
                                                                                               "NAME": "origin",
-                                                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.5/data/at0001/origin/value",
+                                                                                              "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.5/data/at0001/origin/value",
                                                                                               "RM_TYPE": "DV_DATE_TIME",
                                                                                               "MANDATORY": "1"
                                                                                             },
@@ -7637,7 +7651,7 @@
                   },
                   "fields": {
                     "NAME": "EVENT_CONTEXT",
-                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT",
+                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT",
                     "RM_TYPE": "EVENT_CONTEXT",
                     "MANDATORY": "",
                     "ARCHETYPE_NODE_ID": "",
@@ -7653,7 +7667,7 @@
                         },
                         "fields": {
                           "NAME": "Coded Text",
-                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/setting/value",
+                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/setting/value",
                           "RM_TYPE": "DV_CODED_TEXT",
                           "MANDATORY": ""
                         },
@@ -7717,7 +7731,7 @@
                         },
                         "fields": {
                           "NAME": "start_time",
-                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/start_time/value",
+                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/start_time/value",
                           "RM_TYPE": "DV_DATE_TIME",
                           "MANDATORY": "1"
                         },
@@ -7761,8 +7775,8 @@
                         },
                         "fields": {
                           "RM_TYPE": "ITEM_TREE",
-                          "NAME": "Follow up",
-                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/other_context/at0001",
+                          "NAME": "Tree",
+                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001",
                           "MANDATORY": "",
                           "ARCHETYPE_NODE_ID": "at0001",
                           "ARCHETYPE_CTX": ""
@@ -7793,8 +7807,8 @@
                                 }
                               },
                               "fields": {
-                                "NAME": "MVC details",
-                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2",
+                                "NAME": "Registration details",
+                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2",
                                 "RM_TYPE": "CLUSTER",
                                 "MANDATORY": "",
                                 "ARCHETYPE_NODE_ID": "at0002.2",
@@ -7817,7 +7831,7 @@
                                       "NAME": "Nationality",
                                       "RM_TYPE": "DV_TEXT",
                                       "MANDATORY": "",
-                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0003.1/value/value",
+                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0003.1/value/DV_TEXT/value",
                                       "ARCHETYPE_NODE_ID": "at0003.1",
                                       "ARCHETYPE_CTX": "ovl-registration_details-001"
                                     },
@@ -7846,199 +7860,157 @@
                                           }
                                         },
                                         "fields": {
-                                          "NAME": "Contact person",
-                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0002.1",
+                                          "NAME": "Person identifier",
+                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0004.1",
                                           "RM_TYPE": "CLUSTER",
                                           "MANDATORY": "",
-                                          "ARCHETYPE_NODE_ID": "at0002.1",
-                                          "ARCHETYPE_CTX": "ovl-organisation-001"
+                                          "ARCHETYPE_NODE_ID": "at0004.1",
+                                          "ARCHETYPE_CTX": "ovl-person-002"
                                         },
                                         "inputs": {
                                           "ATTR_items": {
                                             "block": {
                                               "type": "element",
-                                              "id": "ko!+wN1p%?^vkyh_-i7E",
+                                              "id": "{Lr%?{7o!B:uBrjPJ/CU",
                                               "extraState": {
                                                 "extras": [],
                                                 "attrs": [],
-                                                "rmType": "DV_TEXT",
+                                                "rmType": "DV_IDENTIFIER",
                                                 "prohibited": [],
                                                 "slotCards": {},
                                                 "rmCards": {}
                                               },
                                               "fields": {
-                                                "NAME": "Name",
-                                                "RM_TYPE": "DV_TEXT",
+                                                "NAME": "Identifier main data",
+                                                "RM_TYPE": "DV_IDENTIFIER",
                                                 "MANDATORY": "1",
-                                                "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0002.1/items/at0001.1/value/value",
-                                                "ARCHETYPE_NODE_ID": "at0001.1",
-                                                "ARCHETYPE_CTX": "ovl-organisation-001"
+                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0004.1/items/at0001/value/DV_IDENTIFIER/value",
+                                                "ARCHETYPE_NODE_ID": "at0001",
+                                                "ARCHETYPE_CTX": "ovl-person-002"
                                               },
                                               "inputs": {
                                                 "VALUE": {
                                                   "block": {
-                                                    "type": "dv_text",
-                                                    "id": "?Sw%|pWwO@V^3S[azGrm",
+                                                    "type": "dv_identifier",
+                                                    "id": "?e*zRX6Q7-Fa*AHawKbw",
                                                     "extraState": {
-                                                      "fields": []
+                                                      "fields": [
+                                                        "type"
+                                                      ]
                                                     },
                                                     "fields": {
-                                                      "NAME": "Text",
-                                                      "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0002.1/items/at0001.1/value/value",
-                                                      "RM_TYPE": "DV_TEXT",
+                                                      "NAME": "Identifier",
+                                                      "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0004.1/items/at0001/value/DV_IDENTIFIER/value",
+                                                      "RM_TYPE": "DV_IDENTIFIER",
                                                       "MANDATORY": ""
                                                     },
                                                     "inputs": {
-                                                      "FLD_value": {
+                                                      "FLD_id": {
                                                         "block": {
                                                           "type": "source_query",
-                                                          "id": "0%es-kXmJ0a3C-qOId5H",
+                                                          "id": "CAFD6.0SMEyI}.WmX#w`",
                                                           "fields": {
-                                                            "EXPRESSION": "$[1].Klinik",
+                                                            "EXPRESSION": "$[1].Personnummer",
                                                             "RETURN_TYPE": "string"
+                                                          }
+                                                        }
+                                                      },
+                                                      "OPTFLD_type": {
+                                                        "block": {
+                                                          "type": "text",
+                                                          "id": "PW=J7j`8JNye`E_jaIfH",
+                                                          "fields": {
+                                                            "TEXT": "1.2.752.129.2.1.3.1"
                                                           }
                                                         }
                                                       }
                                                     }
                                                   }
                                                 }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "next": {
+                                "block": {
+                                  "type": "cluster",
+                                  "id": "=]EuPIIE9FMrmer*%E,S",
+                                  "extraState": {
+                                    "extras": [],
+                                    "attrs": [
+                                      "items"
+                                    ],
+                                    "rmType": "CLUSTER",
+                                    "prohibited": [],
+                                    "slotCards": {
+                                      "items": {
+                                        "min": 0,
+                                        "max": null
+                                      }
+                                    },
+                                    "rmCards": {
+                                      "items": {
+                                        "min": 1,
+                                        "max": null
+                                      }
+                                    }
+                                  },
+                                  "fields": {
+                                    "NAME": "Care unit",
+                                    "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.3",
+                                    "RM_TYPE": "CLUSTER",
+                                    "MANDATORY": "",
+                                    "ARCHETYPE_NODE_ID": "at0002.3",
+                                    "ARCHETYPE_CTX": "ovl-care_unit-002"
+                                  },
+                                  "inputs": {
+                                    "ATTR_items": {
+                                      "block": {
+                                        "type": "element",
+                                        "id": "ko!+wN1p%?^vkyh_-i7E",
+                                        "extraState": {
+                                          "extras": [],
+                                          "attrs": [],
+                                          "rmType": "DV_TEXT",
+                                          "prohibited": [],
+                                          "slotCards": {},
+                                          "rmCards": {}
+                                        },
+                                        "fields": {
+                                          "NAME": "Name",
+                                          "RM_TYPE": "DV_TEXT",
+                                          "MANDATORY": "1",
+                                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.3/items/at0001.1/value/DV_TEXT/value",
+                                          "ARCHETYPE_NODE_ID": "at0001.1",
+                                          "ARCHETYPE_CTX": "ovl-care_unit-002"
+                                        },
+                                        "inputs": {
+                                          "VALUE": {
+                                            "block": {
+                                              "type": "dv_text",
+                                              "id": "?Sw%|pWwO@V^3S[azGrm",
+                                              "extraState": {
+                                                "fields": []
                                               },
-                                              "next": {
-                                                "block": {
-                                                  "type": "element",
-                                                  "id": "___l-#g|(k6G6n?O-O0:",
-                                                  "extraState": {
-                                                    "extras": [],
-                                                    "attrs": [],
-                                                    "rmType": "DV_IDENTIFIER",
-                                                    "prohibited": [],
-                                                    "slotCards": {},
-                                                    "rmCards": {}
-                                                  },
-                                                  "fields": {
-                                                    "NAME": "Organisational number",
-                                                    "RM_TYPE": "DV_IDENTIFIER",
-                                                    "MANDATORY": "1",
-                                                    "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0002.1/items/at0003.2/value/DV_IDENTIFIER/value",
-                                                    "ARCHETYPE_NODE_ID": "at0003.2",
-                                                    "ARCHETYPE_CTX": "ovl-organisation-001"
-                                                  },
-                                                  "inputs": {
-                                                    "VALUE": {
-                                                      "block": {
-                                                        "type": "dv_identifier",
-                                                        "id": "|u_A91CgV4D`6mM;nG5A",
-                                                        "extraState": {
-                                                          "fields": []
-                                                        },
-                                                        "fields": {
-                                                          "NAME": "Identifier",
-                                                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0002.1/items/at0003.2/value/DV_IDENTIFIER/value",
-                                                          "RM_TYPE": "DV_IDENTIFIER",
-                                                          "MANDATORY": ""
-                                                        }
-                                                      }
-                                                    }
-                                                  },
-                                                  "next": {
-                                                    "block": {
-                                                      "type": "element",
-                                                      "id": "{Lr%?{7o!B:uBrjPJ/CU",
-                                                      "extraState": {
-                                                        "extras": [],
-                                                        "attrs": [],
-                                                        "rmType": "DV_IDENTIFIER",
-                                                        "prohibited": [],
-                                                        "slotCards": {},
-                                                        "rmCards": {}
-                                                      },
-                                                      "fields": {
-                                                        "NAME": "Identifier",
-                                                        "RM_TYPE": "DV_IDENTIFIER",
-                                                        "MANDATORY": "",
-                                                        "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0002.1/items/at0003.1/value/DV_IDENTIFIER/value",
-                                                        "ARCHETYPE_NODE_ID": "at0003.1",
-                                                        "ARCHETYPE_CTX": "ovl-organisation-001"
-                                                      },
-                                                      "inputs": {
-                                                        "VALUE": {
-                                                          "block": {
-                                                            "type": "dv_identifier",
-                                                            "id": "?e*zRX6Q7-Fa*AHawKbw",
-                                                            "extraState": {
-                                                              "fields": [
-                                                                "type"
-                                                              ]
-                                                            },
-                                                            "fields": {
-                                                              "NAME": "Identifier",
-                                                              "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0002.1/items/at0003.1/value/DV_IDENTIFIER/value",
-                                                              "RM_TYPE": "DV_IDENTIFIER",
-                                                              "MANDATORY": ""
-                                                            },
-                                                            "inputs": {
-                                                              "FLD_id": {
-                                                                "block": {
-                                                                  "type": "source_query",
-                                                                  "id": "CAFD6.0SMEyI}.WmX#w`",
-                                                                  "fields": {
-                                                                    "EXPRESSION": "$[1].Personnummer",
-                                                                    "RETURN_TYPE": "string"
-                                                                  }
-                                                                }
-                                                              },
-                                                              "OPTFLD_type": {
-                                                                "block": {
-                                                                  "type": "text",
-                                                                  "id": "PW=J7j`8JNye`E_jaIfH",
-                                                                  "fields": {
-                                                                    "TEXT": "1.2.752.129.2.1.3.1"
-                                                                  }
-                                                                }
-                                                              }
-                                                            }
-                                                          }
-                                                        }
-                                                      },
-                                                      "next": {
-                                                        "block": {
-                                                          "type": "element",
-                                                          "id": ";-@~h{+Q8N)Q6L#]4Duw",
-                                                          "extraState": {
-                                                            "extras": [],
-                                                            "attrs": [],
-                                                            "rmType": "DV_CODED_TEXT",
-                                                            "prohibited": [],
-                                                            "slotCards": {},
-                                                            "rmCards": {}
-                                                          },
-                                                          "fields": {
-                                                            "NAME": "Role",
-                                                            "RM_TYPE": "DV_CODED_TEXT",
-                                                            "MANDATORY": "1",
-                                                            "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0002.1/items/at0004.1/value/DV_CODED_TEXT/value",
-                                                            "ARCHETYPE_NODE_ID": "at0004.1",
-                                                            "ARCHETYPE_CTX": "ovl-organisation-001"
-                                                          },
-                                                          "inputs": {
-                                                            "VALUE": {
-                                                              "block": {
-                                                                "type": "dv_coded_text",
-                                                                "id": "+;#%I3,Z!flD!h*iELRA",
-                                                                "extraState": {
-                                                                  "fields": []
-                                                                },
-                                                                "fields": {
-                                                                  "NAME": "Coded Text",
-                                                                  "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0002.1/items/at0004.1/value/DV_CODED_TEXT/value",
-                                                                  "RM_TYPE": "DV_CODED_TEXT",
-                                                                  "MANDATORY": ""
-                                                                }
-                                                              }
-                                                            }
-                                                          }
-                                                        }
-                                                      }
+                                              "fields": {
+                                                "NAME": "Text",
+                                                "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.3/items/at0001.1/value/DV_TEXT/value",
+                                                "RM_TYPE": "DV_TEXT",
+                                                "MANDATORY": ""
+                                              },
+                                              "inputs": {
+                                                "FLD_value": {
+                                                  "block": {
+                                                    "type": "source_query",
+                                                    "id": "0%es-kXmJ0a3C-qOId5H",
+                                                    "fields": {
+                                                      "EXPRESSION": "$[1].Klinik",
+                                                      "RETURN_TYPE": "string"
                                                     }
                                                   }
                                                 }
@@ -8074,7 +8046,7 @@
                         },
                         "fields": {
                           "NAME": "health_care_facility",
-                          "SLOT_ID": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/health_care_facility",
+                          "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/health_care_facility",
                           "RM_TYPE": "PARTY_IDENTIFIED",
                           "MANDATORY": "",
                           "ARCHETYPE_NODE_ID": "",

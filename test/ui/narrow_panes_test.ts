@@ -101,6 +101,7 @@ async function openApp(
   await page.addInitScript((saved) => {
     const clear = [
       "layout-main-panes-v3",
+      "layout-main-panes-v3:stacked",
       "layout-source-sections",
       "layout-mapping-sections-v2",
       "layout-source-slid-away-v1",
@@ -125,7 +126,36 @@ async function openApp(
 async function exercise(browser: Browser, engine: string): Promise<void> {
   const page = await openApp(browser, 768, 1024);
   try {
-    assertStackedUsable(`${engine} 768x1024`, await layout(page));
+    const initial = await layout(page);
+    assertStackedUsable(`${engine} 768x1024`, initial);
+    assert(initial.source.h >= 500, `${engine} source default height is generous (${initial.source.h}px)`);
+    assert(initial.mapping.h >= 600, `${engine} mapping default height is generous (${initial.mapping.h}px)`);
+    assert(initial.output.h >= 520, `${engine} output default height is generous (${initial.output.h}px)`);
+
+    // Dragging the stacked bottom handle resizes Source pane independently.
+    const handle = page.locator('#source-pane > .stacked-resize-handle');
+    await handle.waitFor({ state: "visible" });
+    const hBox = await handle.boundingBox();
+    assert(hBox && hBox.height >= 12, `${engine} stacked handle is touch-sized`);
+    await page.mouse.move(hBox.x + hBox.width / 2, hBox.y + hBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(hBox.x + hBox.width / 2, hBox.y + hBox.height / 2 + 120, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+    const resized = await layout(page);
+    assert(
+      resized.source.h >= initial.source.h + 90,
+      `${engine} stacked drag grew Source (${initial.source.h}px -> ${resized.source.h}px)`,
+    );
+    assertEquals(
+      resized.mapping.h,
+      initial.mapping.h,
+      `${engine} resizing Source does not shrink Mapping pane`,
+    );
+    // Reset Source pane height via Home key so subsequent assertions measure default bounds.
+    await handle.focus();
+    await page.keyboard.press("Home");
+    await page.waitForTimeout(100);
 
     await page.evaluate(() => {
       document.getElementById("output-pane")?.scrollIntoView({ block: "start" });

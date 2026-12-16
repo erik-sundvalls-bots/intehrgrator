@@ -6,6 +6,8 @@
  * serialization JSON (`ProjectBundle.mapping.blocklyState`).
  */
 
+import { termSetById } from "./openehr_term_catalog.ts";
+
 export const SLICE_NODE_THRESHOLD = 70;
 export const TREEMAP_AUTO_THRESHOLD = 400;
 
@@ -84,6 +86,8 @@ export interface IndexedBlockNode {
   archetypeNodeId: string;
   mandatory: boolean;
   valueRmType: string;
+  /** Original template datatype on ELEMENT (`VALUE_RM_TYPE`), e.g. `DV_TEXT` even when specialized to `DV_CODED_TEXT`. */
+  templateValueRmType?: string;
   parentId: string | null;
   parentInput: string | null;
   children: string[];
@@ -1162,7 +1166,15 @@ export function indexDocument(
       const slotId = String(fields.ELEMENT_SLOT_ID ?? fields.SLOT_ID ?? "");
       const archetypeNodeId = String(fields.ARCHETYPE_NODE_ID ?? "");
       const mandatory = String(fields.MANDATORY ?? "") === "1";
-      const valueRmType = String(fields.VALUE_RM_TYPE ?? "");
+      const templateValueRmType = String(fields.VALUE_RM_TYPE ?? "");
+      const connectedValueShell = block.type === "element" ? block.inputs?.VALUE?.block : undefined;
+      const actualShellRmType = connectedValueShell?.type?.startsWith("dv_")
+        ? String(
+          connectedValueShell.fields?.RM_TYPE ??
+            connectedValueShell.type.toUpperCase(),
+        )
+        : "";
+      const valueRmType = actualShellRmType || templateValueRmType;
       let label = deriveLabel(block, rmType);
       let controlSummary = "";
       if (block.type === "for_each_list") {
@@ -1195,6 +1207,7 @@ export function indexDocument(
         archetypeNodeId,
         mandatory,
         valueRmType,
+        ...(templateValueRmType ? { templateValueRmType } : {}),
         parentId,
         parentInput,
         children: [],
@@ -1221,7 +1234,25 @@ export function indexDocument(
 
       if (block.type === "element") {
         isLeafBlock = true;
-        const analysis = analyzeValueSubtree(block.inputs?.VALUE?.block, varNamesById);
+        let analysis = analyzeValueSubtree(block.inputs?.VALUE?.block, varNamesById);
+        if (!analysis.mapped && block.inputs?.OPT_null_flavour?.block) {
+          const nfSub = analyzeValueSubtree(block.inputs.OPT_null_flavour.block, varNamesById);
+          if (nfSub.mapped) {
+            const nfCode = nfSub.summary.trim();
+            const rubric = termSetById("openehr:null_flavours")?.codes.find((c) => c.code === nfCode)?.rubric;
+            const nfLabel = rubric ? `∅ ${rubric} (${nfCode})` : `∅ ${nfCode}`;
+            const nrSub = block.inputs?.OPT_null_reason?.block
+              ? analyzeValueSubtree(block.inputs.OPT_null_reason.block, varNamesById)
+              : null;
+            const reasonText = nrSub?.mapped && nrSub.summary
+              ? nrSub.summary.replace(/^"|"$/g, "")
+              : "";
+            analysis = {
+              ...nfSub,
+              summary: reasonText ? `${nfLabel} — ${reasonText}` : nfLabel,
+            };
+          }
+        }
         applyLeafAnalysisToNode(
           node,
           analysis,

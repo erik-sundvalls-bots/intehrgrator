@@ -29,6 +29,8 @@ export interface TreemapDatum {
   label: string;
   rmType: string;
   valueRmType: string;
+  /** Original template value RM type (e.g. `DV_TEXT` even when specialized to `DV_CODED_TEXT`). */
+  templateValueRmType?: string;
   slotId: string;
   archetypeNodeId: string;
   mandatory: boolean;
@@ -43,15 +45,37 @@ export interface TreemapDatum {
   aiAuthor?: string;
   hasLoop?: boolean;
   hasCondition?: boolean;
+  /** Similarity percentage (0–99) when matched by in-browser Semantic/Hybrid search (#399). */
+  semanticScorePct?: number;
+  /** Owning attribute name on the parent block (e.g. `protocol`, `state`, `other_context`, `items`). */
+  containingAttribute?: string;
+  /** True when this is a non-leaf structural container (e.g. empty `ITEM_TREE` / `ITEM_LIST` / `CLUSTER`) with 0 children. */
+  isEmptyContainer?: boolean;
   subtreeBlockCount: number;
   isLeaf: boolean;
   isGhost: boolean;
   children: TreemapDatum[];
 }
 
+export type TreemapSearchSort = "relevance" | "document";
+
+export interface TreemapSearchHit {
+  id: string;
+  label: string;
+  slotId: string;
+  /** Unified 0–100 relevance score for sorting (exact lexical > substring > semantic %). */
+  relevanceScore: number;
+  semanticScorePct?: number;
+  documentOrder: number;
+}
+
 export interface TreemapFilterOptions {
   query?: string;
   statusFilter?: TreemapStatusFilter;
+  /** Search strategy when `query` is non-empty (default `"lexical"`). */
+  searchMode?: "lexical" | "semantic" | "hybrid";
+  /** Map of node id (or slotId) → similarity % from EmbeddingGemma semantic search (#399). */
+  semanticScores?: ReadonlyMap<string, number>;
 }
 
 export interface BuildTreemapOptions {
@@ -75,6 +99,50 @@ const TRANSPARENT_WRAPPERS = new Set([
   "ITEM_TABLE",
   "ACTIVITY",
 ]);
+
+/** Generic wire/RM labels that benefit from containing-attribute framing (`protocol`, `state`, `other_context`). */
+const GENERIC_CONTAINER_LABELS = new Set([
+  "tree",
+  "list",
+  "items",
+  "item_tree",
+  "item tree",
+  "item_list",
+  "item list",
+  "item_single",
+  "item single",
+  "item_table",
+  "item table",
+  "structure",
+  "state",
+  "protocol",
+  "data",
+  "cluster",
+  "event_context",
+  "history",
+]);
+
+export function isGenericContainerLabel(label: string): boolean {
+  return GENERIC_CONTAINER_LABELS.has(label.trim().toLowerCase());
+}
+
+/**
+ * Format a Treemap tile's concise display title. For generic empty containers
+ * (e.g. `List` under `ATTR_state`, `Tree` under `ATTR_other_context`), frame the
+ * tile with its containing attribute so two sibling `List` slots (`state` vs
+ * `protocol`) are immediately distinguishable.
+ */
+export function treemapTileDisplayLabel(datum: Pick<TreemapDatum, "label" | "containingAttribute" | "isEmptyContainer">): string {
+  const attr = datum.containingAttribute?.trim();
+  if (attr && (datum.isEmptyContainer || isGenericContainerLabel(datum.label))) {
+    const normAttr = attr.toLowerCase().replace(/[_-]+/g, " ");
+    const normLabel = datum.label.trim().toLowerCase().replace(/[_-]+/g, " ");
+    if (normAttr && normAttr !== normLabel && isGenericContainerLabel(datum.label)) {
+      return attr;
+    }
+  }
+  return datum.label;
+}
 
 export function isControlFlowRmType(rmType: string): boolean {
   return rmType === "FOR_EACH_LIST" || rmType === "INCLUDE_WHEN";
@@ -111,13 +179,20 @@ function nodeToDatum(
   }
 
   const isControlFlow = isControlFlowRmType(node.rmType);
-  const isLeaf = !isControlFlow && (isLeafNodeType(node.type) || childData.length === 0);
+  const isValueLeaf = isLeafNodeType(node.type);
+  const isEmptyContainer = !isControlFlow && !isValueLeaf && childData.length === 0;
+  const isLeaf = !isControlFlow && (isValueLeaf || childData.length === 0);
+  const containingAttribute = node.parentInput
+    ? node.parentInput.replace(/^ATTR_/i, "")
+    : undefined;
+
   return [
     {
       id: node.id,
       label: node.label,
       rmType: node.rmType,
       valueRmType: node.valueRmType,
+      ...(node.templateValueRmType ? { templateValueRmType: node.templateValueRmType } : {}),
       slotId: node.slotId,
       archetypeNodeId: node.archetypeNodeId,
       mandatory: node.mandatory,
@@ -128,6 +203,8 @@ function nodeToDatum(
       ...(isControlFlow ? { isControlFlow: true } : {}),
       ...(node.rmType === "FOR_EACH_LIST" ? { hasLoop: true } : {}),
       ...(node.rmType === "INCLUDE_WHEN" ? { hasCondition: true } : {}),
+      ...(containingAttribute ? { containingAttribute } : {}),
+      ...(isEmptyContainer ? { isEmptyContainer: true } : {}),
       hasAiDraft: node.hasAiDraft,
       aiConfidence: node.aiConfidence,
       aiNote: node.aiNote,
@@ -212,9 +289,22 @@ function buildGhostFromSkeleton(
 
 function matchesQuery(datum: TreemapDatum, q: string): boolean {
   if (!q) return true;
-  const hay = `${datum.label} ${datum.rmType} ${datum.archetypeNodeId} ${datum.slotId} ${datum.mappingSummary}`
+  const hay = `${datum.label} ${datum.containingAttribute ?? ""} ${datum.rmType} ${datum.archetypeNodeId} ${datum.slotId} ${datum.mappingSummary}`
     .toLowerCase();
   return hay.includes(q);
+}
+
+function lexicalRelevanceScore(datum: TreemapDatum, q: string): number {
+  if (!q) return 0;
+  const disp = treemapTileDisplayLabel(datum).toLowerCase();
+  const lbl = datum.label.toLowerCase();
+  const attr = (datum.containingAttribute ?? "").toLowerCase();
+  if (lbl === q || disp === q || attr === q) return 100;
+  if (lbl.startsWith(q) || disp.startsWith(q)) return 92;
+  if (lbl.includes(q) || disp.includes(q) || attr.includes(q)) return 84;
+  if (datum.mappingSummary.toLowerCase().includes(q)) return 76;
+  if (matchesQuery(datum, q)) return 68;
+  return 0;
 }
 
 function matchesStatus(datum: TreemapDatum, filter: TreemapStatusFilter): boolean {
@@ -239,10 +329,27 @@ export function filterTreemapTree(
 ): TreemapDatum | null {
   const q = (options?.query ?? "").trim().toLowerCase();
   const statusFilter = options?.statusFilter ?? "all";
+  const searchMode = options?.searchMode ?? "lexical";
+  const semanticScores = options?.semanticScores;
+  const hasSemanticMap = Boolean(semanticScores && semanticScores.size > 0);
   if (!q && statusFilter === "all") return root;
 
+  const semanticScoreOf = (node: TreemapDatum): number | undefined => {
+    if (!semanticScores) return undefined;
+    return semanticScores.get(node.id) ?? (node.slotId ? semanticScores.get(node.slotId) : undefined);
+  };
+
   function prune(node: TreemapDatum, isRoot: boolean): TreemapDatum | null {
-    const selfMatchesQuery = matchesQuery(node, q);
+    const semScore = q ? semanticScoreOf(node) : undefined;
+    const lexMatch = matchesQuery(node, q);
+    const semMatch = typeof semScore === "number";
+    const selfMatchesQuery = !q
+      ? true
+      : searchMode === "semantic"
+      ? (hasSemanticMap ? semMatch : lexMatch)
+      : searchMode === "hybrid"
+      ? (lexMatch || semMatch)
+      : lexMatch;
     const selfMatchesStatus = matchesStatus(node, statusFilter);
 
     // When filtering by `ƒx Logic` with no text query, keep a matched loop/guard
@@ -257,19 +364,85 @@ export function filterTreemapTree(
       if (kept) filteredChildren.push(kept);
     }
 
+    const decorated = typeof semScore === "number"
+      ? { ...node, semanticScorePct: semScore }
+      : node;
+
     if (isRoot) {
-      return { ...node, children: filteredChildren };
+      return { ...decorated, children: filteredChildren };
     }
     if (filteredChildren.length > 0) {
-      return { ...node, children: filteredChildren };
+      return { ...decorated, children: filteredChildren };
     }
     if (selfMatchesQuery && selfMatchesStatus) {
-      return { ...node, children: [] };
+      return { ...decorated, children: [] };
     }
     return null;
   }
 
   return prune(root, true);
+}
+
+/**
+ * Collect ordered search hits from a (filtered) Treemap tree for prev/next
+ * stepping in either Document order or Relevance order (best on top).
+ */
+export function collectTreemapSearchHits(
+  root: TreemapDatum | null,
+  options?: TreemapFilterOptions & { sort?: TreemapSearchSort },
+): TreemapSearchHit[] {
+  const q = (options?.query ?? "").trim().toLowerCase();
+  if (!root || !q) return [];
+  const searchMode = options?.searchMode ?? "lexical";
+  const semanticScores = options?.semanticScores;
+  const hasSemanticMap = Boolean(semanticScores && semanticScores.size > 0);
+  const sort = options?.sort ?? "relevance";
+
+  const hits: TreemapSearchHit[] = [];
+  let order = 0;
+
+  const visit = (node: TreemapDatum, isRoot: boolean) => {
+    if (!isRoot) {
+      const semScore = node.semanticScorePct ??
+        semanticScores?.get(node.id) ??
+        (node.slotId ? semanticScores?.get(node.slotId) : undefined);
+      const lexScore = lexicalRelevanceScore(node, q);
+      const semMatch = typeof semScore === "number";
+      const lexMatch = lexScore > 0;
+      const matched = searchMode === "semantic"
+        ? (hasSemanticMap ? semMatch : lexMatch)
+        : searchMode === "hybrid"
+        ? (lexMatch || semMatch)
+        : lexMatch;
+      if (matched) {
+        let relevanceScore = lexScore;
+        if (searchMode === "semantic" && semMatch) {
+          relevanceScore = semScore;
+        } else if (semMatch && lexMatch) {
+          relevanceScore = Math.min(100, Math.max(lexScore, semScore) + 6);
+        } else if (semMatch) {
+          relevanceScore = semScore;
+        }
+        hits.push({
+          id: node.id,
+          label: treemapTileDisplayLabel(node),
+          slotId: node.slotId,
+          relevanceScore,
+          semanticScorePct: semScore,
+          documentOrder: order++,
+        });
+      }
+    }
+    for (const child of node.children) visit(child, false);
+  };
+
+  visit(root, true);
+  if (sort === "relevance") {
+    hits.sort((a, b) =>
+      b.relevanceScore - a.relevanceScore || a.documentOrder - b.documentOrder
+    );
+  }
+  return hits;
 }
 
 /**
@@ -653,7 +826,7 @@ export function computeCascadedTreemapLayout(
   const maxDepth = options?.maxDepth ?? Infinity;
   const P = options?.cascadeOffset ?? CASCADE_OFFSET;
   const g = options?.gap ?? 3;
-  const leafMax = options?.leafMaxWidth ?? 220;
+  const leafMax = options?.leafMaxWidth ?? 260;
   const collapsedIds = options?.collapsedIds;
   const outerLayout: TreemapOuterLayout = options?.outerLayout ?? "columns";
   const openEhrTree = isOpenEhrRmType(rootDatum.rmType);
@@ -676,6 +849,8 @@ export function computeCascadedTreemapLayout(
     // on XML/JSON Schema targets, order matters at every level.
     const showOrder = !datum.isGhost && siblingCount > 1 && (!openEhrTree || depth === 1);
     const orderExtra = showOrder ? (siblingIndex >= 10 ? 18 : 14) : 0;
+    const displayLabel = treemapTileDisplayLabel(datum);
+    const pieExtra = typeof datum.semanticScorePct === "number" ? 16 : 0;
 
     if (isCollapsed) {
       const done = datum.counts.mappedLeaves + datum.counts.aiDraftLeaves;
@@ -684,7 +859,7 @@ export function computeCascadedTreemapLayout(
         maxAvailW,
         Math.max(
           64,
-          estimateTextWidth(datum.label, 10.5, true) + 34 + orderExtra +
+          estimateTextWidth(displayLabel, 10.5, true) + 34 + orderExtra + pieExtra +
             (badge ? estimateTextWidth(badge, 9.5, true) + 14 : 0),
         ),
       );
@@ -709,9 +884,14 @@ export function computeCascadedTreemapLayout(
     if (!hasKids) {
       const sub = datum.mappingSummary;
       const logicExtra = datum.logicKind ? 18 : 0;
-      const labelW = estimateTextWidth(datum.label, 10, true) + 30 + orderExtra + logicExtra;
+      const emojiExtra = openEhrTree && (datum.isEmptyContainer || Boolean(datum.valueRmType))
+        ? 20
+        : 0;
+      const aiAuthorExtra = datum.aiAuthor ? 22 : 0;
+      const labelW = estimateTextWidth(displayLabel, 10, true) + 32 + orderExtra + logicExtra +
+        emojiExtra + pieExtra + aiAuthorExtra;
       const subW = sub ? estimateTextWidth(sub, 9.5, false) + 16 : 0;
-      const w = Math.min(leafMax, Math.min(maxAvailW, Math.max(52, labelW, subW)));
+      const w = Math.min(leafMax, Math.min(maxAvailW, Math.max(58, labelW, subW)));
       const h = sub ? 29 : 19;
       return {
         datum,

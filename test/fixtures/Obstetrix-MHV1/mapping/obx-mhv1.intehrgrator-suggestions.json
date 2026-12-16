@@ -3,16 +3,16 @@
   "version": "2",
   "target": {
     "format": "openehr-template",
-    "targetId": "openEHR-EHR-COMPOSITION.t_encounter.v1"
+    "targetId": "MHV1- Prenatal visit.encounter.v1"
   },
   "suggestions": [
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//category/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//category/DV_CODED_TEXT/value",
       "block": { "type": "text", "fields": { "TEXT": "event" } },
       "note": "openEHR composition category event (433)."
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/start_time/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/start_time/value",
       "block": {
         "type": "source_query",
         "fields": { "EXPRESSION": "$[1].RegTid" }
@@ -20,7 +20,7 @@
       "note": "Enrolment visit timestamp (source over defaults). Date-only InskrDatum is $[1].InskrDatum."
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/setting/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/setting/value",
       "block": {
         "type": "maps_create_with",
         "extraState": { "itemCount": 3 },
@@ -33,7 +33,7 @@
       }
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//composer",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//composer",
       "block": {
         "type": "maps_create_with",
         "extraState": { "itemCount": 3 },
@@ -47,7 +47,7 @@
       "note": "MVC unit name plus midwife staff id from the MHV1 row."
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0002.1/items/at0003.1/value/DV_IDENTIFIER/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0004.1/items/at0001/value/DV_IDENTIFIER/value",
       "block": {
         "type": "maps_create_with",
         "extraState": { "itemCount": 2 },
@@ -60,23 +60,23 @@
       "note": "Swedish personnummer. Source tree path is $[1].Personnummer (1-based array row)."
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0002.1/items/at0001.1/value/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.3/items/at0001.1/value/DV_TEXT/value",
       "block": {
         "type": "source_query",
         "fields": { "EXPRESSION": "$[1].Klinik" }
       },
-      "note": "Mandatory contact-person Name; MVC clinic from the row."
+      "note": "Mandatory Care unit Name; MVC clinic from the row."
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.2/items/at0.2/data/at0001/items/at0002.1/value/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.2/data/at0001/items/at0002.1/value/DV_DATE/value",
       "block": {
         "type": "source_query",
         "fields": { "EXPRESSION": "$[1].SenastMens" }
       },
-      "note": "LMP (SenastMens). Slot is DV_TEXT."
+      "note": "LMP (SenastMens). Slot is DV_DATE."
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0003.1/value/DV_DATE_TIME/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0003.1/value/DV_DATE_TIME/value",
       "block": {
         "type": "source_query",
         "fields": { "EXPRESSION": "$[1].BerakForSM" }
@@ -84,15 +84,15 @@
       "note": "EDD by LMP/cycle (BerakForSM)."
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0004.1/value/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0004.1/value/DV_DATE_TIME/value",
       "block": {
         "type": "source_query",
         "fields": { "EXPRESSION": "$[1].BerakForSM" }
       },
-      "note": "EDD by cycle as text."
+      "note": "EDD by cycle as DV_DATE_TIME."
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/data/at0001.1/items/at0004.1/value/DV_QUANTITY/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/data/at0001.1/items/at0004.1/value/DV_QUANTITY/value",
       "block": {
         "type": "maps_create_with",
         "extraState": { "itemCount": 2 },
@@ -104,7 +104,7 @@
       }
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/time/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/time/value",
       "block": {
         "type": "source_query",
         "fields": { "EXPRESSION": "$[1].InskrDatum" }
@@ -112,7 +112,7 @@
       "note": "Weight observation time from enrolment date."
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.1/data/at0001/items/at0029/items/at0064.1/items/at0081.1/value/DV_TEXT/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.1/data/at0001/items/at0029/items/at0064.1/items/at0081.1/value/DV_TEXT/value",
       "block": {
         "type": "logic_ternary",
         "inputs": {
@@ -150,7 +150,7 @@
       "note": "Tobacco 3 months before: prefer *_Text, Decision table 1/2/3 as fallback."
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.1/data/at0001/items/at0029/items/at0064.2/items/at0081.2/value/DV_TEXT/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.1/data/at0001/items/at0029/items/at0064.2/items/at0081.2/value/DV_TEXT/value",
       "block": {
         "type": "logic_ternary",
         "inputs": {
@@ -188,11 +188,11 @@
       "note": "Tobacco at enrolment: prefer Tobak_vid_inskr."
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0098.1/value/DV_TEXT/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0098.1/value/DV_TEXT/value",
       "block": { "type": "text", "fields": { "TEXT": "Snus" } }
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0064.1/items/at0081.1/value/DV_TEXT/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0064.1/items/at0081.1/value/DV_TEXT/value",
       "block": {
         "type": "decision_table",
         "fields": { "NAME": "lifestyle_code", "OUTPUT": "snus" },
@@ -212,7 +212,7 @@
       "note": "No Snus *_Text field in the export; Decision table only."
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0064.2/items/at0081.2/value/DV_TEXT/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0064.2/items/at0081.2/value/DV_TEXT/value",
       "block": {
         "type": "decision_table",
         "fields": { "NAME": "lifestyle_code", "OUTPUT": "snus" },
@@ -231,7 +231,7 @@
       }
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.3/data/at0001/items/at0064.1/items/at0081.1/value/DV_TEXT/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.3/data/at0001/items/at0064.1/items/at0081.1/value/DV_TEXT/value",
       "block": {
         "type": "logic_ternary",
         "inputs": {
@@ -269,7 +269,7 @@
       "note": "Alcohol 3 months before: prefer Alkohol_3_man_fore_grav."
     },
     {
-      "slotId": "openEHR-EHR-COMPOSITION.t_encounter.v1//content/at0.10/items/at0005.3/data/at0001/items/at0064.2/items/at0081.2/value/DV_TEXT/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.3/data/at0001/items/at0064.2/items/at0081.2/value/DV_TEXT/value",
       "block": {
         "type": "logic_ternary",
         "inputs": {

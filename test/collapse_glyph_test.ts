@@ -1,26 +1,20 @@
 /**
- * Scaffolded get-defaults lookups start collapsed, and the corner glyph
- * matches the block context-menu glyph. Toggling keeps the lookup connected.
+ * Scaffolded get-defaults lookups start collapsed, and Blockly's block
+ * context-menu shortcuts work against the currently selected block while
+ * respecting preconditions and editable-input focus.
  */
 import { assert, assertEquals, assertFalse } from "@std/assert";
 import { join } from "@std/path";
 import { Blockly } from "@intehrgrator/blockly/blockly_core.ts";
-import { registerMapBlocks } from "@intehrgrator/blockly/blocks/map_blocks.ts";
+import { createMapsGetBlock, registerMapBlocks } from "@intehrgrator/blockly/blocks/map_blocks.ts";
 import { registerRmBlocks } from "@intehrgrator/blockly/blocks/rm_blocks.ts";
-import { createMapsGetBlock } from "@intehrgrator/blockly/blocks/map_blocks.ts";
 import {
-  blockOffersCollapse,
-  collapseButtonBox,
-  collapseGlyph,
-  collapseMenuText,
-  COLLAPSE_BUTTON_PX,
-  COLLAPSE_GLYPH_COLLAPSED,
-  COLLAPSE_GLYPH_EXPANDED,
-  glyphOverlapsAny,
-  glyphOverlapsCog,
-  syncCollapseGlyph,
-  visibleBlockSize,
-} from "@intehrgrator/blockly/collapse_glyph.ts";
+  BLOCK_MENU_SHORTCUTS,
+  formatMenuWithShortcut,
+  isEditableEventTarget,
+  matchBlockMenuShortcut,
+  menuOptionLabelText,
+} from "@intehrgrator/blockly/block_menu_shortcuts.ts";
 import { loadSkeletonIntoWorkspace } from "@intehrgrator/blockly/skeleton_loader.ts";
 import { generateSkeleton } from "@intehrgrator/core/skeleton/generate_skeleton.ts";
 import { createEmptyModel } from "@intehrgrator/core/mapping_model/mod.ts";
@@ -79,123 +73,54 @@ Deno.test("a get lookup for another map is not forced collapsed", () => {
   workspace.dispose();
 });
 
-Deno.test("collapse menu text uses the same glyph as the block corner", () => {
-  assertEquals(collapseGlyph(false), COLLAPSE_GLYPH_EXPANDED);
-  assertEquals(collapseGlyph(true), COLLAPSE_GLYPH_COLLAPSED);
-  assertEquals(collapseMenuText(false, "Collapse Block"), `${COLLAPSE_GLYPH_EXPANDED} Collapse Block`);
-  assertEquals(collapseMenuText(true, "Expand Block"), `${COLLAPSE_GLYPH_COLLAPSED} Expand Block`);
+Deno.test("block_menu_shortcuts: matches expected keys, ignores modifiers, and skips Delete/editable targets", () => {
+  const keyEvent = (key: string, mods: { shift?: boolean; ctrl?: boolean; meta?: boolean; alt?: boolean } = {}) => ({
+    key,
+    shiftKey: Boolean(mods.shift),
+    ctrlKey: Boolean(mods.ctrl),
+    metaKey: Boolean(mods.meta),
+    altKey: Boolean(mods.alt),
+  });
+
+  assertEquals(matchBlockMenuShortcut(keyEvent("c"))?.menuId, "blockCollapseExpand");
+  assertEquals(matchBlockMenuShortcut(keyEvent("C", { shift: true }))?.menuId, "intehrgrator_collapse_children");
+  assertEquals(matchBlockMenuShortcut(keyEvent("E", { shift: true }))?.menuId, "intehrgrator_expand_children");
+  assertEquals(matchBlockMenuShortcut(keyEvent("d"))?.menuId, "blockDuplicate");
+  assertEquals(matchBlockMenuShortcut(keyEvent("D", { shift: true }))?.menuId, "blockDisable");
+  assertEquals(matchBlockMenuShortcut(keyEvent("i"))?.menuId, "blockInline");
+  assertEquals(matchBlockMenuShortcut(keyEvent("m"))?.menuId, "blockComment");
+  assertEquals(matchBlockMenuShortcut(keyEvent("a"))?.menuId, "intehrgrator_add_to_ai_chat");
+  assertEquals(matchBlockMenuShortcut(keyEvent("r"))?.menuId, "intehrgrator_mark_ai_reviewed");
+  assertEquals(matchBlockMenuShortcut(keyEvent("f"))?.menuId, "intehrgrator_extract_to_function");
+
+  // Browser / OS shortcuts with Ctrl / Meta / Alt are never hijacked.
+  assertEquals(matchBlockMenuShortcut(keyEvent("c", { ctrl: true })), null);
+  assertEquals(matchBlockMenuShortcut(keyEvent("d", { meta: true })), null);
+  assertEquals(matchBlockMenuShortcut(keyEvent("a", { alt: true })), null);
+
+  // Blockly handles Delete natively; only display hint is registered for it.
+  assert(BLOCK_MENU_SHORTCUTS.some((s) => s.menuId === "blockDelete" && s.hint === "Del" && s.handledByBlockly));
+
+  // Headless formatting & label extraction round-trip cleanly.
+  const formatted = formatMenuWithShortcut("Collapse Block", "C");
+  assertEquals(formatted, "Collapse Block (C)");
+  assertEquals(menuOptionLabelText("Collapse Block"), "Collapse Block");
   assertEquals(
-    collapseMenuText(true, `${COLLAPSE_GLYPH_COLLAPSED} Expand Block`),
-    `${COLLAPSE_GLYPH_COLLAPSED} Expand Block`,
+    menuOptionLabelText({
+      querySelector: (sel: string) => sel === ".blockly-menu-label" ? { textContent: "Collapse children" } : null,
+      textContent: "Collapse childrenShift+C",
+    }),
+    "Collapse children",
   );
-  assertFalse(blockOffersCollapse({ isInFlyout: true, workspace: { options: { collapse: true } }, isMovable: () => true }));
-  assertFalse(blockOffersCollapse({
-    collapseLocked: true,
-    workspace: { options: { collapse: true } },
-    isMovable: () => true,
-  }));
-  assert(blockOffersCollapse({
-    workspace: { options: { collapse: true } },
-    isMovable: () => true,
-  }));
-});
 
-Deno.test("collapse button stays inside the block outline and clear of the cogwheel", () => {
-  const subtree = visibleBlockSize({
-    width: 72,
-    height: 28,
-    getHeightWidth: () => ({ width: 480, height: 900 }),
-  });
-  assertEquals(subtree, { width: 72, height: 28 });
-
-  const cog = { x: 54, y: 4, width: 16, height: 16 };
-  const beside = collapseButtonBox({ blockWidth: subtree.width, blockHeight: subtree.height, cog });
-  assert(beside.x >= 0 && beside.y >= 0, "inside the top-left of the outline");
-  assert(beside.x + beside.size <= subtree.width, "not past the block's own width");
-  assert(beside.y + beside.size <= subtree.height, "not past the block's own height");
-  assert(beside.x + beside.size <= cog.x, "sits to the left of the cogwheel");
-  assertEquals(glyphOverlapsCog(beside, cog), false);
-  assertEquals(beside.size, COLLAPSE_BUTTON_PX);
-
-  const header = collapseButtonBox({ blockWidth: 50, blockHeight: 22, cog: null });
-  assert(header.x + header.size <= 50 && header.y + header.size <= 22);
-  assert(header.x >= 50 - COLLAPSE_BUTTON_PX - 4, "header-right when there is no cogwheel");
-
-  const collapsed = collapseButtonBox({ blockWidth: 36, blockHeight: 20, cog: null });
-  assert(collapsed.x + collapsed.size <= 36 && collapsed.y + collapsed.size <= 20);
-
-  // Packed header from the blood-pressure scaffold: a 16px icon ends where
-  // the cogwheel begins. Sitting in that crack covers the icon.
-  const neighbor = { x: 125, y: 10, width: 16, height: 16 };
-  const packedCog = { x: 150, y: 10, width: 16, height: 16 };
-  const packed = collapseButtonBox({
-    blockWidth: 180,
-    blockHeight: 40,
-    cog: packedCog,
-    icons: [neighbor, packedCog],
-  });
-  assertEquals(glyphOverlapsAny(packed, [neighbor, packedCog]), false);
-  assert(packed.x + packed.size <= neighbor.x, "clear of the icon beside the cogwheel");
-  assert(packed.x >= 0 && packed.y >= 0 && packed.x + packed.size <= 180 && packed.y + packed.size <= 40);
-
-  const beforeSlot = { x: 109, y: 8, width: 16, height: 16 };
-  const slot = { x: 127, y: 8, width: 20, height: 14 };
-  const afterSlot = { x: 149, y: 8, width: 16, height: 16 };
-  const inSlot = collapseButtonBox({
-    blockWidth: 180,
-    blockHeight: 40,
-    slot,
-    icons: [beforeSlot, afterSlot],
-  });
-  assert(inSlot.x >= slot.x - 0.01 && inSlot.x + inSlot.size <= slot.x + slot.width + 0.01);
-  assertEquals(glyphOverlapsAny(inSlot, [beforeSlot, afterSlot]), false);
-});
-
-Deno.test("the corner glyph toggles with click and keyboard and changes with state", async () => {
-  const { JSDOM } = await import("npm:jsdom@25");
-  const dom = new JSDOM("<!doctype html><body></body>");
-  const previous = globalThis.document;
-  globalThis.document = dom.window.document;
-  try {
-    const root = document.createElementNS("http://www.w3.org/2000/svg", "g");
-    let collapsed = false;
-    const block = {
-      isInFlyout: false,
-      isMovable: () => true,
-      isCollapsed: () => collapsed,
-      setCollapsed: (next: boolean) => {
-        collapsed = next;
-        syncCollapseGlyph(block as unknown as Parameters<typeof syncCollapseGlyph>[0]);
-      },
-      workspace: { options: { collapse: true }, scale: 1 },
-      width: 48,
-      height: 24,
-      getSvgRoot: () => root,
-      getHeightWidth: () => ({ width: 400, height: 24 }),
-      getField: () => null,
-    };
-    syncCollapseGlyph(block as unknown as Parameters<typeof syncCollapseGlyph>[0]);
-    const glyph = root.querySelector(".block-collapse-glyph");
-    assert(glyph, "collapsible block should grow a corner glyph");
-    const plate = glyph.querySelector("rect");
-    assertEquals(plate?.getAttribute("rx"), "3");
-    const moved = /translate\(([-\d.]+),\s*([-\d.]+)\)/.exec(glyph.getAttribute("transform") ?? "");
-    assert(moved, glyph.getAttribute("transform") ?? "");
-    const gx = Number(moved?.[1]);
-    const gy = Number(moved?.[2]);
-    assert(gx >= 0 && gy >= 0 && gx + COLLAPSE_BUTTON_PX <= 48 && gy + COLLAPSE_BUTTON_PX <= 24, glyph.getAttribute("transform") ?? "");
-    assertEquals(glyph.getAttribute("aria-label"), "Collapse Block");
-    assertEquals(glyph.getAttribute("tabindex"), "0");
-    assertEquals(glyph.querySelector("text")?.textContent, COLLAPSE_GLYPH_EXPANDED);
-    glyph.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
-    assert(collapsed);
-    assertEquals(glyph.getAttribute("aria-label"), "Expand Block");
-    assertEquals(glyph.querySelector("text")?.textContent, COLLAPSE_GLYPH_COLLAPSED);
-    glyph.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    assertFalse(collapsed);
-    assertEquals(glyph.querySelector("text")?.textContent, COLLAPSE_GLYPH_EXPANDED);
-  } finally {
-    if (previous) globalThis.document = previous;
-    else delete (globalThis as { document?: Document }).document;
-  }
+  // Editable target detection guards inputs, Shoelace controls, and CodeMirror editors.
+  assertEquals(isEditableEventTarget({ composedPath: () => [{ tagName: "INPUT" }] } as unknown as Event), true);
+  assertEquals(isEditableEventTarget({ composedPath: () => [{ tagName: "SL-INPUT" }] } as unknown as Event), true);
+  assertEquals(
+    isEditableEventTarget({
+      composedPath: () => [{ tagName: "DIV", classList: { contains: (c: string) => c === "cm-editor" } }],
+    } as unknown as Event),
+    true,
+  );
+  assertEquals(isEditableEventTarget({ composedPath: () => [{ tagName: "svg" }] } as unknown as Event), false);
 });

@@ -126,7 +126,12 @@ import { setValueSetHintNoteSlots } from "../src/blockly/block_constraints.ts";
 import { collectValueSetHints, countActiveHints } from "../src/core/hints/value_set_hint.ts";
 import { mountHintsPanel } from "../src/ui/hints_panel.ts";
 import { installCollapseChildrenMenu } from "../src/blockly/collapse_children_menu.ts";
-import { installCollapseGlyph } from "../src/blockly/collapse_glyph.ts";
+import {
+  ADD_TO_AI_CHAT_MENU_ID,
+  decorateBlockMenuShortcuts,
+  installBlockMenuShortcuts,
+  registerBlockContextMenuItem,
+} from "../src/blockly/block_menu_shortcuts.ts";
 import { installAiReviewMarkers, refreshAiReviewMarkers } from "../src/blockly/ai_review.ts";
 import { installCodedTextMenu } from "../src/blockly/coded_text_menu.ts";
 import { allowsCodedText } from "../src/core/openehr/coded_text.ts";
@@ -162,6 +167,8 @@ import {
   presentAttributeNames,
   rmAttributeInputName,
   rmTypeOfBlock,
+  setTextShellTypeSwitchHandler,
+  switchTextShellRmType,
 } from "../src/blockly/blocks/rm_blocks.ts";
 import { schemaOptionalInputName } from "../src/blockly/blocks/schema_mutator.ts";
 import { slotRmTypeForAttr } from "../src/blockly/rm_type_emoji.ts";
@@ -299,20 +306,45 @@ import {
 import {
   buildBreadcrumbTrail,
   buildTreemapHierarchy,
+  collectTreemapSearchHits,
   computeTreeDepth,
+  createTreemapContextMenu,
   createTreemapInlinePopover,
   createTreemapRenderer,
   type InlinePopoverController,
   type SourceFieldOption,
+  type TreemapContextMenuController,
+  type TreemapContextMenuItem,
+  type TreemapDatum,
   type TreemapOuterLayout,
   type TreemapRenderer,
+  type TreemapSearchHit,
+  type TreemapSearchSort,
   type TreemapStatusFilter,
 } from "../src/treemap/mod.ts";
 import {
   acceptAiSuggestion,
+  clearMapping,
+  deleteBlockInJson,
+  duplicateBlockInJson,
   rejectAiSuggestion,
   setFieldInBlocklyJson,
+  switchTextSlotRmTypeInJson,
 } from "../src/core/json_patch_helpers.ts";
+import {
+  canonicalizeSourceFields,
+  type EmbeddingProvider,
+  getSharedSemanticIndex,
+  type SemanticNodeInput,
+  type SemanticSearchMode,
+  setSharedSemanticProvider,
+} from "../src/core/semantic/mod.ts";
+
+// Allow Playwright UI tests (or custom local hosts) to inject a deterministic
+// EmbeddingProvider without downloading 200 MB ONNX weights during CI runs.
+(globalThis as unknown as {
+  __intehrgratorSetSemanticProvider?: (provider: EmbeddingProvider) => void;
+}).__intehrgratorSetSemanticProvider = setSharedSemanticProvider;
 import {
   extractModelFromBlocklyJson,
   instantiateSparseSkeletonNodeInJson,
@@ -365,6 +397,7 @@ const paneFinds: Record<string, PaneFind> = {
     "source-schema",
     "searchSchemaTreeTitle",
     detectLocale,
+    (query, units, onProgress) => semanticTreeSearch("source-schema", query, units, onProgress),
   ),
   "source-example": installTreePaneFind(
     exampleTreeEl,
@@ -377,6 +410,7 @@ const paneFinds: Record<string, PaneFind> = {
     "target-schema",
     "searchTargetSchemaTreeTitle",
     detectLocale,
+    (query, units, onProgress) => semanticTreeSearch("target-schema", query, units, onProgress),
   ),
 };
 const blocklyMount = document.getElementById("blockly-mount")!;
@@ -1405,7 +1439,6 @@ async function bootBlockly(): Promise<void> {
     expandChildren: () => uiChrome().expandChildren,
     collapseChildren: () => uiChrome().collapseChildren,
   });
-  installCollapseGlyph(workspace);
   installAiReviewMarkers(workspace, {
     labels: {
       markReviewed: () => uiChrome().aiMarkReviewed,
@@ -1419,10 +1452,21 @@ async function bootBlockly(): Promise<void> {
     isTextSlot: (slotId) => allowsCodedText(findSkeletonNodeIn(controller.getState().skeleton, slotId)),
     onChange: () => persistBlocklyCanvas({ summary: "Switch DV_TEXT / DV_CODED_TEXT" }),
   });
+  setTextShellTypeSwitchHandler((shell, nextRmType) => {
+    const ws = shell.workspace;
+    if (!ws) return;
+    replaceCanvasUndoable(ws, () =>
+      runWithoutBlocklyEvents(() => {
+        switchTextShellRmType(ws, shell, nextRmType);
+        relabelWorkspaceFromSkeleton(ws, controller.getState().skeleton);
+      }));
+    persistBlocklyCanvas({ summary: `Switch to ${nextRmType}` });
+  });
   installFunctionLibraryMenus(workspace, {
     save: (name) => functionLibraryUi?.saveNamed(name),
     contribute: (name) => functionLibraryUi?.contributeNamed(name),
   });
+  installBlockMenuShortcuts(workspace, { isActive: () => editorMode !== "treemap" });
   installBlocklyFloatingOverlays();
 
   const localeProject = await projectForLocaleReload();
@@ -1796,8 +1840,16 @@ let canonicalDocIndex: DocumentIndex | null = null;
 let activeSliceHandle: SliceHandle | null = null;
 let treemapRenderer: TreemapRenderer | null = null;
 let treemapPopover: InlinePopoverController | null = null;
+let treemapContextMenu: TreemapContextMenuController | null = null;
 let treemapZoomRootId: string | null = null;
 let treemapQuery = "";
+let treemapSearchMode: SemanticSearchMode = "lexical";
+let treemapSemanticScores: Map<string, number> | null = null;
+let treemapSemanticReqToken = 0;
+let treemapSemanticTimer: ReturnType<typeof setTimeout> | null = null;
+let treemapSearchSort: TreemapSearchSort = "relevance";
+let treemapSearchHits: TreemapSearchHit[] = [];
+let treemapActiveHitIdx = 0;
 let treemapStatusFilter: TreemapStatusFilter = "all";
 let treemapOuterLayout: TreemapOuterLayout = "columns";
 let treemapMaxDepth = Infinity;
@@ -1835,36 +1887,482 @@ function resolveScopedBlocklyTargetId(index: DocumentIndex | null = canonicalDoc
   return rootId;
 }
 
+type SchemaTreeLike = {
+  path?: string;
+  name?: string;
+  type?: string;
+  description?: string;
+  value?: unknown;
+  sampleValue?: unknown;
+  children?: unknown[];
+};
+
 function collectSourceFieldOptions(): SourceFieldOption[] {
   const s = controller.getState();
-  const out: SourceFieldOption[] = [];
-  const seen = new Set<string>();
+  const byExpr = new Map<string, SourceFieldOption>();
   const walk = (
-    node: { path?: string; name?: string; type?: string; children?: unknown[] } | null | undefined,
+    node: SchemaTreeLike | null | undefined,
     format: string | null,
+    parents: string[],
   ) => {
     if (!node) return;
-    if (node.path && node.path !== "$" && node.path !== "/") {
+    const isRoot = !node.path || node.path === "$" || node.path === "/";
+    if (!isRoot && node.path) {
       const expr = format ? getSourceFormatHandler(format).pathToExpression(node.path) : node.path;
-      if (expr && !seen.has(expr)) {
-        seen.add(expr);
-        out.push({ path: expr, label: node.name || expr, type: node.type });
+      if (expr) {
+        const rawSample = node.value ?? node.sampleValue;
+        const sampleStr =
+          rawSample !== undefined && rawSample !== null && typeof rawSample !== "object"
+            ? String(rawSample).trim()
+            : "";
+        const existing = byExpr.get(expr);
+        if (!existing) {
+          byExpr.set(expr, {
+            path: expr,
+            label: node.name || expr,
+            type: node.type,
+            description: node.description,
+            parentLabels: parents.length > 0 ? [...parents] : undefined,
+            sampleValues: sampleStr ? [sampleStr] : undefined,
+          });
+        } else {
+          if (!existing.description && node.description) existing.description = node.description;
+          if (!existing.type && node.type) existing.type = node.type;
+          if (sampleStr) {
+            const list = existing.sampleValues ?? [];
+            if (!list.includes(sampleStr) && list.length < 4) {
+              existing.sampleValues = [...list, sampleStr];
+            }
+          }
+        }
       }
     }
+    const nextParents = !isRoot && node.name ? [...parents, node.name] : parents;
     if (Array.isArray(node.children)) {
       for (const child of node.children) {
-        walk(child as { path?: string; name?: string; type?: string; children?: unknown[] }, format);
+        walk(child as SchemaTreeLike, format, nextParents);
       }
     }
   };
+  walk(s.schemaTree as unknown as SchemaTreeLike, s.schemaFormat || null, []);
   walk(
-    s.schemaTree as unknown as { path?: string; name?: string; type?: string; children?: unknown[] },
-    s.schemaFormat || null,
-  );
-  walk(
-    s.exampleTree as unknown as { path?: string; name?: string; type?: string; children?: unknown[] },
+    s.exampleTree as unknown as SchemaTreeLike,
     s.activeExample?.format || s.schemaFormat || null,
+    [],
   );
+  return canonicalizeSourceFields([...byExpr.values()]);
+}
+
+function workspaceLanguagePriority(): string[] {
+  const s = controller.getState();
+  const langs = [
+    s.modelLanguage,
+    s.settings.display?.targetLabelLang,
+    s.settings.display?.sourceLabelLang,
+    ...(s.settings.sourceLanguages ?? []),
+    ...s.targetLanguages,
+  ].filter((l): l is string => typeof l === "string" && l.trim().length > 0);
+  return [...new Set(langs)];
+}
+
+interface SkeletonSemanticMeta {
+  description?: string;
+  primaryName?: string;
+  alternateLabels?: string[];
+  units?: string[];
+}
+
+function buildSkeletonSemanticMetaMap(): Map<string, SkeletonSemanticMeta> {
+  const s = controller.getState();
+  const skelBySlot = new Map<string, SkeletonSemanticMeta>();
+  const collectUnits = (n: (typeof s.skeleton)[number]): string[] => {
+    const out: string[] = [];
+    const push = (u?: string) => {
+      const cleaned = u?.trim();
+      if (cleaned && !out.includes(cleaned)) out.push(cleaned);
+    };
+    push(n.fixedFields?.units);
+    for (const u of n.allowedUnits ?? []) push(u);
+    if (n.rmType === "ELEMENT" && n.children?.length) {
+      for (const child of n.children) {
+        if (child.rmAttribute === "value" || child.kind === "value") {
+          push(child.fixedFields?.units);
+          for (const u of child.allowedUnits ?? []) push(u);
+        }
+      }
+    }
+    return out;
+  };
+  const walkSkel = (nodes: typeof s.skeleton) => {
+    for (const n of nodes) {
+      if (n.slotId) {
+        const units = collectUnits(n);
+        const desc = n.archetypeDescription || n.documentation;
+        skelBySlot.set(n.slotId.replace(/\/{2,}/g, "/"), {
+          description: desc,
+          primaryName: n.primaryName,
+          alternateLabels: n.alternateLabels,
+          units: units.length > 0 ? units : undefined,
+        });
+      }
+      if (n.children?.length) walkSkel(n.children);
+    }
+  };
+  walkSkel(s.skeleton);
+  return skelBySlot;
+}
+
+/** Collect metadata-rich target nodes from the canonical index + skeleton for EmbeddingGemma indexing (#399). */
+function collectSemanticTargetNodes(): SemanticNodeInput[] {
+  if (!canonicalDocIndex) return [];
+  const s = controller.getState();
+  const skelBySlot = buildSkeletonSemanticMetaMap();
+
+  const out: SemanticNodeInput[] = [];
+  for (const node of canonicalDocIndex.nodes.values()) {
+    if (node.id === canonicalDocIndex.primaryRootId) continue;
+    const trail = buildBreadcrumbTrail(canonicalDocIndex, node.id)
+      .slice(1, -1)
+      .map((c) => c.label)
+      .filter(Boolean);
+    const meta = node.slotId ? skelBySlot.get(node.slotId.replace(/\/{2,}/g, "/")) : undefined;
+    const localizedLabels: Record<string, string> = {};
+    if (s.modelLanguage) localizedLabels[s.modelLanguage] = node.label;
+    if (meta?.primaryName && meta.primaryName !== node.label) {
+      localizedLabels["primary"] = meta.primaryName;
+    }
+    if (meta?.alternateLabels?.length) {
+      meta.alternateLabels.forEach((alt, idx) => {
+        if (alt && alt !== node.label && alt !== meta.primaryName) {
+          localizedLabels[`alt_${idx}`] = alt;
+        }
+      });
+    }
+    out.push({
+      id: node.id,
+      path: node.slotId || node.archetypeNodeId || node.label,
+      label: node.label,
+      localizedLabels: Object.keys(localizedLabels).length > 0 ? localizedLabels : undefined,
+      parentLabels: trail,
+      containingAttribute: node.parentInput ? node.parentInput.replace(/^ATTR_/i, "") : undefined,
+      rmType: node.valueRmType || node.rmType,
+      units: meta?.units,
+      description: meta?.description,
+    });
+  }
+  return out;
+}
+
+function setTreemapSemanticStatus(text: string | null, isError = false): void {
+  const el = document.getElementById("treemap-semantic-status");
+  if (!el) return;
+  if (!text) {
+    el.hidden = true;
+    el.textContent = "";
+    el.classList.remove("tm-semantic-status--err");
+    return;
+  }
+  el.hidden = false;
+  el.textContent = text;
+  el.title = text;
+  el.classList.toggle("tm-semantic-status--err", isError);
+}
+
+function syncTreemapSearchNav(panToActive = false): string | null {
+  const navEl = document.getElementById("treemap-search-nav");
+  const countEl = document.getElementById("treemap-hit-count");
+  const prevBtn = document.getElementById("treemap-hit-prev") as HTMLButtonElement | null;
+  const nextBtn = document.getElementById("treemap-hit-next") as HTMLButtonElement | null;
+  const sortBtn = document.getElementById("treemap-hit-sort") as HTMLButtonElement | null;
+  const q = treemapQuery.trim();
+  if (!q || !canonicalDocIndex) {
+    treemapSearchHits = [];
+    treemapActiveHitIdx = 0;
+    if (navEl) navEl.hidden = true;
+    return null;
+  }
+  const s = controller.getState();
+  const sparseFullSkeleton = s.scaffoldMode === "sparse" ? s.skeleton : null;
+  const filteredTree = buildTreemapHierarchy(canonicalDocIndex, {
+    zoomRootId: treemapZoomRootId,
+    sparseFullSkeleton,
+    filter: {
+      query: treemapQuery,
+      statusFilter: treemapStatusFilter,
+      searchMode: treemapSearchMode,
+      semanticScores: treemapSemanticScores ?? undefined,
+    },
+  });
+  treemapSearchHits = collectTreemapSearchHits(filteredTree, {
+    query: treemapQuery,
+    statusFilter: treemapStatusFilter,
+    searchMode: treemapSearchMode,
+    semanticScores: treemapSemanticScores ?? undefined,
+    sort: treemapSearchSort,
+  });
+  if (treemapSearchHits.length === 0) {
+    treemapActiveHitIdx = 0;
+  } else {
+    treemapActiveHitIdx = ((treemapActiveHitIdx % treemapSearchHits.length) + treemapSearchHits.length) %
+      treemapSearchHits.length;
+  }
+  const activeHit = treemapSearchHits[treemapActiveHitIdx] ?? null;
+
+  if (navEl) navEl.hidden = false;
+  if (countEl) {
+    countEl.textContent = treemapSearchHits.length > 0
+      ? `${treemapActiveHitIdx + 1} / ${treemapSearchHits.length}`
+      : "0 / 0";
+  }
+  const navDisabled = treemapSearchHits.length <= 1;
+  if (prevBtn) prevBtn.disabled = navDisabled;
+  if (nextBtn) nextBtn.disabled = navDisabled;
+  if (sortBtn) {
+    sortBtn.dataset.sort = treemapSearchSort;
+    sortBtn.textContent = treemapSearchSort === "relevance" ? "★ Best" : "↕ Doc";
+    sortBtn.title = treemapSearchSort === "relevance"
+      ? "Hit order: Best match first — click for Document order"
+      : "Hit order: Document order — click for Best match first";
+  }
+  if (panToActive && activeHit) {
+    treemapRenderer?.focusTile(activeHit.id);
+  }
+  return activeHit?.id ?? null;
+}
+
+function stepTreemapSearchHit(delta: number): void {
+  if (treemapSearchHits.length === 0) return;
+  treemapActiveHitIdx =
+    ((treemapActiveHitIdx + delta) % treemapSearchHits.length + treemapSearchHits.length) %
+    treemapSearchHits.length;
+  syncTreemapSearchNav(true);
+}
+
+/**
+ * Fill the center search bar (Treemap search or Blockly find) from a
+ * double-clicked Source Schema / Example Instance row.
+ */
+function fillCenterSearchFromSourceRow(row: HTMLElement): void {
+  const nameText = (
+    row.querySelector<HTMLElement>(".tree-name")?.textContent ??
+      row.querySelector<HTMLElement>(".tree-label")?.textContent ??
+      ""
+  ).trim();
+  const pathAttr = row.dataset.path ?? "";
+  const humanize = (s: string) =>
+    s
+      .replace(/^\$\.?/, "")
+      .replace(/\[[^\]]*\]/g, "")
+      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+      .replace(/[_-]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const rawLeaf = nameText || pathAttr.split(/[/.]+/).at(-1) || "";
+  let query = humanize(rawLeaf);
+  if (!query) return;
+
+  // If the clicked leaf is generic (e.g. `value`, `rate`, `code`, `text`, `id`),
+  // include its nearest parent segment from the path so the search is meaningful.
+  const genericSet = new Set(["value", "rate", "code", "text", "name", "id", "unit", "units", "type"]);
+  if (genericSet.has(query.toLowerCase()) && pathAttr) {
+    const segs = pathAttr
+      .replace(/^\$\.?/, "")
+      .replace(/\[[^\]]*\]/g, "")
+      .split(/[/.]+/)
+      .map(humanize)
+      .filter(Boolean);
+    if (segs.length >= 2) {
+      query = `${segs[segs.length - 2]} ${segs[segs.length - 1]}`;
+    }
+  }
+
+  if (editorMode === "treemap") {
+    const searchInput = document.getElementById("treemap-search") as HTMLInputElement | null;
+    if (!searchInput) return;
+    searchInput.value = query;
+    treemapQuery = query;
+    treemapActiveHitIdx = 0;
+    if (treemapSearchMode !== "lexical") {
+      treemapSemanticScores = null;
+      scheduleTreemapSemanticSearch(true);
+    }
+    renderTreemapAndModeBar();
+    searchInput.focus();
+    searchInput.select();
+  } else {
+    const find = paneFinds["mapping-canvas"];
+    find?.open();
+    const input = document.querySelector<HTMLInputElement>(
+      '.pane-find-panel[data-pane-find="mapping-canvas"] .pane-find-input',
+    );
+    if (input) {
+      input.value = query;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+      input.select();
+    }
+  }
+}
+
+function scheduleTreemapSemanticSearch(immediate = false): void {
+  if (treemapSemanticTimer !== null) {
+    clearTimeout(treemapSemanticTimer);
+    treemapSemanticTimer = null;
+  }
+  const q = treemapQuery.trim();
+  if (treemapSearchMode === "lexical" || !q) {
+    treemapSemanticReqToken++;
+    treemapSemanticScores = null;
+    setTreemapSemanticStatus(null);
+    return;
+  }
+  const myToken = ++treemapSemanticReqToken;
+  const run = async () => {
+    if (myToken !== treemapSemanticReqToken || treemapSearchMode === "lexical") return;
+    const nodes = collectSemanticTargetNodes();
+    if (nodes.length === 0) {
+      treemapSemanticScores = null;
+      setTreemapSemanticStatus(null);
+      return;
+    }
+    const index = getSharedSemanticIndex();
+    const langs = workspaceLanguagePriority();
+    setTreemapSemanticStatus("⏳ Loading EmbeddingGemma…");
+    try {
+      await index.ensureIndexed("treemap-target", nodes, langs, (p) => {
+        if (myToken !== treemapSemanticReqToken) return;
+        if (!p.cached && p.phase !== "ready") {
+          setTreemapSemanticStatus(p.message);
+        }
+      });
+      if (myToken !== treemapSemanticReqToken) return;
+      const hits = await index.search("treemap-target", q, {
+        limit: 30,
+        minScore: 0.25,
+        onProgress: (p) => {
+          if (myToken !== treemapSemanticReqToken) return;
+          if (!p.cached && p.phase !== "ready") {
+            setTreemapSemanticStatus(p.message);
+          }
+        },
+      });
+      if (myToken !== treemapSemanticReqToken) return;
+      const scores = new Map<string, number>();
+      for (const h of hits) scores.set(h.id, h.likelihoodPct);
+      treemapSemanticScores = scores;
+      treemapActiveHitIdx = 0;
+      setTreemapSemanticStatus(null);
+      renderTreemapAndModeBar();
+      const firstHit = treemapSearchHits[0];
+      if (firstHit) treemapRenderer?.focusTile(firstHit.id);
+    } catch (err) {
+      if (myToken !== treemapSemanticReqToken) return;
+      treemapSemanticScores = null;
+      setTreemapSemanticStatus(
+        err instanceof Error ? err.message : "Semantic search error",
+        true,
+      );
+    }
+  };
+  if (immediate) {
+    void run();
+  } else {
+    treemapSemanticTimer = setTimeout(() => {
+      treemapSemanticTimer = null;
+      void run();
+    }, 240);
+  }
+}
+
+/** Local EmbeddingGemma semantic search over Source Schema or Target Schema tree rows (#399). */
+async function semanticTreeSearch(
+  paneKind: "source-schema" | "target-schema",
+  query: string,
+  units: readonly Text[],
+  onProgress: (message: string) => void,
+): Promise<Array<{ unitIndex: number; scorePct: number }>> {
+  // Deduplicate by `.tree-row` so each schema node is embedded once, keeping its first Text unit index.
+  const nodes: SemanticNodeInput[] = [];
+  const unitByRowId = new Map<string, number>();
+  const seenRows = new Set<Element>();
+
+  const skelBySlot = paneKind === "target-schema" ? buildSkeletonSemanticMetaMap() : null;
+
+  units.forEach((textNode, idx) => {
+    const row = textNode.parentElement?.closest(".tree-row") as HTMLElement | null;
+    if (!row || seenRows.has(row)) return;
+    seenRows.add(row);
+    const labelEl = row.querySelector<HTMLElement>(".tree-label");
+    const nameEl = labelEl?.querySelector<HTMLElement>(".tree-name");
+    const labelText = (nameEl?.textContent ?? labelEl?.textContent ?? textNode.nodeValue ?? "").trim();
+    if (!labelText) return;
+    const titleMeta = labelEl?.title?.trim() ?? "";
+    const pathAttr = row.dataset.path || row.dataset.slotId || row.dataset.xpath || "";
+    const rmTypeAttr = row.dataset.rmType || row.dataset.type || "";
+    const rowId = pathAttr || `${paneKind}:${idx}`;
+    unitByRowId.set(rowId, idx);
+
+    const isSyntheticRm = row.classList.contains("tree-row-rm-mandatory") ||
+      row.classList.contains("tree-row-rm-optional");
+    // Skip low-level openEHR RM plumbing attributes so searching "Comment" or
+    // "Pulse" jumps to the clinical node instead of `archetype_node_id`.
+    if (
+      /^(archetype_node_id|archetype_details|uid|links|feeder_audit|null_flavour|null_reason)$/i
+        .test(labelText)
+    ) {
+      return;
+    }
+
+    // Collect ancestor labels from enclosing wrapper `<div>`s (`wrap > .tree-row`)
+    // for real clinical/schema nodes (not synthetic RM metadata rows or bare RM `name`).
+    const parentLabels: string[] = [];
+    if (!isSyntheticRm && labelText.toLowerCase() !== "name") {
+      let wrap: HTMLElement | null = row.parentElement;
+      while (wrap && wrap.parentElement) {
+        const parentWrap: HTMLElement | null = wrap.parentElement;
+        if (!parentWrap || parentWrap.classList.contains("tree-root")) break;
+        const parentRow = parentWrap.querySelector<HTMLElement>(":scope > .tree-row");
+        if (parentRow && parentRow !== row) {
+          const pName = parentRow.querySelector<HTMLElement>(".tree-name")?.textContent?.trim() ??
+            parentRow.querySelector<HTMLElement>(".tree-label")?.textContent?.trim();
+          if (pName && pName !== labelText) parentLabels.unshift(pName);
+        }
+        wrap = parentWrap;
+      }
+    }
+
+    const skelMeta = skelBySlot && pathAttr
+      ? skelBySlot.get(pathAttr.replace(/\/{2,}/g, "/"))
+      : undefined;
+
+    nodes.push({
+      id: rowId,
+      path: pathAttr || labelText,
+      label: labelText,
+      parentLabels: parentLabels.length > 0 ? parentLabels : undefined,
+      rmType: rmTypeAttr || undefined,
+      units: skelMeta?.units,
+      description: skelMeta?.description || (titleMeta && titleMeta !== labelText ? titleMeta : undefined),
+    });
+  });
+
+  if (nodes.length === 0) return [];
+  const index = getSharedSemanticIndex();
+  const langs = workspaceLanguagePriority();
+  await index.ensureIndexed(`tree-${paneKind}`, nodes, langs, (p) => onProgress(p.message));
+  const hits = await index.search(`tree-${paneKind}`, query, {
+    limit: 20,
+    minScore: 0.25,
+    onProgress: (p) => onProgress(p.message),
+  });
+  const out: Array<{ unitIndex: number; scorePct: number }> = [];
+  for (const h of hits) {
+    const unitIndex = unitByRowId.get(h.id);
+    if (unitIndex !== undefined) {
+      out.push({ unitIndex, scorePct: h.likelihoodPct });
+    }
+  }
   return out;
 }
 
@@ -2297,12 +2795,16 @@ function renderTreemapAndModeBar(): void {
     const aiAuthorBySlot = aiAuthorMarks.size > 0
       ? new Map([...aiAuthorMarks.entries()].map(([slot, mark]) => [slot, mark.by]))
       : undefined;
+    const focusedSearchHitId = syncTreemapSearchNav(false);
     treemapRenderer.render({
       index: canonicalDocIndex,
       zoomRootId: treemapZoomRootId,
       query: treemapQuery,
+      searchMode: treemapSearchMode,
+      semanticScores: treemapSemanticScores ?? undefined,
       statusFilter: treemapStatusFilter,
       selectedBlockId: treemapSelectedBlockId,
+      focusedSearchHitId,
       sparseFullSkeleton,
       showAiBulkActions: true,
       outerLayout: treemapOuterLayout,
@@ -2359,6 +2861,8 @@ function enterTreemapMode(
   if (!options?.keepZoom) {
     treemapZoomRootId = null;
     treemapMaxDepth = Infinity;
+    treemapSemanticScores = null;
+    setTreemapSemanticStatus(null);
   }
   renderTreemapAndModeBar();
   refreshMappingSpecView(canonicalBlocklyState);
@@ -2370,6 +2874,7 @@ function openNodeInScopedBlockly(
   options?: { exactContainer?: boolean; exactBlock?: boolean },
 ): void {
   treemapPopover?.close();
+  treemapContextMenu?.close();
   const currentCanonical = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
   canonicalBlocklyState = structuredClone(currentCanonical);
   canonicalDocIndex = indexDocument(canonicalBlocklyState, currentValidationErrorIds());
@@ -2409,13 +2914,37 @@ function openNodeInScopedBlockly(
     );
     refreshWorkspaceConstraints(workspace);
     relabelWorkspaceFromSkeleton(workspace, s.skeleton);
+    // Ensure the clicked target block (e.g. an empty `state`/`protocol` container
+    // collapsed by `collapseUnmappedOptionalClusters`) and its ancestors are visible.
+    const panIdInit = nodeId.includes("::") ? nodeId.slice(0, nodeId.indexOf("::")) : nodeId;
+    const initTarget = workspace.getBlockById(panIdInit) ?? workspace.getBlockById(targetId);
+    for (let b = initTarget; b; b = b.getParent()) {
+      if (b.isCollapsed()) b.setCollapsed(false);
+    }
   });
   refreshAiReviewMarkers(workspace);
   Blockly.svgResize(workspace);
   const panId = nodeId.includes("::") ? nodeId.slice(0, nodeId.indexOf("::")) : nodeId;
   const targetBlock = workspace.getBlockById(panId) ?? workspace.getBlockById(targetId);
   if (targetBlock) {
+    selectedBlockId = targetBlock.id;
+    const common = (Blockly as unknown as {
+      common?: { setSelected?: (b: unknown) => void };
+    }).common;
+    if (typeof common?.setSelected === "function") {
+      common.setSelected(targetBlock);
+    } else if (typeof (targetBlock as BlockSvg).select === "function") {
+      (targetBlock as BlockSvg).select();
+    }
     panToBlock(targetBlock as BlockSvg);
+    const svgRoot = (targetBlock as BlockSvg).getSvgRoot?.();
+    if (svgRoot) {
+      svgRoot.classList.remove("intehrgrator-block-focus-flash");
+      // Force reflow so rapid consecutive jumps re-trigger the pulse.
+      void svgRoot.getBoundingClientRect();
+      svgRoot.classList.add("intehrgrator-block-focus-flash");
+      setTimeout(() => svgRoot.classList.remove("intehrgrator-block-focus-flash"), 1400);
+    }
   }
   refreshMappingSpecView(canonicalBlocklyState);
 }
@@ -2657,9 +3186,49 @@ async function switchToFullBlocklyCanvas(): Promise<void> {
 function initTreemapUi(): void {
   const hostEl = document.getElementById("treemap-host");
   if (!hostEl) return;
+  treemapContextMenu = createTreemapContextMenu();
+
+  const sendDatumToAiChat = (
+    datum: TreemapDatum,
+    context?: { existingPath?: string; candidates?: Array<{ sourcePath: string; likelihoodPct: number }> },
+  ) => {
+    if (!aiChat) return;
+    const s = controller.getState();
+    const rmType = datum.valueRmType || datum.rmType;
+    const trail = canonicalDocIndex
+      ? buildBreadcrumbTrail(canonicalDocIndex, datum.id).slice(1, -1).map((n) => n.label)
+      : [];
+    const ctxPart = trail.length ? ` under ${trail.join(" › ")}` : "";
+    const lines = [
+      `Help me map target field "${datum.label}" (${rmType}${ctxPart}).`,
+    ];
+    const existingPath = context?.existingPath || (datum.mappingSummary ? datum.mappingSummary : undefined);
+    if (existingPath) {
+      lines.push(`Current mapping: ${existingPath}`);
+    }
+    if (context?.candidates && context.candidates.length > 0) {
+      const top = context.candidates
+        .slice(0, 3)
+        .map((c) => `${c.sourcePath} (${c.likelihoodPct}%)`)
+        .join(", ");
+      lines.push(`Candidate source fields: ${top}`);
+    }
+    lines.push("Suggest the best source path or transformation and explain briefly.");
+    aiChat.prefill(lines.join("\n") + "\n");
+    aiChat.addChip({
+      kind: "target",
+      label: datum.label,
+      filename: s.templateFilename || undefined,
+      slotId: datum.slotId || datum.id,
+      path: datum.slotId || datum.label,
+      rmType,
+    });
+  };
+
   treemapRenderer = createTreemapRenderer(hostEl, {
     onZoomChange: (zoomRootId, originRect) => {
       treemapPopover?.close();
+      treemapContextMenu?.close();
       treemapZoomRootId = zoomRootId;
       pulseCrumbId = zoomRootId;
       renderTreemapAndModeBar();
@@ -2676,12 +3245,14 @@ function initTreemapUi(): void {
       openNodeInScopedBlockly(nodeId, { exactContainer: true });
     },
     onLeafClick: (datum, anchorEl) => {
+      treemapContextMenu?.close();
       treemapSelectedBlockId = datum.id;
       renderTreemapAndModeBar();
       scrollMappingSpecToBlock(specEditor, datum.id);
       treemapPopover?.open(datum, anchorEl);
     },
     onGhostClick: (datum) => {
+      treemapContextMenu?.close();
       const s = controller.getState();
       if (!canonicalBlocklyState || !s.skeleton.length || !datum.slotId) {
         controller.setStatusMessage(
@@ -2728,6 +3299,141 @@ function initTreemapUi(): void {
       });
     },
     onHoverStatus: setTreemapHoverStatus,
+    onTileContextMenu: (datum, tileEl, coords, helpers) => {
+      if (!treemapContextMenu || !canonicalBlocklyState) return;
+      treemapPopover?.close();
+      treemapSelectedBlockId = datum.id;
+      const items: TreemapContextMenuItem[] = [];
+      const isSynthetic = datum.id.includes("::");
+      const rootId = canonicalDocIndex?.primaryRootId ?? canonicalDocIndex?.compositionId;
+      const isRoot = datum.id === rootId || datum.rmType === "COMPOSITION";
+      const isValueLeaf = datum.isLeaf && !datum.isEmptyContainer && !datum.isControlFlow;
+
+      if (isValueLeaf) {
+        items.push({
+          id: "edit-mapping",
+          label: "Edit mapping…",
+          action: () => treemapPopover?.open(datum, tileEl),
+        });
+      }
+      items.push({
+        id: "open-scoped-blockly",
+        label: "Open in Scoped Blockly ↗",
+        action: () => openNodeInScopedBlockly(datum.id, { exactContainer: true }),
+      });
+      if (!datum.isLeaf && datum.children.length > 0) {
+        items.push({
+          id: "zoom-in",
+          label: "Zoom into container",
+          action: () => {
+            treemapZoomRootId = datum.id;
+            pulseCrumbId = datum.id;
+            renderTreemapAndModeBar();
+            refreshMappingSpecView(canonicalBlocklyState);
+            treemapRenderer?.animateZoom("in");
+          },
+        });
+        items.push({
+          id: "toggle-collapse",
+          label: helpers.isCollapsed ? "Expand container" : "Collapse container",
+          action: () => helpers.toggleCollapse(),
+        });
+      }
+
+      if (aiChat) {
+        items.push({
+          id: "ask-ai",
+          label: uiChrome().treemapAskAi,
+          separatorBefore: true,
+          action: () => sendDatumToAiChat(datum),
+        });
+      }
+
+      const valueUpper = (datum.valueRmType || "").toUpperCase();
+      const templateUpper = (datum.templateValueRmType || "").toUpperCase();
+      if (!isSynthetic && isValueLeaf && (templateUpper === "DV_TEXT" || valueUpper === "DV_TEXT")) {
+        const nextRm = valueUpper === "DV_CODED_TEXT" ? "DV_TEXT" : "DV_CODED_TEXT";
+        items.push({
+          id: "switch-text-type",
+          label: nextRm === "DV_CODED_TEXT"
+            ? uiChrome().useCodedText
+            : uiChrome().usePlainText,
+          action: () => {
+            const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+            const next = switchTextSlotRmTypeInJson(doc, datum.id, nextRm);
+            updateCanonicalStateAndSync(next, { summary: `Switch ${datum.label} to ${nextRm}` });
+          },
+        });
+      }
+
+      const hasAiTarget = datum.hasAiDraft || (!isValueLeaf && datum.counts.aiDraftLeaves > 0);
+      if (hasAiTarget) {
+        const bulk = !isValueLeaf;
+        items.push({
+          id: "accept-ai",
+          label: bulk
+            ? `✓ Accept ${datum.counts.aiDraftLeaves} AI draft(s)`
+            : uiChrome().treemapAccept,
+          action: () => {
+            const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+            const next = acceptAiSuggestion(doc, datum.id, { recursive: bulk });
+            updateCanonicalStateAndSync(next, { summary: `Accept AI on ${datum.label}` });
+          },
+        });
+        items.push({
+          id: "reject-ai",
+          label: bulk
+            ? `✕ Reject ${datum.counts.aiDraftLeaves} AI draft(s)`
+            : uiChrome().treemapReject,
+          action: () => {
+            const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+            const next = rejectAiSuggestion(doc, datum.id, { recursive: bulk });
+            updateCanonicalStateAndSync(next, { summary: `Reject AI on ${datum.label}` });
+          },
+        });
+      }
+
+      if (isValueLeaf && (datum.status === "mapped" || datum.status === "ai-draft" || Boolean(datum.mappingSummary))) {
+        items.push({
+          id: "clear-mapping",
+          label: "Clear mapping",
+          action: () => {
+            const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+            const next = clearMapping(doc, datum.id);
+            updateCanonicalStateAndSync(next, { summary: `Clear mapping on ${datum.label}` });
+          },
+        });
+      }
+
+      if (!isRoot && !isSynthetic) {
+        items.push({
+          id: "duplicate-block",
+          label: "Duplicate block",
+          separatorBefore: true,
+          action: () => {
+            const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+            const { doc: next, duplicatedId } = duplicateBlockInJson(doc, datum.id);
+            treemapSelectedBlockId = duplicatedId;
+            updateCanonicalStateAndSync(next, { summary: `Duplicate ${datum.label}` });
+          },
+        });
+        items.push({
+          id: "delete-block",
+          label: "Delete block",
+          shortcut: "Del",
+          danger: true,
+          action: () => {
+            const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+            const next = deleteBlockInJson(doc, datum.id);
+            if (treemapZoomRootId === datum.id) treemapZoomRootId = null;
+            if (treemapSelectedBlockId === datum.id) treemapSelectedBlockId = null;
+            updateCanonicalStateAndSync(next, { summary: `Delete ${datum.label}` });
+          },
+        });
+      }
+
+      treemapContextMenu.open(datum, coords, items);
+    },
   });
 
   treemapPopover = createTreemapInlinePopover(hostEl, {
@@ -2739,17 +3445,76 @@ function initTreemapUi(): void {
         accept: c.treemapAccept,
         reject: c.treemapReject,
         lexicalSearch: c.treemapLexicalSearch,
+        semanticSearch: c.treemapSemanticSearch,
         askAi: c.treemapAskAi,
         candidatesHeading: (n: number) => formatMessage(c.treemapCandidates, { n }),
         tabSource: c.treemapTabSource,
         tabConstant: c.treemapTabConstant,
         tabConstantCode: c.treemapTabConstantCode,
+        tabNullFlavour: c.treemapTabNullFlavour,
         applySource: c.treemapApplySource,
         applyConstant: c.treemapApplyConstant,
         applyTerminology: c.treemapApplyTerminology,
+        applyNullFlavour: c.treemapApplyNullFlavour,
         clear: c.treemapClear,
         editScoped: c.treemapEditScoped,
       };
+    },
+    onSemanticSearch: async (datum, fields, onProgress) => {
+      if (fields.length === 0) return [];
+      const s = controller.getState();
+      const langs = workspaceLanguagePriority();
+      const index = getSharedSemanticIndex();
+      const nodes: SemanticNodeInput[] = fields.map((f) => ({
+        id: f.path,
+        path: f.path,
+        label: f.label,
+        parentLabels: f.parentLabels,
+        rmType: f.type,
+        description: f.description,
+        sampleValues: f.sampleValues,
+      }));
+      await index.ensureIndexed("inline-source", nodes, langs, onProgress);
+      const parentLabels = canonicalDocIndex
+        ? buildBreadcrumbTrail(canonicalDocIndex, datum.id).slice(1, -1).map((n) => n.label).filter(Boolean)
+        : [];
+      const skelBySlot = buildSkeletonSemanticMetaMap();
+      const normSlot = datum.slotId?.replace(/\/{2,}/g, "/");
+      const meta = normSlot
+        ? (skelBySlot.get(normSlot) ?? skelBySlot.get(`${normSlot}/value`))
+        : undefined;
+      const localizedLabels: Record<string, string> = {};
+      if (s.modelLanguage) localizedLabels[s.modelLanguage] = datum.label;
+      if (meta?.primaryName && meta.primaryName !== datum.label) {
+        localizedLabels["primary"] = meta.primaryName;
+      }
+      if (meta?.alternateLabels?.length) {
+        meta.alternateLabels.forEach((alt, idx) => {
+          if (alt && alt !== datum.label && alt !== meta.primaryName) {
+            localizedLabels[`alt_${idx}`] = alt;
+          }
+        });
+      }
+      return await index.searchHierarchical(
+        "inline-source",
+        {
+          id: datum.id,
+          path: datum.slotId || datum.id,
+          label: datum.label,
+          localizedLabels: Object.keys(localizedLabels).length > 0 ? localizedLabels : undefined,
+          parentLabels,
+          containingAttribute: datum.containingAttribute,
+          rmType: datum.valueRmType || datum.rmType,
+          units: meta?.units,
+          description: meta?.description,
+        },
+        {
+          languagePriority: langs,
+          limit: 16,
+          minScore: 0.14,
+          onProgress,
+        },
+      );
     },
     getParentLabels: (datum) => {
       if (!canonicalDocIndex) return [];
@@ -2775,36 +3540,7 @@ function initTreemapUi(): void {
       });
     },
     onAskAiChat: (datum, { existingPath, candidates }) => {
-      if (!aiChat) return;
-      const s = controller.getState();
-      const rmType = datum.valueRmType || datum.rmType;
-      const trail = canonicalDocIndex
-        ? buildBreadcrumbTrail(canonicalDocIndex, datum.id).slice(1, -1).map((n) => n.label)
-        : [];
-      const ctxPart = trail.length ? ` under ${trail.join(" › ")}` : "";
-      const lines = [
-        `Help me map target field "${datum.label}" (${rmType}${ctxPart}).`,
-      ];
-      if (existingPath) {
-        lines.push(`Current mapping: ${existingPath}`);
-      }
-      if (candidates.length > 0) {
-        const top = candidates
-          .slice(0, 3)
-          .map((c) => `${c.sourcePath} (${c.likelihoodPct}%)`)
-          .join(", ");
-        lines.push(`Candidate source fields: ${top}`);
-      }
-      lines.push("Suggest the best source path or transformation and explain briefly.");
-      aiChat.prefill(lines.join("\n") + "\n");
-      aiChat.addChip({
-        kind: "target",
-        label: datum.label,
-        filename: s.templateFilename || undefined,
-        slotId: datum.slotId || datum.id,
-        path: datum.slotId || datum.label,
-        rmType,
-      });
+      sendDatumToAiChat(datum, { existingPath, candidates });
     },
     onApplyPatch: (nextDoc, summary) => {
       updateCanonicalStateAndSync(nextDoc, { summary });
@@ -2837,7 +3573,77 @@ function initTreemapUi(): void {
   const searchInput = document.getElementById("treemap-search") as HTMLInputElement | null;
   searchInput?.addEventListener("input", () => {
     treemapQuery = searchInput.value;
+    treemapActiveHitIdx = 0;
+    if (treemapSearchMode !== "lexical") {
+      treemapSemanticScores = null;
+      scheduleTreemapSemanticSearch(false);
+    }
     renderTreemapAndModeBar();
+  });
+  searchInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && treemapSearchHits.length > 0) {
+      e.preventDefault();
+      stepTreemapSearchHit(e.shiftKey ? -1 : 1);
+    } else if (e.key === "Escape" && searchInput.value) {
+      e.preventDefault();
+      searchInput.value = "";
+      treemapQuery = "";
+      treemapActiveHitIdx = 0;
+      treemapSemanticScores = null;
+      setTreemapSemanticStatus(null);
+      renderTreemapAndModeBar();
+    }
+  });
+
+  document.getElementById("treemap-hit-prev")?.addEventListener("click", () => {
+    stepTreemapSearchHit(-1);
+  });
+  document.getElementById("treemap-hit-next")?.addEventListener("click", () => {
+    stepTreemapSearchHit(1);
+  });
+  document.getElementById("treemap-hit-sort")?.addEventListener("click", () => {
+    treemapSearchSort = treemapSearchSort === "relevance" ? "document" : "relevance";
+    treemapActiveHitIdx = 0;
+    syncTreemapSearchNav(true);
+  });
+
+  // Double-clicking a node in the Source Schema or Example Instance tree fills
+  // the center search bar (Treemap search or Blockly find) and runs the search.
+  const bindSourceTreeDblClick = (container: HTMLElement) => {
+    container.addEventListener("dblclick", (e) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || target.closest("button, input, select")) return;
+      const row = target.closest<HTMLElement>(".tree-row");
+      if (!row) return;
+      e.preventDefault();
+      e.stopPropagation();
+      fillCenterSearchFromSourceRow(row);
+    });
+  };
+  bindSourceTreeDblClick(schemaTreeEl);
+  bindSourceTreeDblClick(exampleTreeEl);
+
+  document.querySelectorAll<HTMLButtonElement>(".tm-search-mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const raw = btn.dataset.tmSearchMode;
+      const next: SemanticSearchMode = raw === "semantic" || raw === "hybrid" ? raw : "lexical";
+      if (next === treemapSearchMode) return;
+      treemapSearchMode = next;
+      treemapActiveHitIdx = 0;
+      document.querySelectorAll<HTMLButtonElement>(".tm-search-mode-btn").forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+      if (next === "lexical") {
+        treemapSemanticReqToken++;
+        treemapSemanticScores = null;
+        setTreemapSemanticStatus(null);
+      } else {
+        scheduleTreemapSemanticSearch(true);
+      }
+      renderTreemapAndModeBar();
+    });
   });
 
   const depthSlider = document.getElementById("treemap-depth") as HTMLInputElement | null;
@@ -6063,22 +6869,62 @@ function chipForBlock(block: Blockly.Block): ContextChip {
   };
 }
 
-const ADD_TO_AI_CHAT_MENU_ID = "intehrgrator_add_to_ai_chat";
-
 function installAddToAiChatMenus(): void {
-  const registry = Blockly.ContextMenuRegistry?.registry;
-  if (registry && !registry.getItem(ADD_TO_AI_CHAT_MENU_ID)) {
-    registry.register({
-      id: ADD_TO_AI_CHAT_MENU_ID,
-      scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
-      weight: 9,
-      displayText: () => uiChrome().addToAiChat,
-      preconditionFn: () => "enabled",
-      callback: (scope: { block?: Blockly.BlockSvg }) => {
-        if (scope.block) aiChat?.addChip(chipForBlock(scope.block));
-      },
-    } as Blockly.ContextMenuRegistry.RegistryItem);
-  }
+  registerBlockContextMenuItem({
+    id: ADD_TO_AI_CHAT_MENU_ID,
+    weight: 9,
+    displayText: () => uiChrome().addToAiChat,
+    preconditionFn: () => "enabled",
+    callback: (scope: { block?: Blockly.BlockSvg }) => {
+      if (scope.block) aiChat?.addChip(chipForBlock(scope.block));
+    },
+  });
+  decorateBlockMenuShortcuts();
+
+  const bindTouchLongPress = (container: HTMLElement | null, selector: string) => {
+    if (!container) return;
+    let timer = 0;
+    let startX = 0;
+    let startY = 0;
+    let activeId: number | null = null;
+    const cancel = () => {
+      if (timer) {
+        globalThis.clearTimeout(timer);
+        timer = 0;
+      }
+      activeId = null;
+    };
+    container.addEventListener("pointerdown", (ev: PointerEvent) => {
+      if (ev.pointerType === "mouse") return;
+      const target = (ev.target as Element | null)?.closest?.(selector);
+      if (!(target instanceof HTMLElement)) return;
+      cancel();
+      activeId = ev.pointerId;
+      startX = ev.clientX;
+      startY = ev.clientY;
+      timer = globalThis.setTimeout(() => {
+        timer = 0;
+        activeId = null;
+        target.dispatchEvent(new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: startX,
+          clientY: startY,
+          button: 2,
+        }));
+      }, 500);
+    });
+    container.addEventListener("pointermove", (ev: PointerEvent) => {
+      if (activeId !== ev.pointerId) return;
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 12) cancel();
+    });
+    container.addEventListener("pointerup", (ev: PointerEvent) => {
+      if (activeId === ev.pointerId) cancel();
+    });
+    container.addEventListener("pointercancel", (ev: PointerEvent) => {
+      if (activeId === ev.pointerId) cancel();
+    });
+  };
 
   const menu = document.createElement("div");
   menu.id = "tree-ai-chat-menu";
@@ -6113,6 +6959,7 @@ function installAddToAiChatMenus(): void {
     [exampleTreeEl, "source-example"],
     [targetSchemaTreeEl, "target"],
   ] as const) {
+    bindTouchLongPress(treeEl, ".tree-row");
     treeEl.addEventListener("contextmenu", (ev) => {
       const row = (ev.target as Element | null)?.closest?.(".tree-row");
       if (!(row instanceof HTMLElement)) return;
@@ -6126,31 +6973,6 @@ function installAddToAiChatMenus(): void {
       menu.style.top = `${Math.min(ev.clientY, globalThis.innerHeight - 40)}px`;
     });
   }
-
-  const treemapHostEl = document.getElementById("treemap-host");
-  treemapHostEl?.addEventListener("contextmenu", (ev) => {
-    const tile = (ev.target as Element | null)?.closest?.(".tm-tile");
-    if (!(tile instanceof HTMLElement)) return;
-    const blockId = tile.dataset.blockId ?? "";
-    const indexed = blockId ? canonicalDocIndex?.nodes.get(blockId) : undefined;
-    const label = indexed?.label || tile.dataset.label || tile.querySelector(".tm-title")?.textContent?.trim() || "";
-    const slotId = indexed?.slotId || tile.dataset.slotId || blockId;
-    const rmType = indexed?.valueRmType || indexed?.rmType || tile.dataset.rmType || "";
-    if (!label && !slotId) return;
-    ev.preventDefault();
-    pending = {
-      kind: "target",
-      label: label || slotId,
-      filename: controller.getState().templateFilename || undefined,
-      slotId: slotId || undefined,
-      path: slotId || label,
-      rmType: rmType || undefined,
-    };
-    item.textContent = uiChrome().addToAiChat;
-    menu.hidden = false;
-    menu.style.left = `${Math.min(ev.clientX, globalThis.innerWidth - 200)}px`;
-    menu.style.top = `${Math.min(ev.clientY, globalThis.innerHeight - 40)}px`;
-  });
 }
 
 document.getElementById("ai-credentials-cancel")?.addEventListener("click", () => {

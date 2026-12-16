@@ -293,6 +293,168 @@ function readOptions(el: HTMLElement): SplitGroupOptions {
   };
 }
 
+export const STACKED_PANE_MIN_HEIGHT_PX = 220;
+export const STACKED_PANE_MAX_HEIGHT_PX = 1600;
+
+export function clampStackedPaneHeight(
+  heightPx: number,
+  minHeight = STACKED_PANE_MIN_HEIGHT_PX,
+  maxHeight = STACKED_PANE_MAX_HEIGHT_PX,
+): number {
+  if (!Number.isFinite(heightPx)) return minHeight;
+  return Math.round(Math.min(maxHeight, Math.max(minHeight, heightPx)));
+}
+
+function loadStackedHeights(key: string): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: Record<string, number> = {};
+    for (const [id, val] of Object.entries(parsed)) {
+      if (typeof val === "number" && Number.isFinite(val) && val >= STACKED_PANE_MIN_HEIGHT_PX) {
+        out[id] = clampStackedPaneHeight(val);
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function saveStackedHeights(key: string, heights: Record<string, number>): void {
+  try {
+    if (Object.keys(heights).length === 0) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, JSON.stringify(heights));
+    }
+  } catch {
+    // quota / private mode
+  }
+}
+
+/**
+ * Add touch- and keyboard-friendly bottom height-resize handles to each pane in
+ * a horizontal split container that stacks vertically on narrow viewports
+ * (`<= 1100px`, e.g. portrait iPad). Stores custom heights separately from
+ * desktop horizontal ratios so switching orientations never clobbers desktop layout.
+ */
+export function initStackedPaneResizers(
+  container: HTMLElement,
+  panes: HTMLElement[],
+  options: {
+    storageKey?: string;
+    minHeight?: number;
+    maxHeight?: number;
+    onResize?: () => void;
+  } = {},
+): () => void {
+  const minHeight = options.minHeight ?? STACKED_PANE_MIN_HEIGHT_PX;
+  const maxHeight = options.maxHeight ?? STACKED_PANE_MAX_HEIGHT_PX;
+  const storageKey = options.storageKey ? `${options.storageKey}:stacked` : undefined;
+  const saved = storageKey ? loadStackedHeights(storageKey) : {};
+  const handles: HTMLElement[] = [];
+  const cleanups: (() => void)[] = [];
+
+  for (let i = 0; i < panes.length; i++) {
+    const pane = panes[i]!;
+    const paneKey = pane.id || pane.dataset.paneKey || `pane-${i}`;
+    if (saved[paneKey] != null) {
+      pane.style.setProperty("--stacked-pane-h", `${clampStackedPaneHeight(saved[paneKey]!, minHeight, maxHeight)}px`);
+    }
+
+    const handle = document.createElement("div");
+    handle.className = "stacked-resize-handle";
+    handle.dataset.stackedFor = paneKey;
+    handle.setAttribute("role", "separator");
+    handle.setAttribute("aria-orientation", "horizontal");
+    const heading = pane.querySelector("h2")?.textContent?.trim() || paneKey;
+    handle.setAttribute("aria-label", `Resize ${heading} height`);
+    handle.title = "Drag to resize pane height (Arrow Up/Down, Home to reset)";
+    handle.tabIndex = 0;
+    pane.append(handle);
+    handles.push(handle);
+
+    const applyHeight = (nextPx: number, persist: boolean) => {
+      const clamped = clampStackedPaneHeight(nextPx, minHeight, maxHeight);
+      pane.style.setProperty("--stacked-pane-h", `${clamped}px`);
+      saved[paneKey] = clamped;
+      if (persist && storageKey) saveStackedHeights(storageKey, saved);
+      options.onResize?.();
+      container.dispatchEvent(new CustomEvent("split-resize", { bubbles: true }));
+    };
+
+    const resetHeight = () => {
+      pane.style.removeProperty("--stacked-pane-h");
+      delete saved[paneKey];
+      if (storageKey) saveStackedHeights(storageKey, saved);
+      options.onResize?.();
+      container.dispatchEvent(new CustomEvent("split-resize", { bubbles: true }));
+    };
+
+    const onPointerDown = (ev: PointerEvent): void => {
+      if (ev.button !== 0 && ev.pointerType === "mouse") return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      try {
+        handle.setPointerCapture(ev.pointerId);
+      } catch {
+        // Synthetic test PointerEvents may not have an active pointerId.
+      }
+      handle.classList.add("stacked-resize-handle--active");
+
+      const startY = ev.clientY;
+      const startHeight = pane.getBoundingClientRect().height || pane.clientHeight || 460;
+
+      const onMove = (moveEv: PointerEvent): void => {
+        applyHeight(startHeight + (moveEv.clientY - startY), false);
+      };
+
+      const onUp = (): void => {
+        handle.classList.remove("stacked-resize-handle--active");
+        handle.removeEventListener("pointermove", onMove);
+        handle.removeEventListener("pointerup", onUp);
+        handle.removeEventListener("pointercancel", onUp);
+        if (storageKey) saveStackedHeights(storageKey, saved);
+      };
+
+      handle.addEventListener("pointermove", onMove);
+      handle.addEventListener("pointerup", onUp);
+      handle.addEventListener("pointercancel", onUp);
+    };
+
+    const onKeyDown = (ev: KeyboardEvent): void => {
+      const step = ev.shiftKey ? 96 : 36;
+      const cur = pane.getBoundingClientRect().height || pane.clientHeight || 460;
+      if (ev.key === "ArrowDown") {
+        ev.preventDefault();
+        applyHeight(cur + step, true);
+      } else if (ev.key === "ArrowUp") {
+        ev.preventDefault();
+        applyHeight(cur - step, true);
+      } else if (ev.key === "Home") {
+        ev.preventDefault();
+        resetHeight();
+      }
+    };
+
+    handle.addEventListener("pointerdown", onPointerDown);
+    handle.addEventListener("keydown", onKeyDown);
+    cleanups.push(() => {
+      handle.removeEventListener("pointerdown", onPointerDown);
+      handle.removeEventListener("keydown", onKeyDown);
+    });
+  }
+
+  return () => {
+    for (const fn of cleanups) fn();
+    for (const h of handles) h.remove();
+    for (const pane of panes) pane.style.removeProperty("--stacked-pane-h");
+  };
+}
+
 /** Initialize every `[data-split]` element under `root`. */
 export function initSplitPanes(
   root: ParentNode = document,
@@ -302,9 +464,19 @@ export function initSplitPanes(
   const nodes = root.querySelectorAll<HTMLElement>("[data-split]");
   for (const el of nodes) {
     const axis = el.dataset.split === "column" ? "column" : "row";
+    const panes = childElements(el);
     const opts = readOptions(el);
+    opts.panes = panes;
     if (onResize) opts.onResize = onResize;
     disposers.push(initSplitGroup(el, axis, opts));
+    if (axis === "row" && panes.length >= 2) {
+      disposers.push(
+        initStackedPaneResizers(el, panes, {
+          storageKey: opts.storageKey,
+          onResize,
+        }),
+      );
+    }
   }
   return () => {
     for (const d of disposers) d();

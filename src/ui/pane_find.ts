@@ -37,6 +37,17 @@ export interface PaneFindAdapter<U> {
   watch(changed: () => void): () => void;
 }
 
+export type PaneFindSemanticHit = {
+  unitIndex: number;
+  scorePct: number;
+};
+
+export type PaneFindSemanticSearch<U> = (
+  query: string,
+  units: readonly U[],
+  onProgress: (message: string) => void,
+) => Promise<PaneFindSemanticHit[]>;
+
 export type PaneFindOptions<U> = {
   /** Positioned element that receives the docked panel and the overlay button. */
   host: HTMLElement;
@@ -51,6 +62,8 @@ export type PaneFindOptions<U> = {
   titleKey: keyof ChromeMessages;
   locale: () => string;
   adapter: PaneFindAdapter<U>;
+  /** Optional local in-browser semantic search (EmbeddingGemma, #399). */
+  semanticSearch?: PaneFindSemanticSearch<U>;
 };
 
 export type PaneFind = {
@@ -124,6 +137,12 @@ export function createPaneFind<U>(options: PaneFindOptions<U>): PaneFind {
   const caseOpt = option("case", "paneFindMatchCase");
   const regexpOpt = option("regexp", "paneFindRegexp");
   const wordOpt = option("word", "paneFindByWord");
+  const semanticOpt = options.semanticSearch ? option("semantic", "paneFindSemantic") : null;
+  if (semanticOpt) {
+    semanticOpt.label.classList.add("pane-find-option--semantic");
+    semanticOpt.label.title =
+      "Local in-browser multilingual semantic search via EmbeddingGemma (no data leaves browser)";
+  }
 
   const count = document.createElement("span");
   count.className = "pane-find-count";
@@ -144,6 +163,7 @@ export function createPaneFind<U>(options: PaneFindOptions<U>): PaneFind {
     caseOpt.label,
     regexpOpt.label,
     wordOpt.label,
+    ...(semanticOpt ? [semanticOpt.label] : []),
     count,
     closeBtn,
   );
@@ -183,6 +203,7 @@ export function createPaneFind<U>(options: PaneFindOptions<U>): PaneFind {
       [caseOpt, "paneFindMatchCase"],
       [regexpOpt, "paneFindRegexp"],
       [wordOpt, "paneFindByWord"],
+      ...(semanticOpt ? [[semanticOpt, "paneFindSemantic"] as const] : []),
     ] as const) {
       opt.label.querySelector("span")!.textContent = t(locale, key);
     }
@@ -209,8 +230,11 @@ export function createPaneFind<U>(options: PaneFindOptions<U>): PaneFind {
 
   let units: U[] = [];
   let hits: PaneFindHit[] = [];
+  let hitScores: number[] = [];
   let current = -1;
   let unwatch: (() => void) | null = null;
+  let semanticToken = 0;
+  let semanticTimer: ReturnType<typeof setTimeout> | null = null;
 
   const query = (): PaneFindQuery => ({
     search: input.value,
@@ -224,11 +248,22 @@ export function createPaneFind<U>(options: PaneFindOptions<U>): PaneFind {
   };
   const updateCount = (invalid: boolean) => {
     const locale = options.locale();
-    count.textContent = !input.value
-      ? ""
-      : invalid
-      ? t(locale, "paneFindInvalidRegexp")
-      : formatFindCount(current, hits.length, t(locale, "paneFindCount"), t(locale, "paneFindNoMatches"));
+    if (!input.value) {
+      count.textContent = "";
+    } else if (invalid) {
+      count.textContent = t(locale, "paneFindInvalidRegexp");
+    } else {
+      const base = formatFindCount(
+        current,
+        hits.length,
+        t(locale, "paneFindCount"),
+        t(locale, "paneFindNoMatches"),
+      );
+      const score = hitScores[current];
+      count.textContent = typeof score === "number" && hits.length > 0
+        ? `${base} · 🧠 ${score}%`
+        : base;
+    }
     panel.classList.toggle("pane-find-panel--none", !!input.value && hits.length === 0);
   };
   const paint = () => {
@@ -237,9 +272,80 @@ export function createPaneFind<U>(options: PaneFindOptions<U>): PaneFind {
       adapter.paint(hits.map((_, i) => matchAt(i)!), current);
     }
   };
+  const runSemantic = (reveal: boolean, immediate: boolean) => {
+    if (!options.semanticSearch || panel.hidden) return;
+    if (semanticTimer !== null) {
+      clearTimeout(semanticTimer);
+      semanticTimer = null;
+    }
+    const qText = input.value.trim();
+    const myToken = ++semanticToken;
+    if (!qText) {
+      hits = [];
+      hitScores = [];
+      current = -1;
+      paint();
+      updateCount(false);
+      return;
+    }
+    const exec = async () => {
+      if (myToken !== semanticToken || panel.hidden) return;
+      units = adapter.collect();
+      count.textContent = "⏳…";
+      panel.classList.remove("pane-find-panel--none");
+      try {
+        const semHits = await options.semanticSearch!(qText, units, (msg) => {
+          if (myToken !== semanticToken || panel.hidden) return;
+          count.textContent = msg;
+        });
+        if (myToken !== semanticToken || panel.hidden) return;
+        const resolvedHits: PaneFindHit[] = [];
+        const resolvedScores: number[] = [];
+        for (const sh of semHits) {
+          if (sh.unitIndex < 0 || sh.unitIndex >= units.length) continue;
+          const len = adapter.text(units[sh.unitIndex]!).length;
+          if (len <= 0) continue;
+          resolvedHits.push({ unit: sh.unitIndex, from: 0, to: len });
+          resolvedScores.push(sh.scorePct);
+        }
+        hits = resolvedHits;
+        hitScores = resolvedScores;
+        current = hits.length > 0 ? 0 : -1;
+        paint();
+        updateCount(false);
+        if (reveal && hits[current]) adapter.reveal(matchAt(current)!);
+      } catch (err) {
+        if (myToken !== semanticToken || panel.hidden) return;
+        hits = [];
+        hitScores = [];
+        current = -1;
+        paint();
+        count.textContent = err instanceof Error ? err.message : "Semantic search error";
+        panel.classList.add("pane-find-panel--none");
+      }
+    };
+    if (immediate) {
+      void exec();
+    } else {
+      semanticTimer = setTimeout(() => {
+        semanticTimer = null;
+        void exec();
+      }, 220);
+    }
+  };
   /** Re-collect and re-match; `reveal` scrolls to the current hit when it moved. */
-  const run = (reveal: boolean) => {
+  const run = (reveal: boolean, immediateSemantic = false) => {
     if (panel.hidden) return;
+    if (semanticOpt?.box.checked && options.semanticSearch) {
+      runSemantic(reveal, immediateSemantic);
+      return;
+    }
+    semanticToken++;
+    if (semanticTimer !== null) {
+      clearTimeout(semanticTimer);
+      semanticTimer = null;
+    }
+    hitScores = [];
     const before = hits;
     const beforeIndex = current;
     const beforeHit = before[beforeIndex];
@@ -256,11 +362,14 @@ export function createPaneFind<U>(options: PaneFindOptions<U>): PaneFind {
   };
   // Adapters call this after the pane re-rendered (tree: MutationObserver
   // microtask, so the new DOM is complete and no stale frame is painted).
-  const refreshAfterRender = () => run(false);
+  const refreshAfterRender = () => {
+    if (semanticOpt?.box.checked) return;
+    run(false);
+  };
   const step = (dir: 1 | -1) => {
     if (panel.hidden) open();
     if (!hits.length) {
-      run(true);
+      run(true, true);
       return;
     }
     current = stepIndex(hits.length, current, dir);
@@ -278,6 +387,7 @@ export function createPaneFind<U>(options: PaneFindOptions<U>): PaneFind {
     if (wasHidden) {
       unwatch = adapter.watch(refreshAfterRender);
       hits = [];
+      hitScores = [];
       current = -1;
       run(true);
     }
@@ -290,8 +400,14 @@ export function createPaneFind<U>(options: PaneFindOptions<U>): PaneFind {
     host.classList.remove("pane-find-host--open");
     unwatch?.();
     unwatch = null;
+    semanticToken++;
+    if (semanticTimer !== null) {
+      clearTimeout(semanticTimer);
+      semanticTimer = null;
+    }
     adapter.clear();
     hits = [];
+    hitScores = [];
     current = -1;
     place();
   }
@@ -299,6 +415,9 @@ export function createPaneFind<U>(options: PaneFindOptions<U>): PaneFind {
   input.addEventListener("input", () => run(true));
   for (const box of [caseOpt.box, regexpOpt.box, wordOpt.box]) {
     box.addEventListener("change", () => run(true));
+  }
+  if (semanticOpt) {
+    semanticOpt.box.addEventListener("change", () => run(true, true));
   }
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
@@ -494,6 +613,7 @@ export function installTreePaneFind(
   id: string,
   titleKey: keyof ChromeMessages,
   locale: () => string,
+  semanticSearch?: PaneFindSemanticSearch<Text>,
 ): PaneFind {
   const host = document.createElement("div");
   host.className = "pane-find-host pane-find-host--tree";
@@ -507,5 +627,6 @@ export function installTreePaneFind(
     titleKey,
     locale,
     adapter: treeFindAdapter(tree, id),
+    semanticSearch,
   });
 }

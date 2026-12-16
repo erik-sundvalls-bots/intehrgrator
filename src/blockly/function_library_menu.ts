@@ -5,6 +5,7 @@
 import { Blockly } from "./blockly_core.ts";
 import { detectLocale, msg } from "./i18n/locale.ts";
 import { isProcedureDefType } from "../core/function_library/blockly_json.ts";
+import { menuOptionLabelText } from "./block_menu_shortcuts.ts";
 
 export const SAVE_FUNCTION_MENU_ID = "intehrgrator_save_function";
 export const CONTRIBUTE_FUNCTION_MENU_ID = "intehrgrator_contribute_function";
@@ -12,7 +13,7 @@ export const CONTRIBUTE_FUNCTION_MENU_ID = "intehrgrator_contribute_function";
 const MENU_PATCHED = "__intehrFunctionLibraryMenu";
 
 type ContextMenuOption = {
-  text?: string;
+  text?: string | HTMLElement;
   enabled?: boolean;
   callback?: () => void;
   weight?: number;
@@ -108,7 +109,7 @@ export function installFunctionLibraryMenus(
     const saveLabel = msg(locale).SAVE_FUNCTION;
     const contributeLabel = msg(locale).CONTRIBUTE_FUNCTION;
     const name = procedureName(this);
-    if (!menu.some((item) => item.text === saveLabel)) {
+    if (!menu.some((item) => menuOptionLabelText(item.text) === saveLabel)) {
       menu.push({
         text: saveLabel,
         enabled: true,
@@ -116,7 +117,7 @@ export function installFunctionLibraryMenus(
         weight: 7,
       });
     }
-    if (!menu.some((item) => item.text === contributeLabel)) {
+    if (!menu.some((item) => menuOptionLabelText(item.text) === contributeLabel)) {
       menu.push({
         text: contributeLabel,
         enabled: true,

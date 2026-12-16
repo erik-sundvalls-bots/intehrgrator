@@ -7,27 +7,21 @@
  * @see openehr://guides/specs/rm-ehr
  * @see https://specifications.openehr.org/releases/RM/development/ehr.html
  */
+import { rmRequiredTerminology } from "ehrtslib/validation/rm_specification_validator.ts";
 import { isSubtypeOf } from "./rm_meta.ts";
 
-/** External terminology_id strings required by the RM for a parent.attribute. */
-const TERMINOLOGY_BY_ATTRIBUTE: Record<string, Record<string, string>> = {
-  COMPOSITION: {
-    language: "ISO_639-1",
-    territory: "ISO_3166-1",
-    category: "openehr",
-  },
+/**
+ * Supplemental RM-fixed terminology_ids not yet covered by ehrtslib's
+ * `rmRequiredTerminology` (v0.22 covers COMPOSITION.{language,territory,category},
+ * ENTRY.language, EVENT_CONTEXT.setting, INTERVAL_EVENT.math_function,
+ * ISM_TRANSITION.current_state, DV_ORDERED.normal_status, ATTESTATION.reason,
+ * and AUDIT_DETAILS.change_type).
+ */
+const SUPPLEMENTAL_TERMINOLOGY_BY_ATTRIBUTE: Record<string, Record<string, string>> = {
   ENTRY: {
-    language: "ISO_639-1",
     encoding: "IANA_character-sets",
   },
-  EVENT_CONTEXT: {
-    setting: "openehr",
-  },
-  INTERVAL_EVENT: {
-    math_function: "openehr",
-  },
   ISM_TRANSITION: {
-    current_state: "openehr",
     transition: "openehr",
   },
   PARTY_RELATED: {
@@ -39,25 +33,21 @@ const TERMINOLOGY_BY_ATTRIBUTE: Record<string, Record<string, string>> = {
   },
 };
 
-const INHERITED_PARENTS: Array<[ancestor: string, tableKey: string]> = [
-  ["ENTRY", "ENTRY"],
-];
-
 /**
  * Terminology_id the RM already constrains for `parentRmType.attributeName`.
- * Undefined when the attribute's code system is not fixed by the RM.
+ * Delegates to ehrtslib `rmRequiredTerminology` first, falling back to
+ * supplemental RM attributes.
  */
 export function rmConstrainedTerminologyId(
   parentRmType: string,
   attributeName: string,
 ): string | undefined {
-  const own = TERMINOLOGY_BY_ATTRIBUTE[parentRmType]?.[attributeName];
+  const fromLib = rmRequiredTerminology(parentRmType, attributeName);
+  if (fromLib) return fromLib;
+  const own = SUPPLEMENTAL_TERMINOLOGY_BY_ATTRIBUTE[parentRmType]?.[attributeName];
   if (own) return own;
-  for (const [ancestor, tableKey] of INHERITED_PARENTS) {
-    if (parentRmType === ancestor || isSubtypeOf(parentRmType, ancestor)) {
-      const inherited = TERMINOLOGY_BY_ATTRIBUTE[tableKey]?.[attributeName];
-      if (inherited) return inherited;
-    }
+  if (parentRmType === "ENTRY" || isSubtypeOf(parentRmType, "ENTRY")) {
+    return SUPPLEMENTAL_TERMINOLOGY_BY_ATTRIBUTE.ENTRY?.[attributeName];
   }
   return undefined;
 }

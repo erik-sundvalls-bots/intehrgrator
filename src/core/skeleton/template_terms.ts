@@ -180,11 +180,51 @@ export function isGenericRmTypeLabel(label: string | undefined, rmType?: string)
   return false;
 }
 
+function cleanTermDescription(raw: string | undefined, label?: string): string | undefined {
+  const trimmed = (raw ?? "").replace(/\s+/g, " ").trim();
+  if (!trimmed) return undefined;
+  const lower = trimmed.toLowerCase();
+  if (
+    lower === "*" ||
+    lower === "-" ||
+    lower === "@ internal @" ||
+    lower === "unknown" ||
+    lower === "no description" ||
+    lower === "none"
+  ) {
+    return undefined;
+  }
+  if (label && lower === label.replace(/\s+/g, " ").trim().toLowerCase()) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+/** Look up a non-boilerplate clinical description for `nodeId` from a resolved TermBag. */
+export function lookupTermDescription(
+  terms: TermBag,
+  nodeId?: string,
+  label?: string,
+): string | undefined {
+  if (!nodeId) return undefined;
+  const direct = cleanTermDescription(terms[nodeId]?.description, label);
+  if (direct) return direct;
+  if (isArchetypeId(nodeId)) {
+    return cleanTermDescription(terms["at0000"]?.description, label);
+  }
+  return undefined;
+}
+
 function webTemplateNodeName(node: WebTemplateNode, lang: string): string | undefined {
   return node.localizedNames?.[lang] ??
     node.localizedName ??
     node.name ??
     Object.values(node.localizedNames ?? {})[0];
+}
+
+function webTemplateNodeDescription(node: WebTemplateNode, lang: string): string | undefined {
+  return node.localizedDescriptions?.[lang] ??
+    Object.values(node.localizedDescriptions ?? {})[0];
 }
 
 function putTerm(
@@ -193,15 +233,25 @@ function putTerm(
   code: string,
   text: string,
   overwrite = false,
+  description?: string,
 ): void {
   const bag = index.get(scope) ?? {};
   const existing = bag[code]?.text;
+  const cleanDesc = cleanTermDescription(description, text);
   if (existing && isGenericRmTypeLabel(text) && !isGenericRmTypeLabel(existing)) {
+    if (cleanDesc && !bag[code]?.description) {
+      bag[code] = { ...bag[code], description: cleanDesc };
+    }
     index.set(scope, bag);
     return;
   }
   if (overwrite || !existing || (isGenericRmTypeLabel(existing) && !isGenericRmTypeLabel(text))) {
-    bag[code] = { text };
+    const prevDesc = bag[code]?.description;
+    bag[code] = cleanDesc || prevDesc
+      ? { text, description: cleanDesc ?? prevDesc }
+      : { text };
+  } else if (cleanDesc && !bag[code]?.description) {
+    bag[code] = { ...bag[code], description: cleanDesc };
   }
   index.set(scope, bag);
 }
@@ -233,18 +283,19 @@ export function buildWebTemplateTermsIndex(
   function record(node: WebTemplateNode, inherited: string | undefined): string | undefined {
     if (node.max === 0) return inherited;
     const name = webTemplateNodeName(node, lang);
+    const desc = webTemplateNodeDescription(node, lang);
     if (isArchetypeId(node.nodeId)) {
       const qualified = occurrenceScope(node.nodeId!, occurrenceName(node, defaultLang));
       if (name) {
-        putTerm(index, node.nodeId!, node.nodeId!, name);
-        putTerm(index, node.nodeId!, "at0000", name);
-        putTerm(index, qualified, node.nodeId!, name, true);
-        putTerm(index, qualified, "at0000", name, true);
+        putTerm(index, node.nodeId!, node.nodeId!, name, false, desc);
+        putTerm(index, node.nodeId!, "at0000", name, false, desc);
+        putTerm(index, qualified, node.nodeId!, name, true, desc);
+        putTerm(index, qualified, "at0000", name, true, desc);
       }
       return qualified;
     }
     if (inherited && node.nodeId && name) {
-      putTerm(index, inherited, node.nodeId, name, true);
+      putTerm(index, inherited, node.nodeId, name, true, desc);
     }
     return inherited;
   }
@@ -257,15 +308,16 @@ export function buildWebTemplateTermsIndex(
 
   const root = webTemplate.tree;
   const rootName = webTemplateNodeName(root, lang);
+  const rootDesc = webTemplateNodeDescription(root, lang);
   const rootScope = isArchetypeId(root.nodeId)
     ? occurrenceScope(root.nodeId!, occurrenceName(root, defaultLang))
     : TEMPLATE_ROOT_TERM_SCOPE;
   if (rootName) {
-    if (root.nodeId) putTerm(index, rootScope, root.nodeId, rootName, true);
-    putTerm(index, rootScope, "at0000", rootName, true);
+    if (root.nodeId) putTerm(index, rootScope, root.nodeId, rootName, true, rootDesc);
+    putTerm(index, rootScope, "at0000", rootName, true, rootDesc);
     if (isArchetypeId(root.nodeId)) {
-      putTerm(index, root.nodeId!, root.nodeId!, rootName);
-      putTerm(index, root.nodeId!, "at0000", rootName);
+      putTerm(index, root.nodeId!, root.nodeId!, rootName, false, rootDesc);
+      putTerm(index, root.nodeId!, "at0000", rootName, false, rootDesc);
     }
   }
   walk(root, rootScope);

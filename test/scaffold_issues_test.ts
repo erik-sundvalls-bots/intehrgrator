@@ -414,7 +414,22 @@ Deno.test("#374 relabelWorkspaceFromSkeleton preserves human block labels when O
   const obxOpt = await Deno.readTextFile(
     new URL("./fixtures/Obstetrix-MHV1/target/mhv1-prenatal-visit.encounter.v1.opt", import.meta.url),
   );
-  const obxDef = getTargetFormatHandler(detectTargetFormat("t.opt", obxOpt)).load("t.opt", obxOpt);
+  const realDef = getTargetFormatHandler(detectTargetFormat("t.opt", obxOpt)).load("t.opt", obxOpt);
+  assertEquals(realDef.skeleton[0]?.label, "MHV1- Encounter.v1");
+  const realSections = realDef.skeleton[0]?.children
+    .filter((c) => c.rmType === "SECTION")
+    .map((c) => c.label) ?? [];
+  assert(realSections.includes("General information"), `expected 'General information', got: ${realSections.join(", ")}`);
+  assert(realSections.includes("Social summary"), `expected 'Social summary', got: ${realSections.join(", ")}`);
+
+  const termLessObxOpt = obxOpt
+    .replace(/<term_definitions\b[\s\S]*?<\/term_definitions>/g, "")
+    .replace(/<ontology\b[\s\S]*?<\/ontology>/g, "")
+    .replace(/<component_ontologies\b[\s\S]*?<\/component_ontologies>/g, "")
+    .replace(/<annotations\b[\s\S]*?<\/annotations>/g, "")
+    .replace(/<archetype_id\b[\s\S]*?<\/archetype_id>/g, "")
+    .replaceAll("C_ARCHETYPE_ROOT", "C_COMPLEX_OBJECT");
+  const obxDef = getTargetFormatHandler(detectTargetFormat("t.opt", termLessObxOpt)).load("t.opt", termLessObxOpt);
   const obxSaved = JSON.parse(
     await Deno.readTextFile(
       new URL("./fixtures/Obstetrix-MHV1/mapping/mapping.blockly.json", import.meta.url),

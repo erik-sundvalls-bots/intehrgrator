@@ -366,6 +366,12 @@ export interface SkeletonNode {
    * `spec` instead.
    */
   documentation?: string;
+  /**
+   * openEHR OPT `term_definitions` / Web Template `localizedDescriptions` prose
+   * for this archetype node (excluding `@ internal @` boilerplate). Used as a
+   * clinical clue for semantic search & mapping suggestions (#399).
+   */
+  archetypeDescription?: string;
   /** XML Schema only: attribute vs child element. */
   xmlKind?: "element" | "attribute";
   children: SkeletonNode[];

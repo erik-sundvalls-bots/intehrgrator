@@ -327,3 +327,56 @@ Deno.test("#274 a coded DV_TEXT slot stays DV_CODED_TEXT in preview after a bund
   }
   assertEquals(values, ["S06.0", "S06.0"]);
 });
+
+Deno.test("#274 relabelWorkspaceFromSkeleton keeps Coded Text / DV_CODED_TEXT title and inline TEXT_KIND dropdown only on template DV_TEXT slots", async () => {
+  const { Blockly } = await import("@intehrgrator/blockly/blockly_core.ts");
+  const { initBlocklyGenerators } = await import("@intehrgrator/blockly/mod.ts");
+  const { relabelWorkspaceFromSkeleton } = await import("@intehrgrator/blockly/block_labels.ts");
+  const { isSkeletonTitleField } = await import("@intehrgrator/blockly/field_skeleton_title.ts");
+  const { switchTextShellRmType, TEXT_KIND_FIELD } = await import("@intehrgrator/blockly/blocks/rm_blocks.ts");
+  initBlocklyGenerators();
+
+  const ws = new Blockly.Workspace();
+  try {
+    // 1. Template DV_TEXT slot switched to DV_CODED_TEXT.
+    const elText = ws.newBlock("element");
+    elText.setFieldValue("DV_TEXT", "VALUE_RM_TYPE");
+    elText.setFieldValue("slot/text", "SLOT_ID");
+    const dvText = ws.newBlock("dv_text");
+    dvText.setFieldValue("slot/text", "SLOT_ID");
+    elText.getInput("VALUE")?.connection?.connect(dvText.outputConnection!);
+    assertEquals(dvText.getFieldValue(TEXT_KIND_FIELD), "DV_TEXT");
+
+    const switched = switchTextShellRmType(ws, dvText, "DV_CODED_TEXT");
+    assertEquals(switched.type, "dv_coded_text");
+    assertEquals(switched.getFieldValue(TEXT_KIND_FIELD), "DV_CODED_TEXT");
+
+    // 2. Template-mandated DV_CODED_TEXT slot.
+    const elCoded = ws.newBlock("element");
+    elCoded.setFieldValue("DV_CODED_TEXT", "VALUE_RM_TYPE");
+    elCoded.setFieldValue("slot/coded", "SLOT_ID");
+    const dvCoded = ws.newBlock("dv_coded_text");
+    dvCoded.setFieldValue("slot/coded", "SLOT_ID");
+    elCoded.getInput("VALUE")?.connection?.connect(dvCoded.outputConnection!);
+
+    const skeleton = [
+      { slotId: "slot/text", label: "Problem/Diagnosis name", rmType: "DV_TEXT", kind: "value", blockType: "dv_text", children: [] },
+      { slotId: "slot/coded", label: "Position", rmType: "DV_CODED_TEXT", kind: "value", blockType: "dv_coded_text", children: [] },
+    ] as unknown as SkeletonNode[];
+
+    relabelWorkspaceFromSkeleton(ws, skeleton);
+
+    // Switched DV_TEXT slot must retain Coded Text / DV_CODED_TEXT title AND keep its inline switcher dropdown.
+    const switchedName = switched.getField("NAME");
+    assert(isSkeletonTitleField(switchedName));
+    assertEquals(switchedName.getValue(), "Coded Text");
+    assertEquals(switchedName.classNameText(), "DV_CODED_TEXT");
+    assertEquals(switched.getFieldValue(TEXT_KIND_FIELD), "DV_CODED_TEXT");
+
+    // Template-constrained DV_CODED_TEXT slot must NOT expose the downgrade dropdown.
+    assertEquals(dvCoded.getField(TEXT_KIND_FIELD), null);
+  } finally {
+    ws.dispose();
+  }
+});
+

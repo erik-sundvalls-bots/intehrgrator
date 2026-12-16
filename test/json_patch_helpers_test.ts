@@ -1,14 +1,19 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertThrows } from "@std/assert";
 import {
   acceptAiSuggestion,
   clearMapping,
+  deleteBlockInJson,
+  duplicateBlockInJson,
   isComplexMapping,
+  readLeafMappingFromJson,
   rejectAiSuggestion,
+  setCodedTextSourceBinding,
   setFieldInBlocklyJson,
   setLiteralValue,
   setSimpleExpression,
   setSourceBinding,
   setTerminologyBinding,
+  switchTextSlotRmTypeInJson,
 } from "@intehrgrator/core/json_patch_helpers.ts";
 import {
   type BlocklyWorkspaceJson,
@@ -331,4 +336,220 @@ Deno.test("Phase B (#36): RM-attribute synthetic leaves support readLeafMappingF
   });
 });
 
+Deno.test("json_patch_helpers: openEHR ELEMENT null_flavour supports capability check, set/read, mutual exclusivity, and slice_engine status", async () => {
+  const {
+    canHaveNullFlavour,
+    canHaveNullReason,
+    readLeafMappingFromJson,
+    setNullFlavour,
+  } = await import("@intehrgrator/core/json_patch_helpers.ts");
+
+  const doc: BlocklyWorkspaceJson = {
+    blocks: {
+      languageVersion: 0,
+      blocks: [
+        {
+          type: "element",
+          id: "el_bp",
+          fields: { NAME: "Systolic", SLOT_ID: "bp/systolic", VALUE_RM_TYPE: "DV_QUANTITY", MANDATORY: "1" },
+          inputs: {
+            VALUE: {
+              block: {
+                type: "dv_quantity",
+                id: "dv_qty",
+                fields: { NAME: "Quantity", RM_TYPE: "DV_QUANTITY" },
+                inputs: {
+                  FLD_magnitude: {
+                    block: { type: "source_query_number", id: "sq_1", fields: { EXPRESSION: "$.sys" } },
+                  },
+                  FLD_units: {
+                    block: { type: "text", id: "u_1", fields: { TEXT: "mm[Hg]" } },
+                  },
+                },
+              },
+            },
+          },
+        },
+        {
+          type: "element",
+          id: "el_prohibited",
+          extraState: {
+            prohibited: [{ name: "null_flavour", rm: { min: 0, max: 1 }, effective: { min: 0, max: 0 } }],
+          },
+          fields: { NAME: "Locked", VALUE_RM_TYPE: "DV_TEXT" },
+        },
+        {
+          type: "json_value",
+          id: "jv_1",
+          fields: { NAME: "legacyField" },
+        },
+      ],
+    },
+  };
+
+  assertEquals(canHaveNullFlavour(doc, "el_bp"), true);
+  assertEquals(canHaveNullReason(doc, "el_bp"), true);
+  assertEquals(canHaveNullFlavour(doc, "el_prohibited"), false);
+  assertEquals(canHaveNullReason(doc, "el_prohibited"), false);
+  assertEquals(canHaveNullFlavour(doc, "jv_1"), false);
+
+  // Set null flavour + optional null reason -> clears magnitude binding (keeps DV_QUANTITY units scaffold) and adds OPT_null_flavour/OPT_null_reason.
+  const withNf = setNullFlavour(doc, "el_bp", "253", "Patient declined cuff");
+  const readNf = readLeafMappingFromJson(withNf, "el_bp");
+  assertEquals(readNf, {
+    kind: "null_flavour",
+    nullFlavourCode: "253",
+    nullFlavourRubric: "unknown",
+    nullReason: "Patient declined cuff",
+    units: "mm[Hg]",
+  });
+
+  // slice_engine marks ELEMENT with null_flavour as mapped (not mandatory-missing) with a readable summary.
+  const idxNf = indexDocument(withNf);
+  const elNode = idxNf.nodes.get("el_bp")!;
+  assertEquals(elNode.status, "mapped");
+  assertEquals(elNode.mappingSummary, "∅ unknown (253) — Patient declined cuff");
+
+  // Switching back to a source binding removes OPT_null_flavour and OPT_null_reason (openEHR Inv_null_flavour_indicated).
+  const backToSource = setSourceBinding(withNf, "el_bp", "$.vitals.sys", "DV_QUANTITY");
+  const readBack = readLeafMappingFromJson(backToSource, "el_bp");
+  assertEquals(readBack, { kind: "source", sourcePath: "$.vitals.sys", units: "mm[Hg]" });
+  const rawEl = backToSource.blocks.blocks[0]!;
+  assertEquals(rawEl.inputs?.OPT_null_flavour, undefined);
+  assertEquals(rawEl.inputs?.OPT_null_reason, undefined);
+  assertEquals(rawEl.extraState?.extras, undefined);
+
+  // clearMapping also clears OPT_null_flavour and OPT_null_reason.
+  const cleared = clearMapping(withNf, "el_bp");
+  assertEquals(readLeafMappingFromJson(cleared, "el_bp"), { kind: "empty", units: "mm[Hg]" });
+  assertEquals(indexDocument(cleared).nodes.get("el_bp")?.status, "mandatory-missing");
+});
+
+Deno.test("switchTextSlotRmTypeInJson, setCodedTextSourceBinding, and indexDocument keep DV_CODED_TEXT visible on DV_TEXT slots", () => {
+  const doc: BlocklyWorkspaceJson = {
+    blocks: {
+      languageVersion: 0,
+      blocks: [
+        {
+          type: "composition",
+          id: "comp_1",
+          fields: { NAME: "Vitals", RM_TYPE: "COMPOSITION" },
+          inputs: {
+            ATTR_content: {
+              block: {
+                type: "element",
+                id: "el_diag",
+                fields: {
+                  NAME: "Problem/Diagnosis name",
+                  VALUE_RM_TYPE: "DV_TEXT",
+                  SLOT_ID: "vitals//diag/value",
+                  MANDATORY: "1",
+                },
+                inputs: {
+                  VALUE: {
+                    block: {
+                      type: "dv_text",
+                      id: "dv_1",
+                      fields: { NAME: "Text", RM_TYPE: "DV_TEXT", SLOT_ID: "vitals//diag/value" },
+                      inputs: {
+                        FLD_value: {
+                          block: { type: "source_query", id: "sq_1", fields: { EXPRESSION: "$.diagnosis.display" } },
+                        },
+                      },
+                    },
+                  },
+                },
+                next: {
+                  block: {
+                    type: "element",
+                    id: "el_locked_coded",
+                    fields: { NAME: "Position", VALUE_RM_TYPE: "DV_CODED_TEXT" },
+                    inputs: {
+                      VALUE: {
+                        block: { type: "dv_coded_text", id: "dv_2", fields: { NAME: "Coded Text", RM_TYPE: "DV_CODED_TEXT" } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    },
+  };
+
+  // Switch template DV_TEXT slot to DV_CODED_TEXT -> preserves FLD_value, adds code_phrase, keeps templateValueRmType = DV_TEXT.
+  const coded = switchTextSlotRmTypeInJson(doc, "el_diag", "DV_CODED_TEXT");
+  const idxCoded = indexDocument(coded);
+  assertEquals(idxCoded.nodes.get("el_diag")?.valueRmType, "DV_CODED_TEXT");
+  assertEquals(idxCoded.nodes.get("el_diag")?.templateValueRmType, "DV_TEXT");
+
+  // Bind dynamic code_string and constant terminology_id without losing display text.
+  const bound = setCodedTextSourceBinding(coded, "el_diag", {
+    valueExpr: "$.diagnosis.display",
+    codeExpr: "$.diagnosis.code",
+    terminologyExpr: "ICD-10",
+  });
+  assertEquals(readLeafMappingFromJson(bound, "el_diag"), {
+    kind: "source",
+    sourcePath: "$.diagnosis.display",
+    codeSourcePath: "$.diagnosis.code",
+    codeSystem: "ICD-10",
+  });
+
+  // Switch back to DV_TEXT -> preserves FLD_value and reports DV_TEXT again.
+  const backPlain = switchTextSlotRmTypeInJson(bound, "el_diag", "DV_TEXT");
+  assertEquals(indexDocument(backPlain).nodes.get("el_diag")?.valueRmType, "DV_TEXT");
+  assertEquals(readLeafMappingFromJson(backPlain, "el_diag"), {
+    kind: "source",
+    sourcePath: "$.diagnosis.display",
+  });
+
+  // Template-mandated DV_CODED_TEXT slot cannot be downgraded to DV_TEXT.
+  assertThrows(() => switchTextSlotRmTypeInJson(doc, "el_locked_coded", "DV_TEXT"));
+});
+
+Deno.test("deleteBlockInJson heals statement chains (refusing root) and duplicateBlockInJson clones with fresh IDs", () => {
+  const doc: BlocklyWorkspaceJson = {
+    blocks: {
+      languageVersion: 0,
+      blocks: [
+        {
+          type: "composition",
+          id: "comp_root",
+          fields: { NAME: "Vitals", RM_TYPE: "COMPOSITION" },
+          inputs: {
+            ATTR_content: {
+              block: {
+                type: "element",
+                id: "el_1",
+                fields: { NAME: "First", VALUE_RM_TYPE: "DV_TEXT" },
+                next: {
+                  block: {
+                    type: "element",
+                    id: "el_2",
+                    fields: { NAME: "Second", VALUE_RM_TYPE: "DV_TEXT" },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    },
+  };
+
+  assertThrows(() => deleteBlockInJson(doc, "comp_root"));
+
+  const { doc: duped, duplicatedId } = duplicateBlockInJson(doc, "el_1");
+  assert(duplicatedId !== "el_1");
+  const idxDup = indexDocument(duped);
+  assertEquals(idxDup.nodes.get("comp_root")?.children, ["el_1", duplicatedId, "el_2"]);
+
+  const afterDel = deleteBlockInJson(duped, "el_1");
+  const idxAfterDel = indexDocument(afterDel);
+  assertEquals(idxAfterDel.nodes.get("comp_root")?.children, [duplicatedId, "el_2"]);
+  assertEquals(idxAfterDel.nodes.has("el_1"), false);
+});
 

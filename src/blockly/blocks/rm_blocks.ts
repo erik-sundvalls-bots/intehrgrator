@@ -1068,6 +1068,85 @@ function ensureNestedDvCodedText(
 
 const TEXT_SHELLS = new Set(["DV_TEXT", "DV_CODED_TEXT"]);
 
+export const TEXT_KIND_FIELD = "TEXT_KIND";
+
+export const TEXT_KIND_OPTIONS: Array<[string, string]> = [
+  ["DV_TEXT", "DV_TEXT"],
+  ["DV_CODED_TEXT", "DV_CODED_TEXT"],
+];
+
+let textShellTypeSwitchHandler:
+  | ((shell: Blockly.Block, nextRmType: "DV_TEXT" | "DV_CODED_TEXT") => void)
+  | null = null;
+
+/**
+ * Workbench hook for inline `DV_TEXT ▾ / DV_CODED_TEXT ▾` dropdown switches so
+ * the swap runs in one undoable step, relabels, and syncs canonical state.
+ */
+export function setTextShellTypeSwitchHandler(
+  handler:
+    | ((shell: Blockly.Block, nextRmType: "DV_TEXT" | "DV_CODED_TEXT") => void)
+    | null,
+): void {
+  textShellTypeSwitchHandler = handler;
+}
+
+/**
+ * Show or hide the inline `DV_TEXT ▾ / DV_CODED_TEXT ▾` switcher dropdown on a
+ * `dv_text` / `dv_coded_text` shell header (#274). Enabled on template `DV_TEXT`
+ * slots; hidden on template-mandated `DV_CODED_TEXT` slots so required codes
+ * cannot be accidentally downgraded to plain text.
+ */
+export function syncTextShellTypeSwitcher(
+  block: Blockly.Block,
+  allowSwitch: boolean,
+): void {
+  const rm = String(block.getFieldValue("RM_TYPE") ?? "");
+  if (!TEXT_SHELLS.has(rm)) return;
+  const header = block.getInput("HEADER");
+  if (!header) return;
+  const existing = block.getField(TEXT_KIND_FIELD);
+  if (!allowSwitch) {
+    if (existing) header.removeField(TEXT_KIND_FIELD, true);
+    return;
+  }
+  if (existing) {
+    if (String(existing.getValue() ?? "") !== rm) existing.setValue(rm);
+    return;
+  }
+  const dropdown = new FieldDropdownHug(TEXT_KIND_OPTIONS, (newVal: string) => {
+    const cur = String(block.getFieldValue("RM_TYPE") ?? "");
+    if (
+      (newVal === "DV_TEXT" || newVal === "DV_CODED_TEXT") &&
+      newVal !== cur &&
+      Blockly.Events.isEnabled() &&
+      !block.isInFlyout &&
+      !(block as unknown as { isInsertionMarker?: () => boolean }).isInsertionMarker?.()
+    ) {
+      queueMicrotask(() => {
+        if ((block as unknown as { disposed?: boolean }).disposed) return;
+        if (textShellTypeSwitchHandler) {
+          textShellTypeSwitchHandler(block, newVal);
+        } else if (block.workspace) {
+          switchTextShellRmType(block.workspace, block, newVal);
+        }
+      });
+    }
+    return newVal;
+  });
+  // Insert right after NAME (before the mutator cogwheel if present).
+  const fieldRow = (header as unknown as { fieldRow?: Array<{ name?: string }> }).fieldRow;
+  const nameIdx = Array.isArray(fieldRow)
+    ? fieldRow.findIndex((f) => f?.name === "NAME")
+    : -1;
+  if (nameIdx >= 0 && typeof header.insertFieldAt === "function") {
+    header.insertFieldAt(nameIdx + 1, dropdown, TEXT_KIND_FIELD);
+  } else {
+    header.appendField(dropdown, TEXT_KIND_FIELD);
+  }
+  dropdown.setValue(rm);
+}
+
 /**
  * Swap a DV_TEXT shell for DV_CODED_TEXT or back (#274), keeping its slot id,
  * mandatory flag, parent connection and the `value` mapping. Returns the
@@ -1081,6 +1160,10 @@ export function switchTextShellRmType(
   const current = String(shell.getFieldValue("RM_TYPE") ?? "");
   if (current === rmType || !TEXT_SHELLS.has(current) || !TEXT_SHELLS.has(rmType)) return shell;
   const parent = shell.outputConnection?.targetConnection ?? null;
+  const parentBlock = parent?.getSourceBlock() ?? null;
+  const hadSwitcher = Boolean(shell.getField(TEXT_KIND_FIELD));
+  const parentAllowsSwitch = parentBlock?.type === "element" &&
+    String(parentBlock.getFieldValue("VALUE_RM_TYPE") ?? "") === "DV_TEXT";
   const text = shell.getInputTargetBlock(dvFieldInputName("value"));
   text?.outputConnection?.disconnect();
   const blockType = blockTypeForRm(rmType);
@@ -1102,6 +1185,10 @@ export function switchTextShellRmType(
     ensureDvFieldVisible(next, "defining_code");
     ensureNestedCodePhrase(workspace, next, dvFieldInputName("defining_code"));
   }
+  syncTextShellTypeSwitcher(
+    next,
+    rmType === "DV_TEXT" || hadSwitcher || parentAllowsSwitch || current === "DV_TEXT",
+  );
   return next;
 }
 
@@ -1398,6 +1485,9 @@ function defineRmValueShell(
       appendHiddenSerializable(this, "SLOT_ID", "");
       appendHiddenSerializable(this, "RM_TYPE", rmType);
       appendHiddenSerializable(this, "MANDATORY", "");
+      if (rmType === "DV_TEXT") {
+        syncTextShellTypeSwitcher(this, true);
+      }
 
       const mandatory = mandatoryAttributes(rmType).filter((a) => isMappableField(a));
       for (const attr of mandatory) {

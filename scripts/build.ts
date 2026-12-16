@@ -102,6 +102,18 @@ await esbuild.build({
 
 await esbuild.build({
   absWorkingDir: root,
+  plugins: [...denoPlugins({ configPath })],
+  entryPoints: ["src/core/semantic/embeddinggemma_worker.ts"],
+  bundle: true,
+  outfile: "dist/semantic_worker.js",
+  format: "esm",
+  target: "es2022",
+  platform: "browser",
+  sourcemap: true,
+});
+
+await esbuild.build({
+  absWorkingDir: root,
   plugins: [xmlEmbedPlugin, vscodeExternal, ...denoPlugins({ configPath })],
   entryPoints: ["extension/extension.ts"],
   bundle: true,

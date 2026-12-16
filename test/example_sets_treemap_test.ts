@@ -273,6 +273,50 @@ Deno.test("OBX MHV1 preserves HISTORY labels, MHV1 WT has zero Ad hoc heading/Ru
     assert(!BARE_AT_RE.test(name), `HISTORY block header must not downgrade to bare at-code, got "${name}"`);
   }
 
+  // 1b. OBX MHV1 unmapped OPT target loads EN and SV template labels (zero bare at-codes across the entire tree, including AUDIT at0005.5 / at0022).
+  const obxOptText = await Deno.readTextFile(obxOptPath);
+  for (
+    const [lang, expectedSection, expectedWeight, expectedAuditScore] of [
+      ["en", "General information", "Weight", "AUDIT total score"],
+      ["sv", "Allmän information", "Vikt", "AUDIT total poäng"],
+    ] as const
+  ) {
+    const def = getTargetFormatHandler("openehr-template").load(obxOptPath, obxOptText, { language: lang });
+    assertEquals(def.skeleton[0]?.label, "MHV1- Encounter.v1", `OBX OPT (${lang}) root`);
+    const sections = def.skeleton[0]?.children.filter((c) => c.rmType === "SECTION").map((c) => c.label) ?? [];
+    assert(sections.includes(expectedSection), `OBX OPT (${lang}) expected "${expectedSection}", got: ${sections.join(", ")}`);
+    const allBare: string[] = [];
+    const collectBare = (nodes: typeof def.skeleton) => {
+      for (const n of nodes) {
+        if (BARE_AT_RE.test(n.label.trim())) allBare.push(`${n.rmType}:${n.label} (${n.slotId})`);
+        collectBare(n.children);
+      }
+    };
+    collectBare(def.skeleton);
+    assertEquals(allBare, [], `OBX OPT (${lang}) bare at-codes: ${allBare.join(", ")}`);
+    assertEquals(sections.filter((l) => l === "Ad hoc heading" || l === "Rubrik"), [], `OBX OPT (${lang}) generic headings`);
+    const findNode = (nodes: typeof def.skeleton, suffix: string): (typeof def.skeleton)[number] | undefined => {
+      for (const n of nodes) {
+        if (n.slotId.endsWith(suffix)) return n;
+        const hit = findNode(n.children, suffix);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+    const weightNode = findNode(
+      def.skeleton,
+      "/content/at0.6/items/at0.2/data/at0002/events/at0003.1/data/at0001.1/items/at0004.1",
+    );
+    assertEquals(weightNode?.label, expectedWeight, `OBX OPT (${lang}) body weight element`);
+    const auditObs = findNode(def.skeleton, "/content/at0.10/items/at0005.5");
+    assertEquals(auditObs?.label, "Alcohol Use Disorders Identification Test (AUDIT)", `OBX OPT (${lang}) at0005.5`);
+    const auditScore = findNode(
+      def.skeleton,
+      "/content/at0.10/items/at0005.5/data/at0001/events/at0002.1/data/at0003/items/at0022",
+    );
+    assertEquals(auditScore?.label, expectedAuditScore, `OBX OPT (${lang}) AUDIT total score`);
+  }
+
   // 2. MHV1 WT has zero "Ad hoc heading" (EN) and zero "Rubrik" (SV), including nested Current pregnancy sections.
   const mhv1WtPath = resolve(
     CATALOG_DIR,
@@ -294,7 +338,7 @@ Deno.test("OBX MHV1 preserves HISTORY labels, MHV1 WT has zero Ad hoc heading/Ru
     assertEquals(badSections, [], `MHV1 WT (${lang}) still had generic section headings: ${badSections.join(", ")}`);
   }
 
-  // 3. Regenerated MHV1 & Partogram .opt2 fixtures resolve >99% of labels with ehrtslib@v0.21
+  // 3. Regenerated MHV1 & Partogram .opt2 fixtures resolve >99% of labels with ehrtslib@v0.24
   //    (with ehrtslib#338 fixed, genuinely unlabelled nodes stay bare instead of stealing
   //    unrelated-archetype fallback labels).
   for (const rel of [
@@ -311,7 +355,7 @@ Deno.test("OBX MHV1 preserves HISTORY labels, MHV1 WT has zero Ad hoc heading/Ru
       }
     };
     count(skel);
-    assert(bare <= 8, `${rel}: expected <= 8 bare at/id-codes with ehrtslib@v0.21, got ${bare}`);
+    assert(bare <= 8, `${rel}: expected <= 8 bare at/id-codes with ehrtslib@v0.24, got ${bare}`);
   }
 });
 

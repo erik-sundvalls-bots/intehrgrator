@@ -54,6 +54,7 @@ import {
   isOverlayArchetypeRef,
   liveArchetypeTermsIndex,
   locatableNodeLabel,
+  lookupTermDescription,
   lookupTermText,
   mergedOntologyTerms,
   mergeTermMaps,
@@ -376,6 +377,7 @@ function walkComplex(
     : {};
   const multiplicity = multiplicityOfAm(cObj);
   const mandatory = isMandatory(cObj);
+  const archetypeDescription = lookupTermDescription(terms, nodeId, label);
 
   if (isDataValueType(rmType)) {
     return {
@@ -388,6 +390,7 @@ function walkComplex(
       ...archetypeCtx,
       ...(nameConstraint ? { nameConstraint } : {}),
       ...(alternateLabels.length ? { alternateLabels } : {}),
+      ...(archetypeDescription ? { archetypeDescription } : {}),
       kind: "value",
       mandatory,
       multiplicity,
@@ -487,6 +490,9 @@ function walkComplex(
       if (child.kind === "value" && isDataValueType(child.rmType)) {
         if (!child.label || child.label === child.rmType) child.label = label;
         if (!child.archetypeNodeId) child.archetypeNodeId = nodeId;
+        if (!child.archetypeDescription && archetypeDescription) {
+          child.archetypeDescription = archetypeDescription;
+        }
       }
     }
   }
@@ -501,6 +507,7 @@ function walkComplex(
     ...archetypeCtx,
     ...(nameConstraint ? { nameConstraint } : {}),
     ...(alternateLabels.length ? { alternateLabels } : {}),
+    ...(archetypeDescription ? { archetypeDescription } : {}),
     kind: "container",
     mandatory,
     multiplicity,
@@ -575,6 +582,7 @@ function walkAttribute(
         templateId,
         childLabelCtx,
       );
+      const leafDesc = lookupTermDescription(terms, nodeId, label);
       nodes.push({
         // Keep unique-OPT DV leaves on `…/value/value/value` (the attribute is
         // already in `path`). locatorChildPath is for siblings with a node id.
@@ -587,6 +595,7 @@ function walkAttribute(
         rmAttribute: attr.rm_attribute_name as string | undefined,
         ...archetypeCtx,
         ...(nameConstraint ? { nameConstraint } : {}),
+        ...(leafDesc ? { archetypeDescription: leafDesc } : {}),
         kind: "value",
         mandatory: isMandatory(child),
         multiplicity: multiplicityOfAm(child),
@@ -1625,7 +1634,29 @@ function extractFixedFields(
     }
   }
 
+  // ehrtslib v0.21+ (#342) stores OPT 1.4 external-terminology labels in
+  // `term_definitions` keyed `terminology::code`. Fill `value` on single-code
+  // DV_CODED_TEXT when the template carries a rubric for that code.
+  if (
+    String(cObj.rm_type_name ?? "") === "DV_CODED_TEXT" &&
+    fields.code_string &&
+    !fields.value
+  ) {
+    const label = lookupCodeLabel(terms, fields.code_string, fields.terminology_id);
+    if (label) fields.value = label;
+  }
+
   return Object.keys(fields).length ? fields : undefined;
+}
+
+/** Look up a code's rubric, checking `terminology::code` (ehrtslib v0.21 #342) before bare `code`. */
+function lookupCodeLabel(
+  terms: TermBag,
+  code: string,
+  terminologyId?: string,
+): string | undefined {
+  return (terminologyId ? lookupTermText(terms, `${terminologyId}::${code}`) : undefined) ??
+    lookupTermText(terms, code);
 }
 
 function terminologyIdFromAm(cObj: AmObject): string | undefined {
@@ -1668,7 +1699,7 @@ function extractAllowedValues(cObj: AmObject, terms: TermBag): AllowedValue[] {
   if (codes.length > 1) {
     return codes.map((code) => ({
       code,
-      label: lookupTermText(terms, code) ?? code,
+      label: lookupCodeLabel(terms, code, terminology) ?? code,
       terminologyId: terminology,
       ...(assumedCode === code ? { assumed: true as const } : {}),
     }));
@@ -1782,7 +1813,7 @@ function extractAllowedOrdinals(cObj: AmObject, terms: TermBag): AllowedOrdinal[
         sym.defining_code?.terminology_id ??
         terminologyIdFromAm(sym),
     );
-    const label = lookupTermText(terms, code) ?? code;
+    const label = lookupCodeLabel(terms, code, terminologyId) ?? code;
     items.push({
       value,
       code,

@@ -648,3 +648,43 @@ Deno.test("ehrtslib v0.17 Web Template synthetic wt: scopes never leak into publ
   assertEquals(leaked.map((n) => n.archetypeRef), []);
 });
 
+Deno.test("ehrtslib v0.22 rmRequiredTerminology delegation covers RM-constrained attributes", () => {
+  // Delegated directly to ehrtslib rmRequiredTerminology (v0.22 #353)
+  assertEquals(rmConstrainedTerminologyId("DV_ORDERED", "normal_status"), "openehr");
+  assertEquals(rmConstrainedTerminologyId("ATTESTATION", "reason"), "openehr");
+  assertEquals(rmConstrainedTerminologyId("AUDIT_DETAILS", "change_type"), "openehr");
+  assertEquals(rmConstrainedTerminologyId("ISM_TRANSITION", "current_state"), "openehr");
+  // Supplemental intEHRgrator entries not yet in ehrtslib RM_CONSTRAINTS
+  assertEquals(rmConstrainedTerminologyId("OBSERVATION", "encoding"), "IANA_character-sets");
+  assertEquals(rmConstrainedTerminologyId("ISM_TRANSITION", "transition"), "openehr");
+  assertEquals(rmConstrainedTerminologyId("PARTICIPATION", "mode"), "openehr");
+});
+
+Deno.test("ehrtslib v0.21+ external terminology::code labels populate OPT allowedValues and fixed DV_CODED_TEXT value", async () => {
+  const medOpt = await Deno.readTextFile(
+    join(
+      import.meta.dirname!,
+      "fixtures/ordinerad-medicinsk-onkologisk-behandling/target-schema/OrdineradMedicinskOnkologiskBehandling_MedKurdag.1.0.0-alpha.27.sv.en.opt",
+    ),
+  );
+  const medNodes = flattenSkeleton(generateSkeleton(medOpt, { language: "sv" }).skeleton);
+  const route = medNodes.find((n) =>
+    n.label === "Administreringsväg" && n.allowedValues?.length
+  );
+  assert(route, "expected Administreringsväg with allowedValues");
+  assertEquals(route.allowedValues?.find((v) => v.code === "1.0000")?.label, "Intramuskulärt");
+  assertEquals(route.allowedValues?.find((v) => v.code === "2.0000")?.label, "Peroralt");
+
+  const symOpt = await Deno.readTextFile(
+    join(
+      import.meta.dirname!,
+      "fixtures/patient-reported-chemotherapy-symptoms/source-schema/Patient_reportet_symptoms_before_medical_oncology_treatment.8.0.2.sv.en.opt",
+    ),
+  );
+  const symNodes = flattenSkeleton(generateSkeleton(symOpt, { language: "sv" }).skeleton);
+  const purpose = symNodes.find((n) =>
+    n.label === "Screeningssyfte" && n.fixedFields?.code_string === "385785003"
+  );
+  assert(purpose, "expected Screeningssyfte single-code SNOMED-CT node");
+  assertEquals(purpose.fixedFields?.value, "utvärdering av cytostatikabehandling");
+});

@@ -134,7 +134,8 @@ function validateFlatExample(
   const jsonSource = payload === parsed && content.trim().startsWith("{")
     ? content
     : JSON.stringify(payload, null, 2);
-  return validateFlatPayload(payload as FlatPayload, webTemplate, {
+  const effectiveWt = flatWebTemplateForPayload(payload as FlatPayload, webTemplate);
+  return validateFlatPayload(payload as FlatPayload, effectiveWt, {
     jsonSource,
   }).errors.map((error) => ({
     path: appendJsonPath("$", error.path),
@@ -145,6 +146,32 @@ function validateFlatExample(
     ...(error.sourceIsAncestor ? { sourceIsAncestor: true } : {}),
     ...(error.expectedExample ? { expectedExample: error.expectedExample } : {}),
   }));
+}
+
+/**
+ * ehrtslib v0.21+ defaults Web Template `tree.id` to the composition name
+ * (EHRbase/Better `treeRootId: "name"`), whereas older FLAT exports use the
+ * `templateId`. Mirror `validateCanonicalExample` by accepting either root
+ * prefix when validating a source FLAT example against an OPT-derived WT.
+ */
+function flatWebTemplateForPayload(
+  payload: FlatPayload,
+  webTemplate: WebTemplate,
+): WebTemplate {
+  const rootId = webTemplate.tree?.id;
+  if (!rootId || !webTemplate.templateId) return webTemplate;
+  const keys = Object.keys(payload).filter((k) => !k.startsWith("ctx/"));
+  if (!keys.length || keys.some((k) => k.startsWith(`${rootId}/`))) return webTemplate;
+  const candidates = [
+    webTemplate.templateId,
+    webTemplate.templateId.toLowerCase().replace(/\s+/g, "_"),
+  ].filter((c) => c && c !== rootId);
+  const matched = candidates.find((c) => keys.some((k) => k.startsWith(`${c}/`)));
+  if (!matched) return webTemplate;
+  return {
+    ...webTemplate,
+    tree: { ...webTemplate.tree, id: matched },
+  };
 }
 
 /**
