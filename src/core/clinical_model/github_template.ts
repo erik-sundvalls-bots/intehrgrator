@@ -70,49 +70,6 @@ export function isGitHubClinicalModelUrl(input: string): boolean {
   }
 }
 
-/**
- * Work around two valid ADL 1.4 idioms rejected by `ehrtslib` v0.22's cADL parser:
- * 1. Bare `DV_ORDINAL` shorthand (`value matches { 0|[local::at0005], ... }`).
- * 2. `use_node RM_TYPE /path[atXXXX]` omitting the `[node_id]` separator after `RM_TYPE`.
- */
-export function normalizeAdl14ForEhrtslib(content: string): string {
-  if (!/^\s*archetype\s*\([^)]*adl_version\s*=\s*1\.4/m.test(content)) return content;
-
-  let out = content.replace(
-    /(\bvalue\s+matches\s*\{)\s*\r?\n((?:\s*-?\d+\|\[[^\]]+\](?:,|\s*;\s*-?\d+)?\s*(?:--[^\r\n]*)?\r?\n)+)(\s*\})/g,
-    (_m, open: string, body: string, close: string) => {
-      const codes: string[] = [];
-      let termId = "local";
-      for (const hit of body.matchAll(/\[(?:([^:\]]+)::)?([a-zA-Z0-9._-]+)\]/g)) {
-        if (hit[1]) termId = hit[1];
-        codes.push(hit[2]);
-      }
-      const codeList = codes.length ? `[${termId}::${codes.join(", ")}]` : "*";
-      return `${open}\n\tDV_ORDINAL matches {\n\t\tsymbol matches {\n\t\t\tDV_CODED_TEXT matches {\n\t\t\t\tdefining_code matches {${codeList}}\n\t\t\t}\n\t\t}\n\t}\n${close}`;
-    },
-  );
-
-  out = out.replace(
-    /(\buse_node\s+[A-Z][A-Z0-9_]*)([ \t]+)(\/[^\r\n]+)/g,
-    (_m, head: string, ws: string, path: string) => {
-      const tailMatch = /\[((?:at|id)\d+(?:\.\d+)*)\]\s*(?:--.*)?$/.exec(path.trim());
-      const nodeId = tailMatch ? tailMatch[1] : "at0000";
-      return `${head}[${nodeId}]${ws}${path}`;
-    },
-  );
-
-  return out;
-}
-
-function normalizeWorkspaceFiles(
-  files: ReadonlyArray<{ path: string; content: string }>,
-): Array<{ path: string; content: string }> {
-  return files.map((file) => ({
-    path: file.path,
-    content: /\.adl$/i.test(file.path) ? normalizeAdl14ForEhrtslib(file.content) : file.content,
-  }));
-}
-
 export async function loadGitHubClinicalModel(
   sourceUrl: string,
   options?: GitHubClinicalModelLoadOptions & { language?: string },
@@ -128,33 +85,12 @@ export async function loadGitHubClinicalModel(
     path: file.path,
     content: file.content,
   }));
-  const normalized = normalizeWorkspaceFiles(files);
-  const changedPaths = new Set(
-    files.filter((file, i) => normalized[i]?.content !== file.content).map((file) => file.path),
-  );
-  let targetWorkspace = workspace;
-  let extraWarnings: string[] = [];
-  if (changedPaths.size > 0) {
-    targetWorkspace = new ClinicalModelWorkspace();
-    targetWorkspace.addFiles(normalized);
-    if (closure.rootPath) {
-      targetWorkspace.setGenerationRootPath(closure.rootPath);
-      targetWorkspace.setActivePath(closure.rootPath);
-    }
-    extraWarnings = targetWorkspace.getWarnings();
-  }
   const scaffolded = scaffoldWorkspace(
-    targetWorkspace,
+    workspace,
     closure.rootPath,
     options?.language,
     options?.flatDialect,
   );
-  const closureWarnings = changedPaths.size > 0
-    ? closure.warnings.filter((w) => {
-      const failed = /^Failed\s+(.+?):/.exec(w);
-      return !(failed && changedPaths.has(failed[1]!));
-    })
-    : closure.warnings;
   const storedName = (closure.rootPath.split("/").pop() ?? closure.rootPath);
   return {
     sourceUrl,
@@ -167,7 +103,7 @@ export async function loadGitHubClinicalModel(
       files,
     },
     ...scaffolded,
-    warnings: [...new Set([...closureWarnings, ...extraWarnings, ...scaffolded.warnings])],
+    warnings: [...closure.warnings, ...scaffolded.warnings],
   };
 }
 
@@ -181,7 +117,7 @@ export function scaffoldClinicalModelFileset(
   "templateId" | "optXml" | "webTemplateJson" | "skeleton" | "language" | "languages" | "warnings"
 > {
   const workspace = new ClinicalModelWorkspace();
-  workspace.addFiles(normalizeWorkspaceFiles(fileset.files));
+  workspace.addFiles(fileset.files);
   if (fileset.rootPath) {
     workspace.setGenerationRootPath(fileset.rootPath);
     workspace.setActivePath(fileset.rootPath);
@@ -208,7 +144,7 @@ export function scaffoldClinicalModelFileset(
 /** The OPERATIONAL_TEMPLATE of a stored closure (#289: Web Template ids in another language). */
 export function operationalFromFileset(fileset: ClinicalModelFileset): unknown {
   const workspace = new ClinicalModelWorkspace();
-  workspace.addFiles(normalizeWorkspaceFiles(fileset.files));
+  workspace.addFiles(fileset.files);
   if (fileset.rootPath) {
     workspace.setGenerationRootPath(fileset.rootPath);
     workspace.setActivePath(fileset.rootPath);
