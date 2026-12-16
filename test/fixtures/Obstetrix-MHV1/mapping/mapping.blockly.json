@@ -7278,7 +7278,7 @@
                                                                                   }
                                                                                 },
                                                                                 "fields": {
-                                                                                  "NAME": "Never",
+                                                                                  "NAME": "Alcohol Use Disorders Identification Test (AUDIT)",
                                                                                   "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.5",
                                                                                   "RM_TYPE": "OBSERVATION",
                                                                                   "MANDATORY": "",
@@ -7456,7 +7456,7 @@
                                                                                             },
                                                                                             "fields": {
                                                                                               "RM_TYPE": "POINT_EVENT",
-                                                                                              "NAME": "Previous blood transfusion",
+                                                                                              "NAME": "Any point in time",
                                                                                               "SLOT_ID": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.5/data/at0001/events/at0002.1",
                                                                                               "MANDATORY": "",
                                                                                               "ARCHETYPE_NODE_ID": "at0002.1",

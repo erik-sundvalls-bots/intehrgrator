@@ -3239,6 +3239,178 @@ In this context, the role states that the organisation is of the type care unit.
                     </interval>
                   </cardinality>
                   <children xsi:type="C_COMPLEX_OBJECT">
+                    <rm_type_name>EVENT</rm_type_name>
+                    <node_id>at0003</node_id>
+                    <occurrences>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>true</upper_unbounded>
+                      <lower>0</lower>
+                      <upper>1</upper>
+                    </occurrences>
+                    <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                      <rm_attribute_name>data</rm_attribute_name>
+                      <children xsi:type="C_COMPLEX_OBJECT">
+                        <rm_type_name>ITEM_TREE</rm_type_name>
+                        <node_id>at0001</node_id>
+                        <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+                          <rm_attribute_name>items</rm_attribute_name>
+                          <cardinality>
+                            <is_ordered>false</is_ordered>
+                            <is_unique>false</is_unique>
+                            <interval>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>true</upper_unbounded>
+                              <lower>1</lower>
+                              <upper>1</upper>
+                            </interval>
+                          </cardinality>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0004</node_id>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_QUANTITY">
+                                <rm_type_name>DV_QUANTITY</rm_type_name>
+                                <node_id></node_id>
+                                <property>
+                                  <terminology_id>
+                                    <value>openehr</value>
+                                  </terminology_id>
+                                  <code_string>124</code_string>
+                                </property>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>1000</upper>
+                                  </magnitude>
+                                  <units>kg</units>
+                                </list>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>2000</upper>
+                                  </magnitude>
+                                  <units>[lb_av]</units>
+                                </list>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>1000000</upper>
+                                  </magnitude>
+                                  <units>g</units>
+                                </list>
+                              </children>
+                            </attributes>
+                          </children>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0024</node_id>
+                            <occurrences>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>false</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_TEXT</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
+                          </children>
+                        </attributes>
+                      </children>
+                    </attributes>
+                    <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                      <rm_attribute_name>state</rm_attribute_name>
+                      <children xsi:type="C_COMPLEX_OBJECT">
+                        <rm_type_name>ITEM_TREE</rm_type_name>
+                        <node_id>at0008</node_id>
+                        <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+                          <rm_attribute_name>items</rm_attribute_name>
+                          <cardinality>
+                            <is_ordered>true</is_ordered>
+                            <is_unique>false</is_unique>
+                            <interval>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>true</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </interval>
+                          </cardinality>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0009</node_id>
+                            <occurrences>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>false</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_CODED_TEXT</rm_type_name>
+                                <node_id></node_id>
+                                <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                                  <rm_attribute_name>defining_code</rm_attribute_name>
+                                  <children xsi:type="C_CODE_PHRASE">
+                                    <rm_type_name>CODE_PHRASE</rm_type_name>
+                                    <node_id></node_id>
+                                    <terminology_id>
+                                      <value>local</value>
+                                    </terminology_id>
+                                    <code_list>at0013</code_list>
+                                    <code_list>at0017</code_list>
+                                    <code_list>at0011</code_list>
+                                    <code_list>at0028</code_list>
+                                    <code_list>at0010</code_list>
+                                  </children>
+                                </attributes>
+                              </children>
+                            </attributes>
+                          </children>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0025</node_id>
+                            <occurrences>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>true</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_TEXT</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
+                          </children>
+                        </attributes>
+                      </children>
+                    </attributes>
+                  </children>
+                  <children xsi:type="C_COMPLEX_OBJECT">
                     <rm_type_name>POINT_EVENT</rm_type_name>
                     <node_id>at0003.1</node_id>
                     <occurrences>
@@ -3265,6 +3437,88 @@ In this context, the role states that the organisation is of the type care unit.
                       </cardinality>
                       <children xsi:type="C_COMPLEX_OBJECT">
                         <rm_type_name>ITEM_TREE</rm_type_name>
+                        <node_id>at0001</node_id>
+                        <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+                          <rm_attribute_name>items</rm_attribute_name>
+                          <cardinality>
+                            <is_ordered>false</is_ordered>
+                            <is_unique>false</is_unique>
+                            <interval>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>true</upper_unbounded>
+                              <lower>1</lower>
+                              <upper>1</upper>
+                            </interval>
+                          </cardinality>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0004</node_id>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_QUANTITY">
+                                <rm_type_name>DV_QUANTITY</rm_type_name>
+                                <node_id></node_id>
+                                <property>
+                                  <terminology_id>
+                                    <value>openehr</value>
+                                  </terminology_id>
+                                  <code_string>124</code_string>
+                                </property>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>1000</upper>
+                                  </magnitude>
+                                  <units>kg</units>
+                                </list>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>2000</upper>
+                                  </magnitude>
+                                  <units>[lb_av]</units>
+                                </list>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>1000000</upper>
+                                  </magnitude>
+                                  <units>g</units>
+                                </list>
+                              </children>
+                            </attributes>
+                          </children>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0024</node_id>
+                            <occurrences>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>false</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_TEXT</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
+                          </children>
+                        </attributes>
+                      </children>
+                      <children xsi:type="C_COMPLEX_OBJECT">
+                        <rm_type_name>ITEM_TREE</rm_type_name>
                         <node_id>at0001.1</node_id>
                         <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
                           <rm_attribute_name>items</rm_attribute_name>
@@ -3280,6 +3534,50 @@ In this context, the role states that the organisation is of the type care unit.
                               <upper>1</upper>
                             </interval>
                           </cardinality>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0004</node_id>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_QUANTITY">
+                                <rm_type_name>DV_QUANTITY</rm_type_name>
+                                <node_id></node_id>
+                                <property>
+                                  <terminology_id>
+                                    <value>openehr</value>
+                                  </terminology_id>
+                                  <code_string>124</code_string>
+                                </property>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>1000</upper>
+                                  </magnitude>
+                                  <units>kg</units>
+                                </list>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>2000</upper>
+                                  </magnitude>
+                                  <units>[lb_av]</units>
+                                </list>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>1000000</upper>
+                                  </magnitude>
+                                  <units>g</units>
+                                </list>
+                              </children>
+                            </attributes>
+                          </children>
                           <children xsi:type="C_COMPLEX_OBJECT">
                             <rm_type_name>ELEMENT</rm_type_name>
                             <node_id>at0004.1</node_id>
@@ -3321,6 +3619,13 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_TEXT</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
                           </children>
                         </attributes>
                       </children>
@@ -3339,6 +3644,78 @@ In this context, the role states that the organisation is of the type care unit.
                           <upper>1</upper>
                         </interval>
                       </cardinality>
+                      <children xsi:type="C_COMPLEX_OBJECT">
+                        <rm_type_name>ITEM_TREE</rm_type_name>
+                        <node_id>at0008</node_id>
+                        <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+                          <rm_attribute_name>items</rm_attribute_name>
+                          <cardinality>
+                            <is_ordered>true</is_ordered>
+                            <is_unique>false</is_unique>
+                            <interval>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>true</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </interval>
+                          </cardinality>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0009</node_id>
+                            <occurrences>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>false</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_CODED_TEXT</rm_type_name>
+                                <node_id></node_id>
+                                <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                                  <rm_attribute_name>defining_code</rm_attribute_name>
+                                  <children xsi:type="C_CODE_PHRASE">
+                                    <rm_type_name>CODE_PHRASE</rm_type_name>
+                                    <node_id></node_id>
+                                    <terminology_id>
+                                      <value>local</value>
+                                    </terminology_id>
+                                    <code_list>at0013</code_list>
+                                    <code_list>at0017</code_list>
+                                    <code_list>at0011</code_list>
+                                    <code_list>at0028</code_list>
+                                    <code_list>at0010</code_list>
+                                  </children>
+                                </attributes>
+                              </children>
+                            </attributes>
+                          </children>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0025</node_id>
+                            <occurrences>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>true</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_TEXT</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
+                          </children>
+                        </attributes>
+                      </children>
                       <children xsi:type="C_COMPLEX_OBJECT">
                         <rm_type_name>ITEM_TREE</rm_type_name>
                         <node_id>at0008.1</node_id>
@@ -3396,6 +3773,25 @@ In this context, the role states that the organisation is of the type care unit.
                           </children>
                           <children xsi:type="C_COMPLEX_OBJECT">
                             <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0025</node_id>
+                            <occurrences>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>true</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_TEXT</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
+                          </children>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
                             <node_id>at0025.1</node_id>
                             <occurrences>
                               <lower_included>true</lower_included>
@@ -3405,6 +3801,13 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_TEXT</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
                           </children>
                         </attributes>
                       </children>
@@ -3435,6 +3838,10 @@ In this context, the role states that the organisation is of the type care unit.
                           <upper>1</upper>
                         </interval>
                       </cardinality>
+                      <children xsi:type="C_COMPLEX_OBJECT_PROXY">
+                        <rm_type_name>ITEM_TREE</rm_type_name>
+                        <node_id>at0001</node_id>
+                      </children>
                       <children xsi:type="C_COMPLEX_OBJECT">
                         <rm_type_name>ITEM_TREE</rm_type_name>
                         <node_id>at0001.2</node_id>
@@ -3454,6 +3861,10 @@ In this context, the role states that the organisation is of the type care unit.
                           <upper>1</upper>
                         </interval>
                       </cardinality>
+                      <children xsi:type="C_COMPLEX_OBJECT_PROXY">
+                        <rm_type_name>ITEM_TREE</rm_type_name>
+                        <node_id>at0008</node_id>
+                      </children>
                       <children xsi:type="C_COMPLEX_OBJECT">
                         <rm_type_name>ITEM_TREE</rm_type_name>
                         <node_id>at0008.2</node_id>
@@ -3468,6 +3879,65 @@ In this context, the role states that the organisation is of the type care unit.
               <children xsi:type="C_COMPLEX_OBJECT">
                 <rm_type_name>ITEM_TREE</rm_type_name>
                 <node_id>at0015</node_id>
+                <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+                  <rm_attribute_name>items</rm_attribute_name>
+                  <cardinality>
+                    <is_ordered>true</is_ordered>
+                    <is_unique>false</is_unique>
+                    <interval>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>true</upper_unbounded>
+                      <lower>0</lower>
+                      <upper>1</upper>
+                    </interval>
+                  </cardinality>
+                  <children xsi:type="ARCHETYPE_SLOT">
+                    <rm_type_name>CLUSTER</rm_type_name>
+                    <node_id>at0020</node_id>
+                    <occurrences>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>false</upper_unbounded>
+                      <lower>0</lower>
+                      <upper>1</upper>
+                    </occurrences>
+                    <includes>
+                      <expression xsi:type="EXPR_BINARY_OPERATOR">
+                        <operator>2007</operator>
+                        <right_operand xsi:type="EXPR_LEAF">
+                          <item xsi:type="C_STRING">
+                            <pattern>openEHR-EHR-CLUSTER\.device(-[a-zA-Z0-9_]+)*\.v1</pattern>
+                          </item>
+                        </right_operand>
+                      </expression>
+                    </includes>
+                  </children>
+                  <children xsi:type="ARCHETYPE_SLOT">
+                    <rm_type_name>CLUSTER</rm_type_name>
+                    <node_id>at0027</node_id>
+                    <occurrences>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>true</upper_unbounded>
+                      <lower>0</lower>
+                      <upper>1</upper>
+                    </occurrences>
+                    <includes>
+                      <expression xsi:type="EXPR_BINARY_OPERATOR">
+                        <operator>2007</operator>
+                        <right_operand xsi:type="EXPR_LEAF">
+                          <item xsi:type="C_STRING">
+                            <pattern>.*</pattern>
+                          </item>
+                        </right_operand>
+                      </expression>
+                    </includes>
+                  </children>
+                </attributes>
               </children>
             </attributes>
             <term_definitions code="at0000">
@@ -3585,6 +4055,166 @@ In this context, the role states that the organisation is of the type care unit.
                     </interval>
                   </cardinality>
                   <children xsi:type="C_COMPLEX_OBJECT">
+                    <rm_type_name>EVENT</rm_type_name>
+                    <node_id>at0002</node_id>
+                    <occurrences>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>true</upper_unbounded>
+                      <lower>0</lower>
+                      <upper>1</upper>
+                    </occurrences>
+                    <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                      <rm_attribute_name>data</rm_attribute_name>
+                      <children xsi:type="C_COMPLEX_OBJECT">
+                        <rm_type_name>ITEM_TREE</rm_type_name>
+                        <node_id>at0003</node_id>
+                        <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+                          <rm_attribute_name>items</rm_attribute_name>
+                          <cardinality>
+                            <is_ordered>false</is_ordered>
+                            <is_unique>false</is_unique>
+                            <interval>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>true</upper_unbounded>
+                              <lower>1</lower>
+                              <upper>1</upper>
+                            </interval>
+                          </cardinality>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0004</node_id>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_QUANTITY">
+                                <rm_type_name>DV_QUANTITY</rm_type_name>
+                                <node_id></node_id>
+                                <property>
+                                  <terminology_id>
+                                    <value>openehr</value>
+                                  </terminology_id>
+                                  <code_string>122</code_string>
+                                </property>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>1000</upper>
+                                  </magnitude>
+                                  <units>cm</units>
+                                </list>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>250</upper>
+                                  </magnitude>
+                                  <units>[in_i]</units>
+                                </list>
+                              </children>
+                            </attributes>
+                          </children>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0018</node_id>
+                            <occurrences>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>false</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_TEXT</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
+                          </children>
+                        </attributes>
+                      </children>
+                    </attributes>
+                    <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                      <rm_attribute_name>state</rm_attribute_name>
+                      <children xsi:type="C_COMPLEX_OBJECT">
+                        <rm_type_name>ITEM_TREE</rm_type_name>
+                        <node_id>at0013</node_id>
+                        <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+                          <rm_attribute_name>items</rm_attribute_name>
+                          <cardinality>
+                            <is_ordered>false</is_ordered>
+                            <is_unique>false</is_unique>
+                            <interval>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>true</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </interval>
+                          </cardinality>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0014</node_id>
+                            <occurrences>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>false</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_CODED_TEXT</rm_type_name>
+                                <node_id></node_id>
+                                <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                                  <rm_attribute_name>defining_code</rm_attribute_name>
+                                  <children xsi:type="C_CODE_PHRASE">
+                                    <rm_type_name>CODE_PHRASE</rm_type_name>
+                                    <node_id></node_id>
+                                    <terminology_id>
+                                      <value>local</value>
+                                    </terminology_id>
+                                    <code_list>at0016</code_list>
+                                    <code_list>at0020</code_list>
+                                  </children>
+                                </attributes>
+                              </children>
+                            </attributes>
+                          </children>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0019</node_id>
+                            <occurrences>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>false</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_TEXT</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
+                          </children>
+                        </attributes>
+                      </children>
+                    </attributes>
+                  </children>
+                  <children xsi:type="C_COMPLEX_OBJECT">
                     <rm_type_name>POINT_EVENT</rm_type_name>
                     <node_id>at0002.1</node_id>
                     <occurrences>
@@ -3611,6 +4241,79 @@ In this context, the role states that the organisation is of the type care unit.
                       </cardinality>
                       <children xsi:type="C_COMPLEX_OBJECT">
                         <rm_type_name>ITEM_TREE</rm_type_name>
+                        <node_id>at0003</node_id>
+                        <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+                          <rm_attribute_name>items</rm_attribute_name>
+                          <cardinality>
+                            <is_ordered>false</is_ordered>
+                            <is_unique>false</is_unique>
+                            <interval>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>true</upper_unbounded>
+                              <lower>1</lower>
+                              <upper>1</upper>
+                            </interval>
+                          </cardinality>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0004</node_id>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_QUANTITY">
+                                <rm_type_name>DV_QUANTITY</rm_type_name>
+                                <node_id></node_id>
+                                <property>
+                                  <terminology_id>
+                                    <value>openehr</value>
+                                  </terminology_id>
+                                  <code_string>122</code_string>
+                                </property>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>1000</upper>
+                                  </magnitude>
+                                  <units>cm</units>
+                                </list>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>250</upper>
+                                  </magnitude>
+                                  <units>[in_i]</units>
+                                </list>
+                              </children>
+                            </attributes>
+                          </children>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0018</node_id>
+                            <occurrences>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>false</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_TEXT</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
+                          </children>
+                        </attributes>
+                      </children>
+                      <children xsi:type="C_COMPLEX_OBJECT">
+                        <rm_type_name>ITEM_TREE</rm_type_name>
                         <node_id>at0003.1</node_id>
                         <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
                           <rm_attribute_name>items</rm_attribute_name>
@@ -3628,6 +4331,41 @@ In this context, the role states that the organisation is of the type care unit.
                           </cardinality>
                           <children xsi:type="C_COMPLEX_OBJECT">
                             <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0004</node_id>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_QUANTITY">
+                                <rm_type_name>DV_QUANTITY</rm_type_name>
+                                <node_id></node_id>
+                                <property>
+                                  <terminology_id>
+                                    <value>openehr</value>
+                                  </terminology_id>
+                                  <code_string>122</code_string>
+                                </property>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>1000</upper>
+                                  </magnitude>
+                                  <units>cm</units>
+                                </list>
+                                <list>
+                                  <magnitude>
+                                    <lower_included>true</lower_included>
+                                    <upper_included>true</upper_included>
+                                    <lower>0</lower>
+                                    <upper>250</upper>
+                                  </magnitude>
+                                  <units>[in_i]</units>
+                                </list>
+                              </children>
+                            </attributes>
+                          </children>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
                             <node_id>at0018.1</node_id>
                             <occurrences>
                               <lower_included>true</lower_included>
@@ -3637,6 +4375,13 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_TEXT</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
                           </children>
                         </attributes>
                       </children>
@@ -3655,6 +4400,75 @@ In this context, the role states that the organisation is of the type care unit.
                           <upper>1</upper>
                         </interval>
                       </cardinality>
+                      <children xsi:type="C_COMPLEX_OBJECT">
+                        <rm_type_name>ITEM_TREE</rm_type_name>
+                        <node_id>at0013</node_id>
+                        <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+                          <rm_attribute_name>items</rm_attribute_name>
+                          <cardinality>
+                            <is_ordered>false</is_ordered>
+                            <is_unique>false</is_unique>
+                            <interval>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>true</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </interval>
+                          </cardinality>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0014</node_id>
+                            <occurrences>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>false</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_CODED_TEXT</rm_type_name>
+                                <node_id></node_id>
+                                <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                                  <rm_attribute_name>defining_code</rm_attribute_name>
+                                  <children xsi:type="C_CODE_PHRASE">
+                                    <rm_type_name>CODE_PHRASE</rm_type_name>
+                                    <node_id></node_id>
+                                    <terminology_id>
+                                      <value>local</value>
+                                    </terminology_id>
+                                    <code_list>at0016</code_list>
+                                    <code_list>at0020</code_list>
+                                  </children>
+                                </attributes>
+                              </children>
+                            </attributes>
+                          </children>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0019</node_id>
+                            <occurrences>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>false</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_TEXT</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
+                          </children>
+                        </attributes>
+                      </children>
                       <children xsi:type="C_COMPLEX_OBJECT">
                         <rm_type_name>ITEM_TREE</rm_type_name>
                         <node_id>at0013.1</node_id>
@@ -3721,6 +4535,13 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_TEXT</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
                           </children>
                         </attributes>
                       </children>
@@ -3751,6 +4572,10 @@ In this context, the role states that the organisation is of the type care unit.
                           <upper>1</upper>
                         </interval>
                       </cardinality>
+                      <children xsi:type="C_COMPLEX_OBJECT_PROXY">
+                        <rm_type_name>ITEM_TREE</rm_type_name>
+                        <node_id>at0003</node_id>
+                      </children>
                       <children xsi:type="C_COMPLEX_OBJECT">
                         <rm_type_name>ITEM_TREE</rm_type_name>
                         <node_id>at0003.2</node_id>
@@ -3770,6 +4595,10 @@ In this context, the role states that the organisation is of the type care unit.
                           <upper>1</upper>
                         </interval>
                       </cardinality>
+                      <children xsi:type="C_COMPLEX_OBJECT_PROXY">
+                        <rm_type_name>ITEM_TREE</rm_type_name>
+                        <node_id>at0013</node_id>
+                      </children>
                       <children xsi:type="C_COMPLEX_OBJECT">
                         <rm_type_name>ITEM_TREE</rm_type_name>
                         <node_id>at0013.2</node_id>
@@ -3784,6 +4613,65 @@ In this context, the role states that the organisation is of the type care unit.
               <children xsi:type="C_COMPLEX_OBJECT">
                 <rm_type_name>ITEM_TREE</rm_type_name>
                 <node_id>at0007</node_id>
+                <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+                  <rm_attribute_name>items</rm_attribute_name>
+                  <cardinality>
+                    <is_ordered>true</is_ordered>
+                    <is_unique>false</is_unique>
+                    <interval>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>true</upper_unbounded>
+                      <lower>0</lower>
+                      <upper>1</upper>
+                    </interval>
+                  </cardinality>
+                  <children xsi:type="ARCHETYPE_SLOT">
+                    <rm_type_name>CLUSTER</rm_type_name>
+                    <node_id>at0011</node_id>
+                    <occurrences>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>false</upper_unbounded>
+                      <lower>0</lower>
+                      <upper>1</upper>
+                    </occurrences>
+                    <includes>
+                      <expression xsi:type="EXPR_BINARY_OPERATOR">
+                        <operator>2007</operator>
+                        <right_operand xsi:type="EXPR_LEAF">
+                          <item xsi:type="C_STRING">
+                            <pattern>openEHR-EHR-CLUSTER\.device(-[a-zA-Z0-9_]+)*\.v1</pattern>
+                          </item>
+                        </right_operand>
+                      </expression>
+                    </includes>
+                  </children>
+                  <children xsi:type="ARCHETYPE_SLOT">
+                    <rm_type_name>CLUSTER</rm_type_name>
+                    <node_id>at0022</node_id>
+                    <occurrences>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>true</upper_unbounded>
+                      <lower>0</lower>
+                      <upper>1</upper>
+                    </occurrences>
+                    <includes>
+                      <expression xsi:type="EXPR_BINARY_OPERATOR">
+                        <operator>2007</operator>
+                        <right_operand xsi:type="EXPR_LEAF">
+                          <item xsi:type="C_STRING">
+                            <pattern>.*</pattern>
+                          </item>
+                        </right_operand>
+                      </expression>
+                    </includes>
+                  </children>
+                </attributes>
               </children>
             </attributes>
             <term_definitions code="at0000">
@@ -32524,6 +33412,14 @@ In this context, the role states that the organisation is of the type care unit.
                   <children xsi:type="C_COMPLEX_OBJECT">
                     <rm_type_name>POINT_EVENT</rm_type_name>
                     <node_id>at0002.1</node_id>
+                    <occurrences>
+                      <lower_included>true</lower_included>
+                      <upper_included>true</upper_included>
+                      <lower_unbounded>false</lower_unbounded>
+                      <upper_unbounded>false</upper_unbounded>
+                      <lower>0</lower>
+                      <upper>1</upper>
+                    </occurrences>
                     <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
                       <rm_attribute_name>data</rm_attribute_name>
                       <cardinality>
@@ -32566,6 +33462,13 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_ORDINAL">
+                                <rm_type_name>DV_ORDINAL</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
                           </children>
                           <children xsi:type="C_COMPLEX_OBJECT">
                             <rm_type_name>ELEMENT</rm_type_name>
@@ -32578,6 +33481,13 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_ORDINAL">
+                                <rm_type_name>DV_ORDINAL</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
                           </children>
                           <children xsi:type="C_COMPLEX_OBJECT">
                             <rm_type_name>ELEMENT</rm_type_name>
@@ -32590,6 +33500,13 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_ORDINAL">
+                                <rm_type_name>DV_ORDINAL</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
                           </children>
                           <children xsi:type="C_COMPLEX_OBJECT">
                             <rm_type_name>ELEMENT</rm_type_name>
@@ -32602,6 +33519,13 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_ORDINAL">
+                                <rm_type_name>DV_ORDINAL</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
                           </children>
                           <children xsi:type="C_COMPLEX_OBJECT">
                             <rm_type_name>ELEMENT</rm_type_name>
@@ -32614,6 +33538,13 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_ORDINAL">
+                                <rm_type_name>DV_ORDINAL</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
                           </children>
                           <children xsi:type="C_COMPLEX_OBJECT">
                             <rm_type_name>ELEMENT</rm_type_name>
@@ -32626,6 +33557,13 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_ORDINAL">
+                                <rm_type_name>DV_ORDINAL</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
                           </children>
                           <children xsi:type="C_COMPLEX_OBJECT">
                             <rm_type_name>ELEMENT</rm_type_name>
@@ -32638,6 +33576,13 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_ORDINAL">
+                                <rm_type_name>DV_ORDINAL</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
                           </children>
                           <children xsi:type="C_COMPLEX_OBJECT">
                             <rm_type_name>ELEMENT</rm_type_name>
@@ -32650,6 +33595,13 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_ORDINAL">
+                                <rm_type_name>DV_ORDINAL</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
                           </children>
                           <children xsi:type="C_COMPLEX_OBJECT">
                             <rm_type_name>ELEMENT</rm_type_name>
@@ -32662,6 +33614,13 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_ORDINAL">
+                                <rm_type_name>DV_ORDINAL</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
                           </children>
                           <children xsi:type="C_COMPLEX_OBJECT">
                             <rm_type_name>ELEMENT</rm_type_name>
@@ -32674,6 +33633,39 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_DV_ORDINAL">
+                                <rm_type_name>DV_ORDINAL</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
+                          </children>
+                          <children xsi:type="C_COMPLEX_OBJECT">
+                            <rm_type_name>ELEMENT</rm_type_name>
+                            <node_id>at0022</node_id>
+                            <occurrences>
+                              <lower_included>true</lower_included>
+                              <upper_included>true</upper_included>
+                              <lower_unbounded>false</lower_unbounded>
+                              <upper_unbounded>false</upper_unbounded>
+                              <lower>0</lower>
+                              <upper>1</upper>
+                            </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_COUNT</rm_type_name>
+                                <node_id></node_id>
+                                <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                                  <rm_attribute_name>magnitude</rm_attribute_name>
+                                  <children xsi:type="C_DV_TEXT">
+                                    <rm_type_name>Real</rm_type_name>
+                                    <node_id></node_id>
+                                  </children>
+                                </attributes>
+                              </children>
+                            </attributes>
                           </children>
                           <children xsi:type="C_COMPLEX_OBJECT">
                             <rm_type_name>ELEMENT</rm_type_name>
@@ -32693,6 +33685,10 @@ In this context, the role states that the organisation is of the type care unit.
                                 <node_id></node_id>
                                 <attributes xsi:type="C_SINGLE_ATTRIBUTE">
                                   <rm_attribute_name>magnitude</rm_attribute_name>
+                                  <children xsi:type="C_DV_TEXT">
+                                    <rm_type_name>Real</rm_type_name>
+                                    <node_id></node_id>
+                                  </children>
                                   <children xsi:type="C_INTEGER">
                                     <rm_type_name>INTEGER</rm_type_name>
                                     <node_id></node_id>
@@ -32720,6 +33716,13 @@ In this context, the role states that the organisation is of the type care unit.
                               <lower>0</lower>
                               <upper>0</upper>
                             </occurrences>
+                            <attributes xsi:type="C_SINGLE_ATTRIBUTE">
+                              <rm_attribute_name>value</rm_attribute_name>
+                              <children xsi:type="C_COMPLEX_OBJECT">
+                                <rm_type_name>DV_TEXT</rm_type_name>
+                                <node_id></node_id>
+                              </children>
+                            </attributes>
                           </children>
                         </attributes>
                       </children>
@@ -32834,6 +33837,154 @@ In this context, the role states that the organisation is of the type care unit.
                 </attributes>
               </children>
             </attributes>
+            <term_definitions code="at0000">
+              <items id="text">Alcohol Use Disorders Identification Test (AUDIT)</items>
+              <items id="description">Ten question screening test to identify harmful alcohol consumption.</items>
+            </term_definitions>
+            <term_definitions code="at0001">
+              <items id="text">Event Series</items>
+              <items id="description">@ internal @</items>
+            </term_definitions>
+            <term_definitions code="at0002">
+              <items id="text">Any point in time</items>
+              <items id="description">Default, unspecified point in time event which may be explicitly defined in a template or at run-time.</items>
+            </term_definitions>
+            <term_definitions code="at0003">
+              <items id="text">Tree</items>
+              <items id="description">@ internal @</items>
+            </term_definitions>
+            <term_definitions code="at0004">
+              <items id="text">Frequency of consumption</items>
+              <items id="description">How often did you have a drink containing alcohol in the past year?</items>
+            </term_definitions>
+            <term_definitions code="at0005">
+              <items id="text">Never</items>
+              <items id="description">No drinking of alcohol in the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0006">
+              <items id="text">Monthly or Less</items>
+              <items id="description">Drinking alcohol monthly or less frequently during the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0007">
+              <items id="text">2 to 4 Times a Month</items>
+              <items id="description">Drinking alcohol two to four times a month during the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0008">
+              <items id="text">2 to 3 Times a Week</items>
+              <items id="description">Drinking alcohol two to three times a week during the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0009">
+              <items id="text">4 or More Times a Week</items>
+              <items id="description">Drinking alcohol four or more times a week during the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0010">
+              <items id="text">Typical consumption</items>
+              <items id="description">How many drinks did you have on a typical day when you were drinking in the past year?</items>
+            </term_definitions>
+            <term_definitions code="at0011">
+              <items id="text">1 or 2</items>
+              <items id="description">One or two drinks of alcohol on a typical day in the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0012">
+              <items id="text">3 or 4</items>
+              <items id="description">Three or four drinks of alcohol on a typical day in the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0013">
+              <items id="text">5 or 6</items>
+              <items id="description">Five or six drinks of alcohol on a typical day in the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0014">
+              <items id="text">7 to 9</items>
+              <items id="description">Seven, eight or nine drinks of alcohol on a typical day in the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0015">
+              <items id="text">10 or More</items>
+              <items id="description">Ten or more drinks of alcohol on a typical day in the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0016">
+              <items id="text">Binge drinking</items>
+              <items id="description">How often did you have six or more drinks on one occasion in the past year?</items>
+            </term_definitions>
+            <term_definitions code="at0017">
+              <items id="text">Never</items>
+              <items id="description">Never, in the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0018">
+              <items id="text">Less than Monthly</items>
+              <items id="description">Less than monthly, during the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0019">
+              <items id="text">Monthly</items>
+              <items id="description">Monthly, during the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0020">
+              <items id="text">Weekly</items>
+              <items id="description">Weekly, during the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0021">
+              <items id="text">Daily or Almost Daily</items>
+              <items id="description">Daily, or almost daily, during the past year.</items>
+            </term_definitions>
+            <term_definitions code="at0022">
+              <items id="text">AUDIT total score</items>
+              <items id="description">Total Score calculated from the 10 AUDIT questions.</items>
+            </term_definitions>
+            <term_definitions code="at0023">
+              <items id="text">Inability to stop</items>
+              <items id="description">How often during the last year have you found that you were not able to stop drinking once you had started?</items>
+            </term_definitions>
+            <term_definitions code="at0024">
+              <items id="text">Failed expectations</items>
+              <items id="description">How often during the last year have you failed to do what was normally expected of you because of drinking?</items>
+            </term_definitions>
+            <term_definitions code="at0025">
+              <items id="text">Morning drinking</items>
+              <items id="description">How often during the last year have you needed a first drink in the morning to get yourself going after a heavy drinking session?</items>
+            </term_definitions>
+            <term_definitions code="at0026">
+              <items id="text">Guilt/remorse</items>
+              <items id="description">How often during the last year have you had a feeling of guilt or remorse after drinking?</items>
+            </term_definitions>
+            <term_definitions code="at0027">
+              <items id="text">Loss of memory</items>
+              <items id="description">How often during the last year have you been unable to remember what happened the night before because of your drinking?</items>
+            </term_definitions>
+            <term_definitions code="at0028">
+              <items id="text">Injuries</items>
+              <items id="description">Have you or someone else been injured because of your drinking?</items>
+            </term_definitions>
+            <term_definitions code="at0029">
+              <items id="text">External concern</items>
+              <items id="description">Has a relative, friend, doctor, or other health care worker been concerned about your drinking or suggested you cut down?</items>
+            </term_definitions>
+            <term_definitions code="at0030">
+              <items id="text">No</items>
+              <items id="description">No occurrence.</items>
+            </term_definitions>
+            <term_definitions code="at0031">
+              <items id="text">Yes, but not in the last year.</items>
+              <items id="description">Yes, this has occurred, but not in the last year.</items>
+            </term_definitions>
+            <term_definitions code="at0032">
+              <items id="text">Yes, during the last year.</items>
+              <items id="description">Yes this has occurred during the last year.</items>
+            </term_definitions>
+            <term_definitions code="at0033">
+              <items id="text">AUDIT-C total score</items>
+              <items id="description">Total Score calculated from the first 3 questions only.</items>
+            </term_definitions>
+            <term_definitions code="at0034">
+              <items id="text">Comment</items>
+              <items id="description">Additional narrative about the screening test, not captured in other fields.</items>
+            </term_definitions>
+            <term_definitions code="at0035">
+              <items id="text">Tree</items>
+              <items id="description">@ internal @</items>
+            </term_definitions>
+            <term_definitions code="at0036">
+              <items id="text">Extension</items>
+              <items id="description">Additional information required to extend the model with local content or to align with other reference models or formalisms.</items>
+            </term_definitions>
           </children>
         </attributes>
         <term_definitions code="at0000">
@@ -43423,7 +44574,305 @@ I denna kontext avses vårdenhetens namn.</items>
     </term_definitions>
   </component_ontologies>
   <component_ontologies archetype_id="openEHR-EHR-OBSERVATION.ovl-alcohol_audit-001.v0">
+    <term_definitions language="en">
+      <items code="at0000">
+        <items id="text">Alcohol Use Disorders Identification Test (AUDIT)</items>
+        <items id="description">Ten question screening test to identify harmful alcohol consumption.</items>
+      </items>
+      <items code="at0001">
+        <items id="text">Event Series</items>
+        <items id="description">@ internal @</items>
+      </items>
+      <items code="at0002">
+        <items id="text">Any point in time</items>
+        <items id="description">Default, unspecified point in time event which may be explicitly defined in a template or at run-time.</items>
+      </items>
+      <items code="at0003">
+        <items id="text">Tree</items>
+        <items id="description">@ internal @</items>
+      </items>
+      <items code="at0004">
+        <items id="text">Frequency of consumption</items>
+        <items id="description">How often did you have a drink containing alcohol in the past year?</items>
+      </items>
+      <items code="at0005">
+        <items id="text">Never</items>
+        <items id="description">No drinking of alcohol in the past year.</items>
+      </items>
+      <items code="at0006">
+        <items id="text">Monthly or Less</items>
+        <items id="description">Drinking alcohol monthly or less frequently during the past year.</items>
+      </items>
+      <items code="at0007">
+        <items id="text">2 to 4 Times a Month</items>
+        <items id="description">Drinking alcohol two to four times a month during the past year.</items>
+      </items>
+      <items code="at0008">
+        <items id="text">2 to 3 Times a Week</items>
+        <items id="description">Drinking alcohol two to three times a week during the past year.</items>
+      </items>
+      <items code="at0009">
+        <items id="text">4 or More Times a Week</items>
+        <items id="description">Drinking alcohol four or more times a week during the past year.</items>
+      </items>
+      <items code="at0010">
+        <items id="text">Typical consumption</items>
+        <items id="description">How many drinks did you have on a typical day when you were drinking in the past year?</items>
+      </items>
+      <items code="at0011">
+        <items id="text">1 or 2</items>
+        <items id="description">One or two drinks of alcohol on a typical day in the past year.</items>
+      </items>
+      <items code="at0012">
+        <items id="text">3 or 4</items>
+        <items id="description">Three or four drinks of alcohol on a typical day in the past year.</items>
+      </items>
+      <items code="at0013">
+        <items id="text">5 or 6</items>
+        <items id="description">Five or six drinks of alcohol on a typical day in the past year.</items>
+      </items>
+      <items code="at0014">
+        <items id="text">7 to 9</items>
+        <items id="description">Seven, eight or nine drinks of alcohol on a typical day in the past year.</items>
+      </items>
+      <items code="at0015">
+        <items id="text">10 or More</items>
+        <items id="description">Ten or more drinks of alcohol on a typical day in the past year.</items>
+      </items>
+      <items code="at0016">
+        <items id="text">Binge drinking</items>
+        <items id="description">How often did you have six or more drinks on one occasion in the past year?</items>
+      </items>
+      <items code="at0017">
+        <items id="text">Never</items>
+        <items id="description">Never, in the past year.</items>
+      </items>
+      <items code="at0018">
+        <items id="text">Less than Monthly</items>
+        <items id="description">Less than monthly, during the past year.</items>
+      </items>
+      <items code="at0019">
+        <items id="text">Monthly</items>
+        <items id="description">Monthly, during the past year.</items>
+      </items>
+      <items code="at0020">
+        <items id="text">Weekly</items>
+        <items id="description">Weekly, during the past year.</items>
+      </items>
+      <items code="at0021">
+        <items id="text">Daily or Almost Daily</items>
+        <items id="description">Daily, or almost daily, during the past year.</items>
+      </items>
+      <items code="at0022">
+        <items id="text">AUDIT total score</items>
+        <items id="description">Total Score calculated from the 10 AUDIT questions.</items>
+      </items>
+      <items code="at0023">
+        <items id="text">Inability to stop</items>
+        <items id="description">How often during the last year have you found that you were not able to stop drinking once you had started?</items>
+      </items>
+      <items code="at0024">
+        <items id="text">Failed expectations</items>
+        <items id="description">How often during the last year have you failed to do what was normally expected of you because of drinking?</items>
+      </items>
+      <items code="at0025">
+        <items id="text">Morning drinking</items>
+        <items id="description">How often during the last year have you needed a first drink in the morning to get yourself going after a heavy drinking session?</items>
+      </items>
+      <items code="at0026">
+        <items id="text">Guilt/remorse</items>
+        <items id="description">How often during the last year have you had a feeling of guilt or remorse after drinking?</items>
+      </items>
+      <items code="at0027">
+        <items id="text">Loss of memory</items>
+        <items id="description">How often during the last year have you been unable to remember what happened the night before because of your drinking?</items>
+      </items>
+      <items code="at0028">
+        <items id="text">Injuries</items>
+        <items id="description">Have you or someone else been injured because of your drinking?</items>
+      </items>
+      <items code="at0029">
+        <items id="text">External concern</items>
+        <items id="description">Has a relative, friend, doctor, or other health care worker been concerned about your drinking or suggested you cut down?</items>
+      </items>
+      <items code="at0030">
+        <items id="text">No</items>
+        <items id="description">No occurrence.</items>
+      </items>
+      <items code="at0031">
+        <items id="text">Yes, but not in the last year.</items>
+        <items id="description">Yes, this has occurred, but not in the last year.</items>
+      </items>
+      <items code="at0032">
+        <items id="text">Yes, during the last year.</items>
+        <items id="description">Yes this has occurred during the last year.</items>
+      </items>
+      <items code="at0033">
+        <items id="text">AUDIT-C total score</items>
+        <items id="description">Total Score calculated from the first 3 questions only.</items>
+      </items>
+      <items code="at0034">
+        <items id="text">Comment</items>
+        <items id="description">Additional narrative about the screening test, not captured in other fields.</items>
+      </items>
+      <items code="at0035">
+        <items id="text">Tree</items>
+        <items id="description">@ internal @</items>
+      </items>
+      <items code="at0036">
+        <items id="text">Extension</items>
+        <items id="description">Additional information required to extend the model with local content or to align with other reference models or formalisms.</items>
+      </items>
+    </term_definitions>
     <term_definitions language="sv">
+      <items code="at0000">
+        <items id="text">Alcohol Use Disorders Identification Test (AUDIT)</items>
+        <items id="description">*Ten question screening test to identify harmful alcohol consumption. (en)</items>
+      </items>
+      <items code="at0001">
+        <items id="text">Event Series</items>
+        <items id="description">@ internal @</items>
+      </items>
+      <items code="at0002">
+        <items id="text">Ospecificerad tid</items>
+        <items id="description">*Default, unspecified point in time event which may be explicitly defined in a template or at run-time. (en)</items>
+      </items>
+      <items code="at0003">
+        <items id="text">Tree</items>
+        <items id="description">@ internal @</items>
+      </items>
+      <items code="at0004">
+        <items id="text">Konsumtionsfrekvens</items>
+        <items id="description">*How often did you have a drink containing alcohol in the past year? (en)</items>
+      </items>
+      <items code="at0005">
+        <items id="text">*Never (en)</items>
+        <items id="description">*No drinking of alcohol in the past year. (en)</items>
+      </items>
+      <items code="at0006">
+        <items id="text">*Monthly or Less (en)</items>
+        <items id="description">*Drinking alcohol monthly or less frequently during the past year. (en)</items>
+      </items>
+      <items code="at0007">
+        <items id="text">*2 to 4 Times a Month (en)</items>
+        <items id="description">*Drinking alcohol two to four times a month during the past year. (en)</items>
+      </items>
+      <items code="at0008">
+        <items id="text">*2 to 3 Times a Week (en)</items>
+        <items id="description">*Drinking alcohol two to three times a week during the past year. (en)</items>
+      </items>
+      <items code="at0009">
+        <items id="text">*4 or More Times a Week (en)</items>
+        <items id="description">*Drinking alcohol four or more times a week during the past year. (en)</items>
+      </items>
+      <items code="at0010">
+        <items id="text">Typisk konsumtion</items>
+        <items id="description">*How many drinks did you have on a typical day when you were drinking in the past year? (en)</items>
+      </items>
+      <items code="at0011">
+        <items id="text">*1 or 2 (en)</items>
+        <items id="description">*One or two drinks of alcohol on a typical day in the past year. (en)</items>
+      </items>
+      <items code="at0012">
+        <items id="text">*3 or 4 (en)</items>
+        <items id="description">*Three or four drinks of alcohol on a typical day in the past year. (en)</items>
+      </items>
+      <items code="at0013">
+        <items id="text">*5 or 6 (en)</items>
+        <items id="description">*Five or six drinks of alcohol on a typical day in the past year. (en)</items>
+      </items>
+      <items code="at0014">
+        <items id="text">*7 to 9 (en)</items>
+        <items id="description">*Seven, eight or nine drinks of alcohol on a typical day in the past year. (en)</items>
+      </items>
+      <items code="at0015">
+        <items id="text">*10 or More (en)</items>
+        <items id="description">*Ten or more drinks of alcohol on a typical day in the past year. (en)</items>
+      </items>
+      <items code="at0016">
+        <items id="text">Intensivkonsumtion av alkohol</items>
+        <items id="description">*How often did you have six or more drinks on one occasion in the past year? (en)</items>
+      </items>
+      <items code="at0017">
+        <items id="text">*Never (en)</items>
+        <items id="description">*Never, in the past year. (en)</items>
+      </items>
+      <items code="at0018">
+        <items id="text">*Less than Monthly (en)</items>
+        <items id="description">*Less than monthly, during the past year. (en)</items>
+      </items>
+      <items code="at0019">
+        <items id="text">*Monthly (en)</items>
+        <items id="description">*Monthly, during the past year. (en)</items>
+      </items>
+      <items code="at0020">
+        <items id="text">*Weekly (en)</items>
+        <items id="description">*Weekly, during the past year. (en)</items>
+      </items>
+      <items code="at0021">
+        <items id="text">*Daily or Almost Daily (en)</items>
+        <items id="description">*Daily, or almost daily, during the past year. (en)</items>
+      </items>
+      <items code="at0022">
+        <items id="text">AUDIT total poäng</items>
+        <items id="description">*Total Score calculated from the 10 AUDIT questions. (en)</items>
+      </items>
+      <items code="at0023">
+        <items id="text">Oförmåga att sluta</items>
+        <items id="description">*How often during the last year have you found that you were not able to stop drinking once you had started? (en)</items>
+      </items>
+      <items code="at0024">
+        <items id="text">Ej uppfyllda förväntningar</items>
+        <items id="description">*How often during the last year have you failed to do what was normally expected of you because of drinking? (en)</items>
+      </items>
+      <items code="at0025">
+        <items id="text">Morgondrickande</items>
+        <items id="description">*How often during the last year have you needed a first drink in the morning to get yourself going after a heavy drinking session? (en)</items>
+      </items>
+      <items code="at0026">
+        <items id="text">Ångst</items>
+        <items id="description">*How often during the last year have you had a feeling of guilt or remorse after drinking? (en)</items>
+      </items>
+      <items code="at0027">
+        <items id="text">Minnesförlust</items>
+        <items id="description">*How often during the last year have you been unable to remember what happened the night before because of your drinking? (en)</items>
+      </items>
+      <items code="at0028">
+        <items id="text">Skador</items>
+        <items id="description">*Have you or someone else been injured because of your drinking? (en)</items>
+      </items>
+      <items code="at0029">
+        <items id="text">Oro från omgivningen</items>
+        <items id="description">*Has a relative, friend, doctor, or other health care worker been concerned about your drinking or suggested you cut down? (en)</items>
+      </items>
+      <items code="at0030">
+        <items id="text">*No (en)</items>
+        <items id="description">*No occurrence. (en)</items>
+      </items>
+      <items code="at0031">
+        <items id="text">*Yes, but not in the last year. (en)</items>
+        <items id="description">*Yes, this has occurred, but not in the last year. (en)</items>
+      </items>
+      <items code="at0032">
+        <items id="text">*Yes, during the last year. (en)</items>
+        <items id="description">*Yes this has occurred during the last year. (en)</items>
+      </items>
+      <items code="at0033">
+        <items id="text">AUDIT-C total poäng</items>
+        <items id="description">*Total Score calculated from the first 3 questions only. (en)</items>
+      </items>
+      <items code="at0034">
+        <items id="text">Kommentar</items>
+        <items id="description">*Additional narrative about the screening test, not captured in other fields. (en)</items>
+      </items>
+      <items code="at0035">
+        <items id="text">Tree</items>
+        <items id="description">@ internal @</items>
+      </items>
+      <items code="at0036">
+        <items id="text">Tilläggsinformation</items>
+        <items id="description">*Additional information required to extend the model with local content or to align with other reference models or formalisms. (en)</items>
+      </items>
       <items code="at0002.1">
         <items id="text">AUDIT vid inskrivning</items>
         <items id="description">*Default, unspecified point in time event which may be explicitly defined in a template or at run-time. (en)</items>
@@ -44199,6 +45648,14 @@ I denna kontext avses vårdenhetens namn.</items>
   <annotations path="/content[at0.10]/items[at0005.4]/protocol[at0029]/items[at0032]">
     <items id="L10n.en">Extension</items>
     <items id="L10n.sv">Tilläggsinformation</items>
+  </annotations>
+  <annotations path="/content[at0.10]/items[at0005.5]">
+    <items id="L10n.en">Alcohol Use Disorders Identification Test (AUDIT)</items>
+    <items id="L10n.sv">Alcohol Use Disorders Identification Test (AUDIT)</items>
+  </annotations>
+  <annotations path="/content[at0.10]/items[at0005.5]/data[at0001]/events[at0002.1]/data[at0003]/items[at0022]">
+    <items id="L10n.en">AUDIT total score</items>
+    <items id="L10n.sv">AUDIT total poäng</items>
   </annotations>
   <annotations path="/content[at0.10]/items[at0005.5]/protocol[at0035]/items[at0036.1]">
     <items id="L10n.en">Follow up</items>
@@ -45544,9 +47001,49 @@ I denna kontext avses vårdenhetens namn.</items>
     <items id="L10n.en">Any event</items>
     <items id="L10n.sv">Inskrivningsvikt</items>
   </annotations>
-  <annotations path="/content[at0.6]/items[at0.2]/data[at0002]/events[at0003.1]/data[at0001.1]/items[at0004.1]">
+  <annotations path="/content[at0.6]/items[at0.2]/data[at0002]/events[at0003.1]/data[at0001]/items[at0004]">
     <items id="L10n.en">Weight</items>
     <items id="L10n.sv">Vikt</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.2]/data[at0002]/events[at0003.1]/data[at0001]/items[at0024]">
+    <items id="L10n.en">Comment</items>
+    <items id="L10n.sv">Kommentar</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.2]/data[at0002]/events[at0003.1]/state[at0008]/items[at0009]">
+    <items id="L10n.en">State of dress</items>
+    <items id="L10n.sv">Klädsel</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.2]/data[at0002]/events[at0003.1]/state[at0008]/items[at0025]">
+    <items id="L10n.en">Confounding factors</items>
+    <items id="L10n.sv">Möjliga felkällor</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.2]/data[at0002]/events[at0003]">
+    <items id="L10n.en">Any event</items>
+    <items id="L10n.sv">Ospecificerad händelse</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.2]/data[at0002]/events[at0003]/data[at0001]/items[at0004]">
+    <items id="L10n.en">Weight</items>
+    <items id="L10n.sv">Vikt</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.2]/data[at0002]/events[at0003]/data[at0001]/items[at0024]">
+    <items id="L10n.en">Comment</items>
+    <items id="L10n.sv">Kommentar</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.2]/data[at0002]/events[at0003]/state[at0008]/items[at0009]">
+    <items id="L10n.en">State of dress</items>
+    <items id="L10n.sv">Klädsel</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.2]/data[at0002]/events[at0003]/state[at0008]/items[at0025]">
+    <items id="L10n.en">Confounding factors</items>
+    <items id="L10n.sv">Möjliga felkällor</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.2]/protocol[at0015]/items[at0020]">
+    <items id="L10n.en">Device</items>
+    <items id="L10n.sv">Utrustning</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.2]/protocol[at0015]/items[at0027]">
+    <items id="L10n.en">Extension</items>
+    <items id="L10n.sv">Tilläggsinformation</items>
   </annotations>
   <annotations path="/content[at0.6]/items[at0.4]">
     <items id="L10n.en">Height/Length</items>
@@ -45555,6 +47052,50 @@ I denna kontext avses vårdenhetens namn.</items>
   <annotations path="/content[at0.6]/items[at0.4]/data[at0001]/events[at0002.1]">
     <items id="L10n.en">Any event</items>
     <items id="L10n.sv">Längd vid inskrivning</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.4]/data[at0001]/events[at0002.1]/data[at0003]/items[at0004]">
+    <items id="L10n.en">Height/Length</items>
+    <items id="L10n.sv">Kroppslängd</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.4]/data[at0001]/events[at0002.1]/data[at0003]/items[at0018]">
+    <items id="L10n.en">Comment</items>
+    <items id="L10n.sv">Kommentar</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.4]/data[at0001]/events[at0002.1]/state[at0013]/items[at0014]">
+    <items id="L10n.en">Position</items>
+    <items id="L10n.sv">Kroppsställning</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.4]/data[at0001]/events[at0002.1]/state[at0013]/items[at0019]">
+    <items id="L10n.en">Confounding factors</items>
+    <items id="L10n.sv">Möjliga felkällor</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.4]/data[at0001]/events[at0002]">
+    <items id="L10n.en">Any event</items>
+    <items id="L10n.sv">Händelse</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.4]/data[at0001]/events[at0002]/data[at0003]/items[at0004]">
+    <items id="L10n.en">Height/Length</items>
+    <items id="L10n.sv">Kroppslängd</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.4]/data[at0001]/events[at0002]/data[at0003]/items[at0018]">
+    <items id="L10n.en">Comment</items>
+    <items id="L10n.sv">Kommentar</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.4]/data[at0001]/events[at0002]/state[at0013]/items[at0014]">
+    <items id="L10n.en">Position</items>
+    <items id="L10n.sv">Kroppsställning</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.4]/data[at0001]/events[at0002]/state[at0013]/items[at0019]">
+    <items id="L10n.en">Confounding factors</items>
+    <items id="L10n.sv">Möjliga felkällor</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.4]/protocol[at0007]/items[at0011]">
+    <items id="L10n.en">Device</items>
+    <items id="L10n.sv">Utrustning</items>
+  </annotations>
+  <annotations path="/content[at0.6]/items[at0.4]/protocol[at0007]/items[at0022]">
+    <items id="L10n.en">Extension</items>
+    <items id="L10n.sv">Tilläggsinformation</items>
   </annotations>
   <annotations path="/content[at0.6]/items[at0.6]">
     <items id="L10n.en">Body Mass Index (BMI)</items>
