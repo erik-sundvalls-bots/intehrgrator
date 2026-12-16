@@ -69,6 +69,8 @@ export const en = {
   helpTitle: "Tutorial and issue reporting",
   helpMenuAria: "Help menu",
   userTutorial: "User tutorial",
+  fhirconnectPlan: "FHIRconnect design plan",
+  designDocs: "Design plans & architecture",
   reportBug: "Report a bug",
   requestFeature: "Request a feature",
   uiLanguageAria: "Application UI language",

@@ -644,6 +644,7 @@
 
   <nav class="top-nav" aria-label="Plan sections">
     <div class="top-nav-links">
+      <a href="../index.html">← All Docs</a>
       <strong>FHIRconnect Webapp Plan</strong>
       <a href="#framing">1. Why Separate Webapp</a>
       <a href="#alternatives">2. Design Alternatives</a>
@@ -654,6 +655,7 @@
       <a href="#roadmap">7. Roadmap &amp; Decisions</a>
     </div>
     <div>
+      <a href="./fhirconnect-alt-a2-d3-sketch.html" style="font-size:12.5px; font-weight:700; color:var(--teal); text-decoration:none; margin-right:0.5rem;">↗ Playable D3 Sketch</a>
       <span class="pill pill-openehr">openEHR</span>
       <span>⇄</span>
       <span class="pill pill-fhir">FHIR R4 / R4B / R5</span>
@@ -1744,6 +1746,13 @@ export function validateRoundTrip(
           <li><strong>C2 (MCP Agent Loop):</strong> Expose <code>fc_get_coverage</code>, <code>fc_upsert_rules</code>, and <code>fc_compile_and_test</code> in <code>src/agent/tools.ts</code> with slot leases.</li>
         </ul>
       </div>
+    </div>
+
+    <div class="callout" style="margin:0.85rem 0 1.1rem;">
+      <strong>Fast-Track Option — Alt A2+ Directly as First UI Wave (Wave B1):</strong>
+      <p style="margin:0.3rem 0 0; font-size:13.5px;">
+        Because all <code>fhirconnect-ts</code> <code>#69</code> &amp; <code>#72</code>–<code>#76</code> hooks are shipped and Alt A2 uses compact collapsible container/leaf lists paired with an in-place Scoped Rule JSON Card (<code>#/$defs/mapping</code> + <code>upsertRule</code>), launching directly with <strong>Alt A2+ plus a collapsible full-YAML drawer</strong> avoids building separate Alt C → Alt B UIs first (~75% straightforward UI on top of Wave A adapters: ~250 LOC for D3 splines + hover, ~150 LOC for the Scoped JSON Card, ~200 LOC for Synced Test Data + <code>⇄ Swap Sides</code>). Plan 3 scale details upfront for 200+ node templates: (1) independent column scroll clamping (<code>requestAnimationFrame</code> clamping off-screen wires to gutter pins), (2) automatic <code>CompiledRule</code> / <code>FhirProfileIndex</code> leaf resolution with container-header fallback for dynamic paths, and (3) <code>&lt; 1100px</code> single-column responsive fallback without SVG gutters. 2D squarified Treemap overview (<code>src/treemap/*</code>) can follow later as an optional heatmap tab.
+      </p>
     </div>
 
     <div class="roadmap-phase">
