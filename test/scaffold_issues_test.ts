@@ -469,3 +469,87 @@ Deno.test("#374 relabelWorkspaceFromSkeleton preserves human block labels when O
   );
   workspace.dispose();
 });
+
+Deno.test("#405 OBX MHV1 Tobacco smoking summary scaffolds data ITEM_TREE, protocol, and nested CLUSTER subtrees", async () => {
+  const obxOpt = await Deno.readTextFile(
+    new URL("./fixtures/Obstetrix-MHV1/target/mhv1-prenatal-visit.encounter.v1.opt", import.meta.url),
+  );
+  const { skeleton } = getTargetFormatHandler("openehr-template").load(
+    "mhv1-prenatal-visit.encounter.v1.opt",
+    obxOpt,
+  );
+  const { initBlocklyGenerators } = await import("@intehrgrator/blockly/mod.ts");
+  initBlocklyGenerators();
+  const workspace = new Blockly.Workspace();
+  try {
+    loadSkeletonIntoWorkspace(workspace, skeleton, createEmptyModel("mhv1"), null, "en");
+    const tobacco = workspace.getAllBlocks(false).find((b) =>
+      b.type === "evaluation" && String(b.getFieldValue("ARCHETYPE_NODE_ID") || "") === "at0005.1"
+    );
+    assert(tobacco, "expected Tobacco smoking summary EVALUATION (at0005.1)");
+
+    const dataTree = tobacco.getInputTargetBlock(rmAttributeInputName("data"));
+    assert(dataTree, "expected ATTR_data ITEM_TREE on Tobacco smoking summary");
+    assertEquals(dataTree.type, "item_tree");
+    assertEquals(String(dataTree.getFieldValue("ARCHETYPE_NODE_ID") || ""), "at0001");
+
+    const dataDescendants = dataTree.getDescendants(false);
+    const dataClusters = dataDescendants.filter((b) => b.type === "cluster");
+    const clusterAtCodes = new Set(
+      dataClusters.map((b) => String(b.getFieldValue("ARCHETYPE_NODE_ID") || "")),
+    );
+    for (const expected of ["at0029", "at0064", "at0064.1", "at0064.2"]) {
+      assert(
+        clusterAtCodes.has(expected),
+        `expected nested CLUSTER ${expected} under Tobacco data tree, got [${[...clusterAtCodes].join(", ")}]`,
+      );
+    }
+
+    const dataElements = dataDescendants.filter((b) => b.type === "element");
+    const dataElementCodes = new Set(
+      dataElements.map((b) => String(b.getFieldValue("ARCHETYPE_NODE_ID") || "")),
+    );
+    for (const expected of ["at0095", "at0081", "at0081.1", "at0096.1", "at0081.2", "at0096.2"]) {
+      assert(
+        dataElementCodes.has(expected),
+        `expected nested ELEMENT ${expected} under Tobacco data tree, got [${[...dataElementCodes].join(", ")}]`,
+      );
+    }
+
+    // Unfilled optional ARCHETYPE_SLOT CLUSTERs and 0..0 elements must stay off-canvas.
+    for (const omitted of ["at0086", "at0077", "at0026"]) {
+      assertFalse(
+        clusterAtCodes.has(omitted),
+        `unfilled ARCHETYPE_SLOT CLUSTER ${omitted} must not scaffold automatically`,
+      );
+    }
+    for (const prohibited of ["at0089.1", "at0052.1"]) {
+      assertFalse(
+        dataElementCodes.has(prohibited),
+        `prohibited 0..0 ELEMENT ${prohibited} must not scaffold`,
+      );
+    }
+
+    const protocolTree = tobacco.getInputTargetBlock(rmAttributeInputName("protocol"));
+    assert(protocolTree, "expected ATTR_protocol ITEM_TREE on Tobacco smoking summary");
+    assertEquals(protocolTree.type, "item_tree");
+    assertEquals(String(protocolTree.getFieldValue("ARCHETYPE_NODE_ID") || ""), "at0021");
+    const protocolDesc = protocolTree.getDescendants(false);
+    const protocolClusters = new Set(
+      protocolDesc.filter((b) => b.type === "cluster").map((b) => String(b.getFieldValue("ARCHETYPE_NODE_ID") || "")),
+    );
+    assertFalse(protocolClusters.has("at0073"), "unfilled protocol ARCHETYPE_SLOT at0073 must not scaffold");
+    const protocolElements = new Set(
+      protocolDesc.filter((b) => b.type === "element").map((b) => String(b.getFieldValue("ARCHETYPE_NODE_ID") || "")),
+    );
+    for (const expected of ["at0071", "at0075", "at0076", "at0079", "at0072"]) {
+      assert(
+        protocolElements.has(expected),
+        `expected protocol ELEMENT ${expected}, got [${[...protocolElements].join(", ")}]`,
+      );
+    }
+  } finally {
+    workspace.dispose();
+  }
+});
+
