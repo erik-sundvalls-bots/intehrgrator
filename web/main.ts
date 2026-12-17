@@ -5359,21 +5359,29 @@ function lastAiDelivery(): "inline" | "attach" | "uri" {
 }
 
 let localModelLoadingPct: number | undefined;
+let localModelLastError: string | null = null;
 
 function syncLocalModelUi(): void {
   const status = getSharedSemanticIndex().getModelStatus();
+  if (status === "loaded" || status === "loading") {
+    localModelLastError = null;
+  }
+  const visualState = status === "unloaded" && localModelLastError ? "error" : status;
   const messages = uiChrome();
 
   const aiMenuBtn = document.getElementById("btn-copy-ai");
   if (aiMenuBtn instanceof HTMLButtonElement) {
-    aiMenuBtn.dataset.localModelState = status;
+    aiMenuBtn.dataset.localModelState = visualState;
     const baseTitle = hasAiCredentials(localStorage)
       ? messages.callAiTitle
       : messages.copyPromptTitle;
-    if (status === "loaded") {
+    if (visualState === "loaded") {
       aiMenuBtn.title = `${baseTitle} — EmbeddingGemma: ${messages.localSearchModelLoaded}`;
-    } else if (status === "loading") {
+    } else if (visualState === "loading") {
       aiMenuBtn.title = `${baseTitle} — EmbeddingGemma: ${messages.localSearchModelLoading}`;
+    } else if (visualState === "error") {
+      aiMenuBtn.title =
+        `${baseTitle} — EmbeddingGemma: ${messages.localSearchModelError} (${localModelLastError})`;
     } else {
       aiMenuBtn.title = baseTitle;
     }
@@ -5386,7 +5394,7 @@ function syncLocalModelUi(): void {
 
   const indicator = document.getElementById("ai-local-model-indicator");
   if (indicator instanceof HTMLElement) {
-    indicator.dataset.modelState = status;
+    indicator.dataset.modelState = visualState;
   }
 
   const spinner = document.getElementById("ai-local-model-spinner");
@@ -5396,14 +5404,27 @@ function syncLocalModelUi(): void {
 
   const statusText = document.getElementById("ai-local-model-status-text");
   if (statusText) {
-    if (status === "loaded") {
+    if (visualState === "loaded") {
       statusText.textContent = messages.localSearchModelLoaded;
-    } else if (status === "loading") {
+    } else if (visualState === "loading") {
       statusText.textContent = localModelLoadingPct !== undefined
         ? `${messages.localSearchModelLoading} ${localModelLoadingPct}%`
         : messages.localSearchModelLoading;
+    } else if (visualState === "error") {
+      statusText.textContent = messages.localSearchModelError;
     } else {
       statusText.textContent = messages.localSearchModelNotLoaded;
+    }
+  }
+
+  const errorEl = document.getElementById("ai-local-model-error");
+  if (errorEl instanceof HTMLElement) {
+    if (visualState === "error" && localModelLastError) {
+      errorEl.textContent = localModelLastError;
+      errorEl.hidden = false;
+    } else {
+      errorEl.textContent = "";
+      errorEl.hidden = true;
     }
   }
 
@@ -5445,6 +5466,7 @@ function installCopyAiMenu(): void {
         openAiLanguagesDialog();
       } else if (action === "preload-local-model") {
         void (async () => {
+          localModelLastError = null;
           localModelLoadingPct = undefined;
           syncLocalModelUi();
           try {
@@ -5452,14 +5474,21 @@ function installCopyAiMenu(): void {
               if (typeof p.progressPct === "number") {
                 localModelLoadingPct = p.progressPct;
               }
-              if (p.message) statusMain.textContent = p.message;
+              if (p.message) {
+                statusMain.hidden = false;
+                statusMain.textContent = p.message;
+              }
               syncLocalModelUi();
             });
+            localModelLastError = null;
             localModelLoadingPct = undefined;
+            statusMain.hidden = false;
             statusMain.textContent = uiChrome().localSearchModelLoadedStatus;
           } catch (err) {
             localModelLoadingPct = undefined;
             const msg = err instanceof Error ? err.message : String(err);
+            localModelLastError = msg;
+            statusMain.hidden = false;
             statusMain.textContent = formatMessage(uiChrome().localSearchModelLoadFailed, {
               error: msg,
             });
@@ -5469,10 +5498,12 @@ function installCopyAiMenu(): void {
         })();
       } else if (action === "unload-local-model") {
         void (async () => {
+          localModelLastError = null;
           await getSharedSemanticIndex().unloadModel();
           treemapSemanticScores = null;
           setTreemapSemanticStatus(null);
           if (editorMode === "treemap") renderTreemapAndModeBar();
+          statusMain.hidden = false;
           statusMain.textContent = uiChrome().localSearchModelUnloaded;
           syncLocalModelUi();
         })();

@@ -4266,7 +4266,8 @@ html[data-animations="off"] .tm-fly-pill {
 
 /* AI menu local EmbeddingGemma preload row & loaded indicator (#401 follow-up) */
 #btn-copy-ai[data-local-model-state="loaded"]::after,
-#btn-copy-ai[data-local-model-state="loading"]::after {
+#btn-copy-ai[data-local-model-state="loading"]::after,
+#btn-copy-ai[data-local-model-state="error"]::after {
   content: "";
   display: inline-block;
   width: 7px;
@@ -4282,6 +4283,10 @@ html[data-animations="off"] .tm-fly-pill {
 #btn-copy-ai[data-local-model-state="loading"]::after {
   background: #d97706;
   animation: ai-local-dot-pulse 1.2s ease-in-out infinite;
+}
+#btn-copy-ai[data-local-model-state="error"]::after {
+  background: #dc2626;
+  box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.25);
 }
 @media (prefers-reduced-motion: reduce) {
   #btn-copy-ai[data-local-model-state="loading"]::after {
@@ -4299,6 +4304,10 @@ html[data-animations="off"] #btn-copy-ai[data-local-model-state="loading"]::afte
   #btn-copy-ai[data-local-model-state="loading"]::after {
     forced-color-adjust: none;
     background: GrayText;
+  }
+  #btn-copy-ai[data-local-model-state="error"]::after {
+    forced-color-adjust: none;
+    background: Mark;
   }
 }
 @keyframes ai-local-dot-pulse {
@@ -4342,6 +4351,10 @@ html[data-animations="off"] #btn-copy-ai[data-local-model-state="loading"]::afte
   background: #dcfce7;
   color: #166534;
 }
+.ai-local-model-badge[data-model-state="error"] {
+  background: #fee2e2;
+  color: #991b1b;
+}
 .ai-local-model-dot {
   width: 7px;
   height: 7px;
@@ -4352,8 +4365,22 @@ html[data-animations="off"] #btn-copy-ai[data-local-model-state="loading"]::afte
 .ai-local-model-badge[data-model-state="loaded"] .ai-local-model-dot {
   background: #16a34a;
 }
+.ai-local-model-badge[data-model-state="error"] .ai-local-model-dot {
+  background: #dc2626;
+}
 .ai-local-model-badge[data-model-state="loading"] .ai-local-model-dot {
   display: none;
+}
+.ai-local-model-error {
+  padding: 4px 12px 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #991b1b;
+  background: #fef2f2;
+  border-top: 1px solid #fecaca;
+  border-bottom: 1px solid #fecaca;
+  white-space: normal;
+  word-break: break-word;
 }
 
 @property --arc-start {

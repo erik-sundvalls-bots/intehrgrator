@@ -20,6 +20,7 @@ export const fr: ChromeMessages = {
   localSearchModelLoaded: "Chargé",
   localSearchModelLoadedStatus: "Modèle de recherche local chargé (EmbeddingGemma prêt)",
   localSearchModelLoadFailed: "Impossible de charger le modèle de recherche local : {error}",
+  localSearchModelError: "Échec",
   menuAiUnloadLocalModel: "Décharger le modèle de recherche local (libérer la mémoire)",
   menuAiUnloadLocalModelTitle:
     "Décharge le modèle local EmbeddingGemma de la RAM/VRAM (les fichiers en cache restent sur le disque)",
