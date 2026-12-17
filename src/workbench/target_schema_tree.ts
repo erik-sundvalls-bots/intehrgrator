@@ -8,8 +8,9 @@
 import type { SchemaTreeNode, SkeletonNode } from "../types/mod.ts";
 import { optionalSourceRmGaps } from "../core/source/rm_tree_disclosure.ts";
 import {
+  appendSchemaLabelContent,
   createOptionalRmToggle,
-  markDeprecatedTreeName,
+  helpfulRmAttributeLabel,
   rmExpansionPaths,
   type SchemaTreeRenderOptions,
 } from "./tree_views.ts";
@@ -171,6 +172,7 @@ export function renderTargetSchemaTree(
         options,
         rerender,
         "",
+        nodes,
       ),
     );
   }
@@ -186,6 +188,7 @@ function buildTargetNode(
   options: TargetSchemaTreeOptions,
   rerender: () => void,
   parentRmType: string,
+  siblings: readonly (TargetTreeNode | SchemaTreeNode)[],
 ): HTMLElement {
   const synthetic = node.rmOrigin === "rm-optional" || node.rmOrigin === "rm-mandatory";
   const row = document.createElement("div");
@@ -206,7 +209,9 @@ function buildTargetNode(
       toggle.type = "button";
       toggle.className = "target-tree-toggle";
       toggle.setAttribute("aria-expanded", String(isBranchOpen));
-      toggle.setAttribute("aria-label", isBranchOpen ? `Collapse ${node.name}` : `Expand ${node.name}`);
+      const attrPrefix = helpfulRmAttributeLabel(node, parentRmType, siblings);
+      const accessibleName = attrPrefix ? `${attrPrefix}: ${node.name}` : node.name;
+      toggle.setAttribute("aria-label", isBranchOpen ? `Collapse ${accessibleName}` : `Expand ${accessibleName}`);
       toggle.textContent = isBranchOpen ? "▾" : "▸";
       toggle.addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -225,16 +230,7 @@ function buildTargetNode(
 
   const label = document.createElement("span");
   label.className = "tree-label tree-label-schema";
-  const meta = document.createElement("span");
-  meta.className = "tree-meta";
-  const metaParts = [node.type];
-  if (node.multiplicity) metaParts.push(`[${node.multiplicity}]`);
-  meta.textContent = `  ${metaParts.join(" ")}`;
-  const nameEl = document.createElement("span");
-  nameEl.className = "tree-name";
-  nameEl.textContent = node.name;
-  markDeprecatedTreeName(nameEl, parentRmType, node.rmAttribute);
-  label.append(nameEl, meta);
+  appendSchemaLabelContent(label, node, parentRmType, siblings);
   const alt = "altLabels" in node ? node.altLabels : undefined;
   if (!synthetic) {
     label.draggable = true;
@@ -277,6 +273,7 @@ function buildTargetNode(
           options,
           rerender,
           childRm,
+          node.children,
         ),
       );
     }
@@ -294,6 +291,7 @@ function buildTargetNode(
           options,
           rerender,
           childRm,
+          gaps,
         ),
       );
     }
