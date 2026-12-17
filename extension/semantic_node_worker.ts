@@ -26,12 +26,17 @@ interface EmbedRequest {
   texts: string[];
 }
 
+interface PreloadRequest {
+  id: number;
+  type: "preload";
+}
+
 interface DisposeRequest {
   id: number;
   type: "dispose";
 }
 
-type IncomingMessage = EmbedRequest | DisposeRequest;
+type IncomingMessage = EmbedRequest | PreloadRequest | DisposeRequest;
 
 interface LoadedRuntime {
   // deno-lint-ignore no-explicit-any
@@ -190,6 +195,19 @@ parentPort?.on("message", async (data: IncomingMessage) => {
   if (data.type === "dispose") {
     await disposeRuntime();
     parentPort?.postMessage({ id: data.id, type: "disposed" });
+    return;
+  }
+  if (data.type === "preload") {
+    try {
+      await loadRuntime(data.id);
+      parentPort?.postMessage({ id: data.id, type: "preloaded" });
+    } catch (err) {
+      parentPort?.postMessage({
+        id: data.id,
+        type: "error",
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
     return;
   }
   if (data.type !== "embed") return;

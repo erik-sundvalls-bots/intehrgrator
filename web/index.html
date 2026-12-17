@@ -32,7 +32,7 @@
       </div>
     </div>
     <div class="menubar-item">
-      <button id="btn-copy-ai" class="menubar-btn" type="button" title="AI assistance" data-i18n="menuAi" data-i18n-title="aiMenuAria" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-copy-ai">AI</button>
+      <button id="btn-copy-ai" class="menubar-btn" type="button" title="AI assistance" data-i18n="menuAi" data-i18n-title="aiMenuAria" data-local-model-state="unloaded" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-copy-ai">AI</button>
       <div id="menu-copy-ai" class="split-btn-menu" hidden role="menu">
         <div class="split-btn-menu-heading" data-ai-section="copy" data-i18n="menuAiCopyHeading">copy/paste for external AI chat</div>
         <button type="button" class="split-btn-menu-item split-btn-menu-item--icon" role="menuitem" data-ai-delivery="inline">
@@ -62,6 +62,14 @@
         <div class="split-btn-menu-heading" data-ai-section="own" data-i18n="menuAiOwnHeading">Your own AI</div>
         <button type="button" class="split-btn-menu-item" role="menuitem" data-ai-action="credentials" data-i18n="menuAiCredentials">
           Configure AI credentials…
+        </button>
+        <button id="btn-preload-local-model" type="button" class="split-btn-menu-item split-btn-menu-item--status" role="menuitem" data-ai-action="preload-local-model" data-i18n-title="menuAiPreloadLocalModelTitle" title="Download (if needed) and load the local EmbeddingGemma search model into memory">
+          <span class="ai-local-model-label" data-i18n="menuAiPreloadLocalModel">Preload EmbeddingGemma (local search)</span>
+          <span id="ai-local-model-indicator" class="ai-local-model-badge" data-model-state="unloaded">
+            <span class="ai-local-model-dot" aria-hidden="true"></span>
+            <progress id="ai-local-model-spinner" class="ai-local-model-spinner loading-spinner" aria-hidden="true" hidden></progress>
+            <span id="ai-local-model-status-text" data-i18n="localSearchModelNotLoaded">Not loaded</span>
+          </span>
         </button>
         <button id="btn-unload-local-model" type="button" class="split-btn-menu-item" role="menuitem" data-ai-action="unload-local-model" data-i18n="menuAiUnloadLocalModel" data-i18n-title="menuAiUnloadLocalModelTitle" title="Unload the local EmbeddingGemma search model from RAM/VRAM (cached files stay on disk)" disabled>
           Unload local search model (free memory)

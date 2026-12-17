@@ -139,6 +139,10 @@ export class VsCodeWebviewHostAdapter implements HostAdapter {
     return rows.map((row) => Float32Array.from(row));
   }
 
+  async preloadLocalSearchModel(onProgress?: (p: EmbeddingProgress) => void): Promise<void> {
+    await this.request("preloadLocalSearchModel", {}, onProgress);
+  }
+
   async unloadLocalSearchModel(): Promise<void> {
     await this.request("unloadLocalSearchModel");
   }

@@ -12,6 +12,14 @@ export const es: ChromeMessages = {
   menuCopyPrompt: "Copiar prompt",
   menuCallAi: "Llamar a la IA",
   menuAiCredentials: "Configurar credenciales de IA…",
+  menuAiPreloadLocalModel: "Precargar EmbeddingGemma (búsqueda local)",
+  menuAiPreloadLocalModelTitle:
+    "Descargar (si hace falta) y cargar en memoria el modelo local de búsqueda EmbeddingGemma",
+  localSearchModelNotLoaded: "No cargado",
+  localSearchModelLoading: "Cargando…",
+  localSearchModelLoaded: "Cargado",
+  localSearchModelLoadedStatus: "Modelo de búsqueda local cargado (EmbeddingGemma listo)",
+  localSearchModelLoadFailed: "No se pudo cargar el modelo de búsqueda local: {error}",
   menuAiUnloadLocalModel: "Descargar modelo de búsqueda local (liberar memoria)",
   menuAiUnloadLocalModelTitle:
     "Descarga el modelo local EmbeddingGemma de la RAM/VRAM (los archivos en caché se conservan)",
