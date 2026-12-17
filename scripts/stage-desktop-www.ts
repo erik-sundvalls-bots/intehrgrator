@@ -30,15 +30,16 @@ const skip = (rel: string) =>
   rel === "extension.js" ||
   rel.startsWith("extension.js") ||
   rel.startsWith("extension.mjs") ||
+  rel.startsWith("semantic_node_worker.mjs") ||
   rel.startsWith("release") ||
   rel.startsWith("desktop-www");
 
 for await (const entry of walk(dist, { includeDirs: false })) {
   const rel = relative(dist, entry.path).replaceAll("\\", "/");
   if (skip(rel)) continue;
-  // deno desktop --include treats .js as module-graph roots and evaluating the
+  // deno desktop --include treats .js/.mjs as module-graph roots and evaluating the
   // browser bundle at startup leaves the native window hidden on Windows.
-  const destRel = rel.endsWith(".js") ? `${rel}.dat` : rel;
+  const destRel = rel.endsWith(".js") || rel.endsWith(".mjs") ? `${rel}.dat` : rel;
   const dest = join(www, destRel);
   await ensureDir(dirname(dest));
   await copy(entry.path, dest, { overwrite: true });

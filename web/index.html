@@ -63,6 +63,9 @@
         <button type="button" class="split-btn-menu-item" role="menuitem" data-ai-action="credentials" data-i18n="menuAiCredentials">
           Configure AI credentials…
         </button>
+        <button id="btn-unload-local-model" type="button" class="split-btn-menu-item" role="menuitem" data-ai-action="unload-local-model" data-i18n="menuAiUnloadLocalModel" data-i18n-title="menuAiUnloadLocalModelTitle" title="Unload the local EmbeddingGemma search model from RAM/VRAM (cached files stay on disk)" disabled>
+          Unload local search model (free memory)
+        </button>
         <div id="ai-menu-desktop" hidden>
           <div class="split-btn-menu-heading" data-ai-section="desktop" data-i18n="menuAiDesktopHeading">Desktop</div>
           <button type="button" class="split-btn-menu-item" role="menuitem" data-ai-action="local-mcp" data-i18n="menuLocalMcp">
@@ -634,6 +637,31 @@
             <div class="section-header">
               <h3 data-i18n="testRuns">Conversion Test Run(s)</h3>
               <div class="section-header-actions">
+                <div
+                  id="test-output-view-switch"
+                  class="test-view-switch"
+                  role="group"
+                  aria-label="Test output view"
+                  data-i18n-aria="testOutputViewAria"
+                  hidden
+                >
+                  <button
+                    id="btn-test-view-raw"
+                    class="test-view-btn active"
+                    type="button"
+                    data-test-view="raw"
+                    aria-pressed="true"
+                    data-i18n="testViewRaw"
+                  >Raw</button>
+                  <button
+                    id="btn-test-view-zipehr"
+                    class="test-view-btn"
+                    type="button"
+                    data-test-view="zipehr"
+                    aria-pressed="false"
+                    data-i18n="testViewZipehr"
+                  >Compact (ZipEHR)</button>
+                </div>
                 <div class="pane-btn-group">
                   <button id="btn-run-test" class="pane-btn" type="button" data-i18n="runTest">Run Test</button>
                   <button id="btn-autoplay" class="pane-btn" type="button" data-i18n="pause" title="Auto-run is on: all test files re-run shortly after each change. Pause it on slow computers.">⏸ Pause</button>
@@ -692,6 +720,76 @@
                 </button>
               </div>
               <div id="test-output" class="editor-host"></div>
+              <div id="test-output-zipehr" class="test-output-zipehr" hidden>
+                <div class="zipehr-toolbar">
+                  <select
+                    id="test-zipehr-variant"
+                    class="zipehr-select"
+                    aria-label="ZipEHR format variant"
+                    data-i18n-aria="zipehrVariantAria"
+                  >
+                    <option value="zipehr.html5.short" selected>zipehr.html5.short</option>
+                    <option value="zipehr.html5.full">zipehr.html5.full</option>
+                    <option value="zipehr.html5.emoji">zipehr.html5.emoji</option>
+                    <option value="zipehr.xhtml">zipehr.xhtml</option>
+                    <option value="zipehr.json">zipehr.json</option>
+                    <option value="zipehr.yaml">zipehr.yaml</option>
+                  </select>
+                  <select
+                    id="test-zipehr-css"
+                    class="zipehr-select"
+                    aria-label="ZipEHR stylesheet"
+                    data-i18n-aria="zipehrStylesheetAria"
+                  >
+                    <option value="zipehr-html5-quiet-structure.css" selected data-i18n="zipehrCssQuiet">Quiet (structure in tooltip)</option>
+                    <option value="default" data-i18n="zipehrCssDefault">Dialect default</option>
+                    <option value="none" data-i18n="zipehrCssNone">No CSS</option>
+                  </select>
+                  <div class="test-view-switch" role="group">
+                    <button
+                      id="btn-zipehr-doc"
+                      class="test-view-btn active"
+                      type="button"
+                      aria-pressed="true"
+                      data-i18n="zipehrViewDocument"
+                    >Document</button>
+                    <button
+                      id="btn-zipehr-code"
+                      class="test-view-btn"
+                      type="button"
+                      aria-pressed="false"
+                      data-i18n="zipehrViewCode"
+                    >Code</button>
+                  </div>
+                  <button
+                    id="btn-copy-zipehr"
+                    class="pane-btn zipehr-action-btn"
+                    type="button"
+                    title="Copy ZipEHR output"
+                    aria-label="Copy ZipEHR output"
+                    data-i18n-title="zipehrCopyTitle"
+                    data-i18n-aria="zipehrCopyTitle"
+                  >📋</button>
+                  <button
+                    id="btn-download-zipehr"
+                    class="pane-btn zipehr-action-btn"
+                    type="button"
+                    title="Download ZipEHR output"
+                    aria-label="Download ZipEHR output"
+                    data-i18n-title="zipehrDownloadTitle"
+                    data-i18n-aria="zipehrDownloadTitle"
+                  >⬇</button>
+                  <span id="test-zipehr-stats" class="zipehr-stats"></span>
+                </div>
+                <iframe
+                  id="test-zipehr-document"
+                  class="zipehr-document-frame"
+                  sandbox="allow-scripts"
+                  title="Compact ZipEHR preview"
+                ></iframe>
+                <pre id="test-zipehr-code" class="zipehr-code-view" hidden></pre>
+                <div id="test-zipehr-empty" class="zipehr-empty-note" hidden></div>
+              </div>
             </div>
           </div>
         </sl-tab-panel>

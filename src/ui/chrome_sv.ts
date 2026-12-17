@@ -3,6 +3,10 @@ import { en, type ChromeMessages } from "./chrome_en.ts";
 /** Swedish web app chrome. Unlisted keys stay English (product names and tokens). */
 export const sv: ChromeMessages = {
   ...en,
+  menuAiUnloadLocalModel: "Ladda ur lokal sökmodell (frigör minne)",
+  menuAiUnloadLocalModelTitle:
+    "Ladda ur den lokala EmbeddingGemma-sökmodellen från RAM/VRAM (cachade filer finns kvar på disk)",
+  localSearchModelUnloaded: "Lokal sökmodell urladdad (minne frigjort; cachade filer sparade)",
   sourceRmShowOptional: "Visa valfria referensmodellattribut för {name}",
   sourceRmHideOptional: "Dölj valfria referensmodellattribut för {name}",
   taskReadingTemplate: "Läser mallen",
@@ -620,4 +624,17 @@ export const sv: ChromeMessages = {
   treemapSpecScoped: "Avgränsad: {label} · Visa hela spec",
   treemapSpecFull: "Hela spec · Avgränsa till {label}",
   treemapBulkDisabledTitle: "Byt till Avgränsad eller Hela Blockly för att markera eller ta bort block",
+  testOutputViewAria: "Visning av testkörningsresultat",
+  testViewRaw: "Rå",
+  testViewZipehr: "Kompakt (ZipEHR)",
+  zipehrVariantAria: "ZipEHR-formatvariant",
+  zipehrStylesheetAria: "ZipEHR-stilmall",
+  zipehrViewDocument: "Dokument",
+  zipehrViewCode: "Kod",
+  zipehrCssQuiet: "Tyst (struktur i verktygstips)",
+  zipehrCssDefault: "Dialektstandard",
+  zipehrCssNone: "Ingen CSS",
+  zipehrCopyTitle: "Kopiera ZipEHR-utdata",
+  zipehrDownloadTitle: "Ladda ner ZipEHR-utdata",
+  zipehrUnavailable: "ZipEHR-visning är inte tillgänglig för denna utdata.",
 };

@@ -25,6 +25,7 @@ import {
 import { registerOpenEhrModelTypes } from "ehrtslib/serialization/common/openehr_model_registry.ts";
 import { JsonConfigurableDeserializer } from "ehrtslib/serialization/json/mod.ts";
 import { XmlDeserializer } from "ehrtslib/serialization/xml/mod.ts";
+import { rmToCanonicalPlain } from "ehrtslib/serialization/zipehr/mod.ts";
 import {
   formatExpectedExampleForMissingNode,
   TemplateValidator,
@@ -76,6 +77,78 @@ export interface ValidateConvertedOutputOptions {
   deserializeMode?: OpenEhrJsonDeserializeMode;
   /** Simplified FLAT dialect when building a WT from OPT or reading FLAT (default Better). */
   flatDialect?: OpenEhrFlatDialect;
+}
+
+export interface CanonicalOpenEhrTestOutput {
+  canonical: Record<string, unknown>;
+  opt?: OPERATIONAL_TEMPLATE;
+  webTemplate?: WebTemplate;
+}
+
+/**
+ * Normalize an openEHR Conversion Test Run output (canonical JSON object/string,
+ * RM instance, canonical XML, or FLAT/STRUCTURED JSON) into canonical plain JSON
+ * plus resolved template artifacts for ZipEHR inspection (#372).
+ */
+export function canonicalOpenEhrFromTestOutput(
+  output: unknown,
+  target: TargetDefinition | null | undefined,
+  options: ValidateConvertedOutputOptions = {},
+): CanonicalOpenEhrTestOutput | null {
+  if (!target || target.format !== "openehr-template" || output == null) return null;
+  let value: unknown = output;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+      try {
+        value = JSON.parse(trimmed) as unknown;
+      } catch {
+        return null;
+      }
+    } else if (trimmed.startsWith("<")) {
+      if (trimmed.startsWith("<mapping-result")) return null;
+      try {
+        ensureRmTypeRegistry();
+        value = new XmlDeserializer().deserialize(trimmed);
+      } catch {
+        return null;
+      }
+    } else {
+      return null;
+    }
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+
+  const flatDialect = options.flatDialect ?? DEFAULT_OPENEHR_FLAT_DIALECT;
+  let opt: OPERATIONAL_TEMPLATE | undefined;
+  let webTemplate: WebTemplate | undefined;
+  try {
+    opt = operationalTemplateFromTarget(target) ?? undefined;
+    webTemplate = opt ? webTemplateFromTarget(target, opt, flatDialect) : undefined;
+  } catch {
+    opt = undefined;
+    webTemplate = undefined;
+  }
+
+  if (looksLikeRmInstance(value)) {
+    return { canonical: rmToCanonicalPlain(value), opt, webTemplate };
+  }
+
+  const record = value as Record<string, unknown>;
+  if (typeof record._type === "string" && record._type.trim()) {
+    return { canonical: record, opt, webTemplate };
+  }
+
+  try {
+    const flat = rmFromFlatDocument(record, webTemplate, undefined, flatDialect);
+    if (flat?.composition) {
+      return { canonical: rmToCanonicalPlain(flat.composition), opt, webTemplate };
+    }
+  } catch {
+    // Fall through if FLAT/STRUCTURED payload cannot be deserialized.
+  }
+  return null;
 }
 
 export function notApplicableOutputValidation(): OutputValidation {

@@ -414,10 +414,15 @@ export function registerXmlDocumentMutator(): void {
         const extras = this.xmlDocExtras_ ?? [];
         const namespaces: XmlNamespaceDecl[] = [];
         for (const name of extras.filter(isNsAttr)) {
-          namespaces[nsIndex(name)] = {
-            prefix: String(this.getFieldValue(`PREFIX_${name}`) ?? ""),
-            uri: String(this.getFieldValue(`URI_${name}`) ?? ""),
-          };
+          const i = nsIndex(name);
+          const prefixField = this.getField(`PREFIX_${name}`);
+          const uriField = this.getField(`URI_${name}`);
+          namespaces[i] = prefixField || uriField
+            ? {
+              prefix: String(prefixField?.getValue() ?? ""),
+              uri: String(uriField?.getValue() ?? ""),
+            }
+            : (this.xmlNamespaces_?.[i] ?? { prefix: "", uri: "" });
         }
         this.xmlNamespaces_ = namespaces.filter(Boolean);
         this.xmlDocVersion_ = String(this.getFieldValue("VERSION") || this.xmlDocVersion_ || "1.0");

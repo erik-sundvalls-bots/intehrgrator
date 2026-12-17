@@ -4148,3 +4148,112 @@ html[data-animations="off"] .tm-fly-pill {
 .intehrgrator-block-focus-flash > .blocklyPath {
   animation: intehrgratorBlockFocusFlash 1.3s ease-out 1;
 }
+
+/* #372: Compact ZipEHR HTML5 / XHTML / JSON / YAML Conversion Test Run viewer */
+.test-view-switch {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #c5cdc9;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #fff;
+  flex: none;
+}
+.test-view-switch[hidden],
+.test-output-zipehr[hidden],
+#test-output[hidden],
+.zipehr-document-frame[hidden],
+.zipehr-code-view[hidden],
+.zipehr-empty-note[hidden] {
+  display: none !important;
+}
+.test-view-btn {
+  border: none;
+  border-right: 1px solid #dde3e0;
+  background: transparent;
+  color: #3f4e4b;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.test-view-btn:last-child { border-right: none; }
+.test-view-btn:hover:not(:disabled) { background: #eef4f3; }
+.test-view-btn.active {
+  background: var(--primary, #005c53);
+  color: #fff;
+}
+.test-view-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.test-output-zipehr {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+.zipehr-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  background: #f6f8f7;
+  flex-wrap: wrap;
+  flex: none;
+}
+.zipehr-select {
+  font-size: 11px;
+  padding: 3px 6px;
+  border: 1px solid #c5cdc9;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--text);
+  max-width: 190px;
+}
+.zipehr-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.zipehr-action-btn {
+  padding: 3px 7px;
+  font-size: 11px;
+}
+.zipehr-stats {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.zipehr-document-frame {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  background: #fff;
+}
+.zipehr-code-view {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  background: #fbfcfb;
+  color: #1f2933;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.zipehr-empty-note {
+  padding: 16px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}

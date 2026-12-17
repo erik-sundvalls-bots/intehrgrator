@@ -34,6 +34,12 @@ export interface EmbeddingProvider {
     texts: readonly string[],
     onProgress?: (p: EmbeddingProgress) => void,
   ): Promise<Float32Array[]>;
+  /** Whether model weights or worker runtime are currently resident in RAM/VRAM. */
+  isLoaded?(): boolean;
+  /** Unload in-memory model/worker runtime without wiping persistent caches. */
+  unload?(): Promise<void> | void;
+  /** Subscribe to model loaded state transitions. */
+  onStateChange?(listener: (loaded: boolean) => void): () => void;
 }
 
 export interface SemanticSearchHit {
@@ -222,18 +228,68 @@ export class SemanticVectorIndex {
   private readonly scopes = new Map<string, IndexedScope>();
   private readonly queryCache = new Map<string, Float32Array>();
   private readonly pendingIndex = new Map<string, Promise<{ cached: boolean; count: number }>>();
+  private readonly stateListeners = new Set<(loaded: boolean) => void>();
+  private loadedFallback = false;
+  private lastNotifiedLoaded = false;
+  private providerUnsub: (() => void) | null = null;
 
   constructor(
     private provider: EmbeddingProvider,
     private readonly cache: EmbeddingCacheStore = new MemoryEmbeddingCache(),
     private readonly batchSize = DEFAULT_EMBED_BATCH_SIZE,
-  ) {}
+  ) {
+    this.lastNotifiedLoaded = this.isModelLoaded();
+    this.bindProviderListener();
+  }
+
+  private bindProviderListener(): void {
+    this.providerUnsub?.();
+    this.providerUnsub = this.provider.onStateChange?.((loaded) => {
+      this.notifyStateChange(loaded);
+    }) ?? null;
+  }
+
+  private notifyStateChange(loaded: boolean): void {
+    if (this.lastNotifiedLoaded === loaded) return;
+    this.lastNotifiedLoaded = loaded;
+    for (const listener of [...this.stateListeners]) listener(loaded);
+  }
+
+  isModelLoaded(): boolean {
+    return this.provider.isLoaded ? this.provider.isLoaded() : this.loadedFallback;
+  }
+
+  onModelStateChange(listener: (loaded: boolean) => void): () => void {
+    this.stateListeners.add(listener);
+    return () => this.stateListeners.delete(listener);
+  }
 
   setProvider(next: EmbeddingProvider): void {
+    this.providerUnsub?.();
+    this.providerUnsub = null;
     this.provider = next;
+    this.loadedFallback = false;
     this.scopes.clear();
     this.queryCache.clear();
     this.pendingIndex.clear();
+    this.bindProviderListener();
+    this.notifyStateChange(this.isModelLoaded());
+  }
+
+  /**
+   * Unload the in-memory embedding runtime/model to free RAM/VRAM.
+   * Preserves persistent IndexedDB / Cache API storage for quick reload later.
+   */
+  async unloadModel(): Promise<void> {
+    this.scopes.clear();
+    this.queryCache.clear();
+    this.pendingIndex.clear();
+    this.loadedFallback = false;
+    try {
+      await this.provider.unload?.();
+    } finally {
+      this.notifyStateChange(this.isModelLoaded());
+    }
   }
 
   get modelId(): string {
@@ -311,7 +367,7 @@ export class SemanticVectorIndex {
             message: `Embedding ${start}/${total} nodes…`,
             progressPct: Math.round((start / total) * 100),
           });
-          const vecs = await this.provider.embed(batchTexts, onProgress);
+          const vecs = await this.embedWithProvider(batchTexts, onProgress);
           for (let i = 0; i < vecs.length; i++) {
             const normalized = l2Normalize(vecs[i]!, dims);
             packed.set(normalized, (start + i) * dims);
@@ -349,6 +405,18 @@ export class SemanticVectorIndex {
     return await job;
   }
 
+  private async embedWithProvider(
+    texts: readonly string[],
+    onProgress?: (p: EmbeddingProgress) => void,
+  ): Promise<Float32Array[]> {
+    const vectors = await this.provider.embed(texts, onProgress);
+    if (!this.provider.isLoaded && !this.loadedFallback) {
+      this.loadedFallback = true;
+      this.notifyStateChange(true);
+    }
+    return vectors;
+  }
+
   private async embedQueries(
     formattedQueries: readonly string[],
     onProgress?: (p: EmbeddingProgress) => void,
@@ -358,7 +426,7 @@ export class SemanticVectorIndex {
       if (!this.queryCache.has(q) && !missing.includes(q)) missing.push(q);
     }
     if (missing.length > 0) {
-      const raws = await this.provider.embed(missing, onProgress);
+      const raws = await this.embedWithProvider(missing, onProgress);
       for (let i = 0; i < missing.length; i++) {
         const key = missing[i]!;
         const normalized = l2Normalize(raws[i]!, this.provider.dims);

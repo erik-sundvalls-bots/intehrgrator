@@ -9,6 +9,10 @@ export const en = {
   menuCopyPrompt: "Copy prompt",
   menuCallAi: "Call AI",
   menuAiCredentials: "Configure AI credentials…",
+  menuAiUnloadLocalModel: "Unload local search model (free memory)",
+  menuAiUnloadLocalModelTitle:
+    "Unload the local EmbeddingGemma search model from RAM/VRAM (cached files stay on disk)",
+  localSearchModelUnloaded: "Local search model unloaded (memory freed; cached files kept)",
   menuEmbedFiles: "Embed files in prompt",
   menuAttachFiles: "Attach files in chat",
   menuBrowseUris: "Browse URIs (when available)",
@@ -787,6 +791,19 @@ export const en = {
   treemapSpecScoped: "Scoped: {label} · Show full spec",
   treemapSpecFull: "Full spec · Scope to {label}",
   treemapBulkDisabledTitle: "Switch to Scoped or Total Blockly to bulk-mark or delete canvas blocks",
+  testOutputViewAria: "Test output view",
+  testViewRaw: "Raw",
+  testViewZipehr: "Compact (ZipEHR)",
+  zipehrVariantAria: "ZipEHR format variant",
+  zipehrStylesheetAria: "ZipEHR stylesheet",
+  zipehrViewDocument: "Document",
+  zipehrViewCode: "Code",
+  zipehrCssQuiet: "Quiet (structure in tooltip)",
+  zipehrCssDefault: "Dialect default",
+  zipehrCssNone: "No CSS",
+  zipehrCopyTitle: "Copy ZipEHR output",
+  zipehrDownloadTitle: "Download ZipEHR output",
+  zipehrUnavailable: "ZipEHR view is unavailable for this output.",
 } as const;
 
 export type ChromeMessages = { [K in keyof typeof en]: string };

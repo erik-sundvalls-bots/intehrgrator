@@ -9,12 +9,17 @@ const CACHE_NAME = CACHE_PREFIX + (self.registration?.scope ?? "app");
 // Licensed Better renderer. Keep in sync with BETTER_RENDERER_CACHE
 // in src/host/better_renderer_store.ts. Deploys must not wipe it.
 const BETTER_RENDERER_CACHE = "intehrgrator-better-renderer";
+// Local semantic search Transformers.js + ORT WASM runtime. Keep in sync with
+// src/core/semantic/embeddinggemma_worker.ts. Deploys must not wipe it.
+const SEMANTIC_RUNTIME_CACHE = "intehrgrator-semantic-runtime-v1";
+const TRANSFORMERS_CDN_PREFIX = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@";
 
 const PRECACHE = [
   "./",
   "./index.html",
   "./styles.css",
   "./bundle.js",
+  "./semantic_worker.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -38,7 +43,10 @@ self.addEventListener("activate", (event) => {
       await Promise.all(
         keys
           .filter((key) =>
-            key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME && key !== BETTER_RENDERER_CACHE
+            key.startsWith(CACHE_PREFIX) &&
+            key !== CACHE_NAME &&
+            key !== BETTER_RENDERER_CACHE &&
+            key !== SEMANTIC_RUNTIME_CACHE
           )
           .map((key) => caches.delete(key)),
       );
@@ -64,6 +72,10 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
+  if (url.href.startsWith(TRANSFORMERS_CDN_PREFIX)) {
+    event.respondWith(cacheFirstInBucket(SEMANTIC_RUNTIME_CACHE, request));
+    return;
+  }
   if (url.origin !== self.location.origin) return;
 
   // Proprietary renderer: browser cache only. Never fall through to the
@@ -114,7 +126,11 @@ async function networkFirst(request) {
 }
 
 async function cacheFirst(request) {
-  const cache = await caches.open(CACHE_NAME);
+  return cacheFirstInBucket(CACHE_NAME, request);
+}
+
+async function cacheFirstInBucket(bucketName, request) {
+  const cache = await caches.open(bucketName);
   const cached = await cache.match(request);
   if (cached) return cached;
   try {

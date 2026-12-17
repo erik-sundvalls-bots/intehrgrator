@@ -2,7 +2,10 @@ import * as esbuild from "npm:esbuild@0.25.0";
 import { denoPlugins } from "jsr:@luca/esbuild-deno-loader@0.11.0";
 import { copy, ensureDir } from "@std/fs";
 import { dirname, fromFileUrl, join } from "@std/path";
-import { fetchEhrtslibTerminologyXml } from "../src/core/ehrtslib_cdn.ts";
+import {
+  fetchEhrtslibTerminologyXml,
+  fetchEhrtslibZipehrCss,
+} from "../src/core/ehrtslib_cdn.ts";
 
 const root = join(dirname(fromFileUrl(import.meta.url)), "..");
 const outDir = join(root, "dist");
@@ -71,9 +74,30 @@ const xmlEmbedPlugin: esbuild.Plugin = {
   },
 };
 
+const zipehrCssEmbedPlugin: esbuild.Plugin = {
+  name: "zipehr-css-embed",
+  setup(build) {
+    build.onResolve({ filter: /zipehr_css_embed\.ts$/ }, () => ({
+      path: join(root, "src/core/zipehr_css_embed.ts"),
+      namespace: "zipehr-css",
+    }));
+    build.onLoad({ filter: /.*/, namespace: "zipehr-css" }, async () => {
+      const files = await fetchEhrtslibZipehrCss();
+      return {
+        contents:
+          `const __files = ${JSON.stringify(files)};\n` +
+          `export function zipehrCssFiles() {\n` +
+          `  return __files;\n` +
+          `}\n`,
+        loader: "js",
+      };
+    });
+  },
+};
+
 await esbuild.build({
   absWorkingDir: root,
-  plugins: [xmlEmbedPlugin, ...denoPlugins({ configPath })],
+  plugins: [xmlEmbedPlugin, zipehrCssEmbedPlugin, ...denoPlugins({ configPath })],
   entryPoints: ["web/main.ts"],
   bundle: true,
   outfile: "dist/bundle.js",
@@ -114,7 +138,7 @@ await esbuild.build({
 
 await esbuild.build({
   absWorkingDir: root,
-  plugins: [xmlEmbedPlugin, vscodeExternal, ...denoPlugins({ configPath })],
+  plugins: [xmlEmbedPlugin, zipehrCssEmbedPlugin, vscodeExternal, ...denoPlugins({ configPath })],
   entryPoints: ["extension/extension.ts"],
   bundle: true,
   outfile: "dist/extension.mjs",
@@ -145,6 +169,18 @@ exports.activate = async (context) => (await load()).activate(context);
 exports.deactivate = async () => extension ? (await extension).deactivate() : undefined;
 `,
 );
+
+await esbuild.build({
+  absWorkingDir: root,
+  plugins: [...denoPlugins({ configPath })],
+  entryPoints: ["extension/semantic_node_worker.ts"],
+  bundle: true,
+  outfile: "dist/semantic_node_worker.mjs",
+  format: "esm",
+  target: "node18",
+  platform: "node",
+  sourcemap: true,
+});
 
 await copy(join(root, "web", "index.html"), join(outDir, "index.html"), { overwrite: true });
 await copy(join(root, "web", "styles.css"), join(outDir, "styles.css"), { overwrite: true });
