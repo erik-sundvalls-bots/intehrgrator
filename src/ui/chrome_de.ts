@@ -12,6 +12,14 @@ export const de: ChromeMessages = {
   menuCopyPrompt: "Prompt kopieren",
   menuCallAi: "KI aufrufen",
   menuAiCredentials: "KI-Zugangsdaten konfigurieren…",
+  menuAiPreloadLocalModel: "EmbeddingGemma vorab laden (lokale Suche)",
+  menuAiPreloadLocalModelTitle:
+    "Das lokale EmbeddingGemma-Suchmodell bei Bedarf herunterladen und in den Speicher laden",
+  localSearchModelNotLoaded: "Nicht geladen",
+  localSearchModelLoading: "Wird geladen…",
+  localSearchModelLoaded: "Geladen",
+  localSearchModelLoadedStatus: "Lokales Suchmodell geladen (EmbeddingGemma bereit)",
+  localSearchModelLoadFailed: "Lokales Suchmodell konnte nicht geladen werden: {error}",
   menuAiUnloadLocalModel: "Lokales Suchmodell entladen (Speicher freigeben)",
   menuAiUnloadLocalModelTitle:
     "Das lokale EmbeddingGemma-Suchmodell aus RAM/VRAM entladen (Zwischenspeicher bleibt erhalten)",

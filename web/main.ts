@@ -5358,6 +5358,61 @@ function lastAiDelivery(): "inline" | "attach" | "uri" {
   return "inline";
 }
 
+let localModelLoadingPct: number | undefined;
+
+function syncLocalModelUi(): void {
+  const status = getSharedSemanticIndex().getModelStatus();
+  const messages = uiChrome();
+
+  const aiMenuBtn = document.getElementById("btn-copy-ai");
+  if (aiMenuBtn instanceof HTMLButtonElement) {
+    aiMenuBtn.dataset.localModelState = status;
+    const baseTitle = hasAiCredentials(localStorage)
+      ? messages.callAiTitle
+      : messages.copyPromptTitle;
+    if (status === "loaded") {
+      aiMenuBtn.title = `${baseTitle} — EmbeddingGemma: ${messages.localSearchModelLoaded}`;
+    } else if (status === "loading") {
+      aiMenuBtn.title = `${baseTitle} — EmbeddingGemma: ${messages.localSearchModelLoading}`;
+    } else {
+      aiMenuBtn.title = baseTitle;
+    }
+  }
+
+  const preloadLocalBtn = document.getElementById("btn-preload-local-model");
+  if (preloadLocalBtn instanceof HTMLButtonElement) {
+    preloadLocalBtn.disabled = status !== "unloaded";
+  }
+
+  const indicator = document.getElementById("ai-local-model-indicator");
+  if (indicator instanceof HTMLElement) {
+    indicator.dataset.modelState = status;
+  }
+
+  const spinner = document.getElementById("ai-local-model-spinner");
+  if (spinner instanceof HTMLElement) {
+    spinner.hidden = status !== "loading";
+  }
+
+  const statusText = document.getElementById("ai-local-model-status-text");
+  if (statusText) {
+    if (status === "loaded") {
+      statusText.textContent = messages.localSearchModelLoaded;
+    } else if (status === "loading") {
+      statusText.textContent = localModelLoadingPct !== undefined
+        ? `${messages.localSearchModelLoading} ${localModelLoadingPct}%`
+        : messages.localSearchModelLoading;
+    } else {
+      statusText.textContent = messages.localSearchModelNotLoaded;
+    }
+  }
+
+  const unloadLocalBtn = document.getElementById("btn-unload-local-model");
+  if (unloadLocalBtn instanceof HTMLButtonElement) {
+    unloadLocalBtn.disabled = status !== "loaded";
+  }
+}
+
 function installCopyAiMenu(): void {
   const main = document.getElementById("btn-copy-ai");
   const menu = document.getElementById("menu-copy-ai");
@@ -5374,15 +5429,9 @@ function installCopyAiMenu(): void {
   const desktopSection = document.getElementById("ai-menu-desktop");
   if (desktopSection && isDesktopEnvironment()) desktopSection.hidden = false;
 
-  const unloadLocalBtn = document.getElementById("btn-unload-local-model");
-  const syncUnloadLocalModelBtn = () => {
-    if (unloadLocalBtn instanceof HTMLButtonElement) {
-      unloadLocalBtn.disabled = !getSharedSemanticIndex().isModelLoaded();
-    }
-  };
-  syncUnloadLocalModelBtn();
-  getSharedSemanticIndex().onModelStateChange(() => syncUnloadLocalModelBtn());
-  main.addEventListener("click", () => syncUnloadLocalModelBtn());
+  syncLocalModelUi();
+  getSharedSemanticIndex().onModelStatusChange(() => syncLocalModelUi());
+  main.addEventListener("click", () => syncLocalModelUi());
 
   menu.querySelectorAll<HTMLButtonElement>("[data-ai-action]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -5394,6 +5443,30 @@ function installCopyAiMenu(): void {
         openLocalMcpDialog();
       } else if (action === "languages") {
         openAiLanguagesDialog();
+      } else if (action === "preload-local-model") {
+        void (async () => {
+          localModelLoadingPct = undefined;
+          syncLocalModelUi();
+          try {
+            await getSharedSemanticIndex().preloadModel((p) => {
+              if (typeof p.progressPct === "number") {
+                localModelLoadingPct = p.progressPct;
+              }
+              if (p.message) statusMain.textContent = p.message;
+              syncLocalModelUi();
+            });
+            localModelLoadingPct = undefined;
+            statusMain.textContent = uiChrome().localSearchModelLoadedStatus;
+          } catch (err) {
+            localModelLoadingPct = undefined;
+            const msg = err instanceof Error ? err.message : String(err);
+            statusMain.textContent = formatMessage(uiChrome().localSearchModelLoadFailed, {
+              error: msg,
+            });
+          } finally {
+            syncLocalModelUi();
+          }
+        })();
       } else if (action === "unload-local-model") {
         void (async () => {
           await getSharedSemanticIndex().unloadModel();
@@ -5401,7 +5474,7 @@ function installCopyAiMenu(): void {
           setTreemapSemanticStatus(null);
           if (editorMode === "treemap") renderTreemapAndModeBar();
           statusMain.textContent = uiChrome().localSearchModelUnloaded;
-          syncUnloadLocalModelBtn();
+          syncLocalModelUi();
         })();
       }
     });
@@ -6555,6 +6628,7 @@ function updateCopyAiButtonLabel(): void {
   const messages = uiChrome();
   main.textContent = messages.menuAi;
   main.title = hasAiCredentials(localStorage) ? messages.callAiTitle : messages.copyPromptTitle;
+  syncLocalModelUi();
   aiChat?.refresh();
 }
 

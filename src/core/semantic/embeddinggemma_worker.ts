@@ -34,12 +34,17 @@ interface EmbedRequest {
   texts: string[];
 }
 
+interface PreloadRequest {
+  id: number;
+  type: "preload";
+}
+
 interface DisposeRequest {
   id: number;
   type: "dispose";
 }
 
-type IncomingMessage = EmbedRequest | DisposeRequest;
+type IncomingMessage = EmbedRequest | PreloadRequest | DisposeRequest;
 
 interface ProgressMessage {
   id: number;
@@ -59,6 +64,12 @@ interface ResultMessage {
   device: "webgpu" | "wasm";
 }
 
+interface PreloadedMessage {
+  id: number;
+  type: "preloaded";
+  device: "webgpu" | "wasm";
+}
+
 interface DisposedMessage {
   id: number;
   type: "disposed";
@@ -70,7 +81,12 @@ interface ErrorMessage {
   error: string;
 }
 
-type OutgoingMessage = ProgressMessage | ResultMessage | DisposedMessage | ErrorMessage;
+type OutgoingMessage =
+  | ProgressMessage
+  | ResultMessage
+  | PreloadedMessage
+  | DisposedMessage
+  | ErrorMessage;
 
 // deno-lint-ignore no-explicit-any
 type TransformersModule = any;
@@ -405,6 +421,19 @@ self.addEventListener("message", async (event: MessageEvent<IncomingMessage>) =>
   if (data.type === "dispose") {
     await disposeRuntime();
     post({ id: data.id, type: "disposed" });
+    return;
+  }
+  if (data.type === "preload") {
+    try {
+      const { device } = await loadRuntime(data.id);
+      post({ id: data.id, type: "preloaded", device });
+    } catch (err) {
+      post({
+        id: data.id,
+        type: "error",
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
     return;
   }
   if (data.type !== "embed") return;

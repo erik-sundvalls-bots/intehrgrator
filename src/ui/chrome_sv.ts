@@ -3,6 +3,14 @@ import { en, type ChromeMessages } from "./chrome_en.ts";
 /** Swedish web app chrome. Unlisted keys stay English (product names and tokens). */
 export const sv: ChromeMessages = {
   ...en,
+  menuAiPreloadLocalModel: "Förladda EmbeddingGemma (lokal sökning)",
+  menuAiPreloadLocalModelTitle:
+    "Ladda ner (vid behov) och läs in den lokala EmbeddingGemma-sökmodellen i minnet",
+  localSearchModelNotLoaded: "Inte laddad",
+  localSearchModelLoading: "Laddar…",
+  localSearchModelLoaded: "Laddad",
+  localSearchModelLoadedStatus: "Lokal sökmodell laddad (EmbeddingGemma redo)",
+  localSearchModelLoadFailed: "Kunde inte ladda lokal sökmodell: {error}",
   menuAiUnloadLocalModel: "Ladda ur lokal sökmodell (frigör minne)",
   menuAiUnloadLocalModelTitle:
     "Ladda ur den lokala EmbeddingGemma-sökmodellen från RAM/VRAM (cachade filer finns kvar på disk)",

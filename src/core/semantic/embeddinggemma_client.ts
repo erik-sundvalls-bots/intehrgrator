@@ -25,6 +25,7 @@ export interface SemanticEmbedHost {
     texts: readonly string[],
     onProgress?: (p: EmbeddingProgress) => void,
   ): Promise<Float32Array[]>;
+  preloadLocalSearchModel?(onProgress?: (p: EmbeddingProgress) => void): Promise<void>;
   unloadLocalSearchModel?(): Promise<void>;
 }
 
@@ -112,6 +113,7 @@ export class WorkerEmbeddingGemmaProvider implements EmbeddingProvider {
           cached?: boolean;
         }
         | { id: number; type: "result"; vectors: Float32Array[]; device?: "webgpu" | "wasm" }
+        | { id: number; type: "preloaded"; device?: "webgpu" | "wasm" }
         | { id: number; type: "disposed" }
         | { id: number; type: "error"; error: string };
       if (!msg || typeof msg.id !== "number") return;
@@ -140,6 +142,12 @@ export class WorkerEmbeddingGemmaProvider implements EmbeddingProvider {
         this.setLoaded(true);
         this.pending.delete(msg.id);
         req.resolve(msg.vectors);
+      } else if (msg.type === "preloaded") {
+        if (msg.device) this.lastDevice = msg.device;
+        this.setLoaded(true);
+        this.recordCacheMeta(msg.device ?? this.lastDevice ?? "wasm");
+        this.pending.delete(msg.id);
+        req.resolve([]);
       } else if (msg.type === "error") {
         this.pending.delete(msg.id);
         req.reject(new Error(msg.error || "EmbeddingGemma worker error"));
@@ -156,6 +164,26 @@ export class WorkerEmbeddingGemmaProvider implements EmbeddingProvider {
     });
     this.worker = worker;
     return worker;
+  }
+
+  async preload(onProgress?: (p: EmbeddingProgress) => void): Promise<void> {
+    if (this.loaded) {
+      onProgress?.({
+        phase: "ready",
+        message: `EmbeddingGemma ready (${(this.lastDevice ?? "wasm").toUpperCase()}, q4)`,
+        progressPct: 100,
+        device: this.lastDevice,
+        cached: true,
+      });
+      return;
+    }
+    this.requestDurableStorageOnce();
+    const worker = this.ensureWorker();
+    const id = this.nextId++;
+    await new Promise<Float32Array[]>((resolve, reject) => {
+      this.pending.set(id, { resolve, reject, onProgress });
+      worker.postMessage({ id, type: "preload" });
+    });
   }
 
   embed(
@@ -235,6 +263,28 @@ export class HostEmbeddingGemmaProvider implements EmbeddingProvider {
     if (this.loaded === next) return;
     this.loaded = next;
     for (const listener of [...this.stateListeners]) listener(next);
+  }
+
+  async preload(onProgress?: (p: EmbeddingProgress) => void): Promise<void> {
+    if (this.loaded) {
+      onProgress?.({
+        phase: "ready",
+        message: "EmbeddingGemma ready (Host WASM, q4)",
+        progressPct: 100,
+        device: "wasm",
+        cached: true,
+      });
+      return;
+    }
+    if (this.host.preloadLocalSearchModel) {
+      await this.host.preloadLocalSearchModel((p) => {
+        if (p.phase === "ready") this.setLoaded(true);
+        onProgress?.(p);
+      });
+      this.setLoaded(true);
+      return;
+    }
+    await this.embed(["task: search result | query: warmup"], onProgress);
   }
 
   async embed(

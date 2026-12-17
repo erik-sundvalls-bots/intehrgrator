@@ -28,6 +28,7 @@ export {
   type EmbeddingProgress,
   type EmbeddingProvider,
   l2Normalize,
+  type LocalModelStatus,
   type SemanticSearchHit,
   type SemanticSearchMode,
   SemanticVectorIndex,

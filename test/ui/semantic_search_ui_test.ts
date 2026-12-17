@@ -76,8 +76,16 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
     await page.locator("#btn-mode-treemap").click();
     await page.locator("#treemap-host .tm-tile--leaf").first().waitFor({ state: "visible" });
 
-    // Unload local search model starts disabled before semantic search runs (#401).
+    // Local search model indicator starts Not loaded and Preload is enabled before semantic search runs (#401).
+    assertEquals(await page.locator("#btn-copy-ai").getAttribute("data-local-model-state"), "unloaded");
     await page.click("#btn-copy-ai");
+    await page.locator("#btn-preload-local-model").waitFor({ state: "visible" });
+    assertEquals(await page.locator("#btn-preload-local-model").isDisabled(), false);
+    assertEquals(
+      await page.locator("#ai-local-model-indicator").getAttribute("data-model-state"),
+      "unloaded",
+    );
+    assertEquals((await page.locator("#ai-local-model-status-text").innerText()).trim(), "Not loaded");
     await page.locator("#btn-unload-local-model").waitFor({ state: "visible" });
     assertEquals(await page.locator("#btn-unload-local-model").isDisabled(), true);
     await page.keyboard.press("Escape");
@@ -253,8 +261,16 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
     );
     await targetFind.locator(".pane-find-input").press("Escape");
 
-    // Unload local search model is now enabled; clicking it unloads, disables itself, and shows status (#401).
+    // Loaded indicator and Unload are now active; Preload is disabled while loaded.
+    assertEquals(await page.locator("#btn-copy-ai").getAttribute("data-local-model-state"), "loaded");
     await page.click("#btn-copy-ai");
+    await page.locator("#btn-preload-local-model").waitFor({ state: "visible" });
+    assertEquals(await page.locator("#btn-preload-local-model").isDisabled(), true);
+    assertEquals(
+      await page.locator("#ai-local-model-indicator").getAttribute("data-model-state"),
+      "loaded",
+    );
+    assertEquals((await page.locator("#ai-local-model-status-text").innerText()).trim(), "Loaded");
     await page.locator("#btn-unload-local-model").waitFor({ state: "visible" });
     assertEquals(await page.locator("#btn-unload-local-model").isDisabled(), false);
     await page.click("#btn-unload-local-model");
@@ -262,8 +278,31 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
       const text = document.getElementById("status-main")?.textContent ?? "";
       return text.includes("Local search model unloaded");
     }, undefined, { timeout: 5_000 });
+    assertEquals(await page.locator("#btn-copy-ai").getAttribute("data-local-model-state"), "unloaded");
     await page.click("#btn-copy-ai");
     assertEquals(await page.locator("#btn-unload-local-model").isDisabled(), true);
+    assertEquals(await page.locator("#btn-preload-local-model").isDisabled(), false);
+    assertEquals(
+      await page.locator("#ai-local-model-indicator").getAttribute("data-model-state"),
+      "unloaded",
+    );
+    assertEquals((await page.locator("#ai-local-model-status-text").innerText()).trim(), "Not loaded");
+
+    // Clicking Preload EmbeddingGemma reloads the local model and updates status + indicator.
+    await page.click("#btn-preload-local-model");
+    await page.waitForFunction(() => {
+      const text = document.getElementById("status-main")?.textContent ?? "";
+      return text.includes("Local search model loaded");
+    }, undefined, { timeout: 5_000 });
+    assertEquals(await page.locator("#btn-copy-ai").getAttribute("data-local-model-state"), "loaded");
+    await page.click("#btn-copy-ai");
+    assertEquals(await page.locator("#btn-preload-local-model").isDisabled(), true);
+    assertEquals(
+      await page.locator("#ai-local-model-indicator").getAttribute("data-model-state"),
+      "loaded",
+    );
+    assertEquals((await page.locator("#ai-local-model-status-text").innerText()).trim(), "Loaded");
+    assertEquals(await page.locator("#btn-unload-local-model").isDisabled(), false);
     await page.keyboard.press("Escape");
     await page.locator("#menu-copy-ai").waitFor({ state: "hidden" });
 
