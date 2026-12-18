@@ -46,7 +46,7 @@ export class ExtensionSemanticHost {
       "message",
       (msg: {
         id: number;
-        type: "progress" | "result" | "disposed" | "error";
+        type: "progress" | "result" | "preloaded" | "disposed" | "error";
         progress?: EmbeddingProgress;
         vectors?: number[][];
         error?: string;
@@ -64,6 +64,9 @@ export class ExtensionSemanticHost {
         } else if (msg.type === "result") {
           this.pending.delete(msg.id);
           job.resolve(msg.vectors ?? []);
+        } else if (msg.type === "preloaded") {
+          this.pending.delete(msg.id);
+          job.resolve([]);
         } else if (msg.type === "error") {
           this.pending.delete(msg.id);
           job.reject(new Error(msg.error || "VS Code semantic worker error"));
@@ -93,6 +96,15 @@ export class ExtensionSemanticHost {
 
     this.worker = worker;
     return worker;
+  }
+
+  async preload(onProgress?: (progress: EmbeddingProgress) => void): Promise<void> {
+    const worker = this.ensureWorker();
+    const id = this.nextId++;
+    await new Promise<number[][]>((resolve, reject) => {
+      this.pending.set(id, { resolve, reject, onProgress });
+      worker.postMessage({ id, type: "preload" });
+    });
   }
 
   embedTexts(

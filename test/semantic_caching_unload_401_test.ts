@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from "@std/assert";
 import { join } from "@std/path";
 import {
   HostEmbeddingGemmaProvider,
@@ -78,11 +83,12 @@ Deno.test("SemanticVectorIndex tracks loaded state and unloadModel frees memory 
   assertEquals(index.isModelLoaded(), true);
 });
 
-Deno.test("HostEmbeddingGemmaProvider delegates embedTexts, progress, loaded state, and unload (#401)", async () => {
+Deno.test("HostEmbeddingGemmaProvider delegates embedTexts, preload, progress, loaded state, and unload (#401)", async () => {
   const calls: string[] = [];
+  let hostPreloaded = 0;
   let hostUnloaded = false;
   const provider = new HostEmbeddingGemmaProvider({
-    async embedTexts(texts, onProgress) {
+    embedTexts(texts, onProgress) {
       calls.push(...texts);
       onProgress?.({
         phase: "ready",
@@ -90,7 +96,17 @@ Deno.test("HostEmbeddingGemmaProvider delegates embedTexts, progress, loaded sta
         progressPct: 100,
         device: "wasm",
       });
-      return texts.map(() => Float32Array.from([0.5, 0.5]));
+      return Promise.resolve(texts.map(() => Float32Array.from([0.5, 0.5])));
+    },
+    preloadLocalSearchModel(onProgress) {
+      hostPreloaded++;
+      onProgress?.({
+        phase: "ready",
+        message: "EmbeddingGemma ready (Host WASM, q4)",
+        progressPct: 100,
+        device: "wasm",
+      });
+      return Promise.resolve();
     },
     unloadLocalSearchModel() {
       hostUnloaded = true;
@@ -103,16 +119,120 @@ Deno.test("HostEmbeddingGemmaProvider delegates embedTexts, progress, loaded sta
   const progressSeen: EmbeddingProgress[] = [];
 
   assertEquals(provider.isLoaded(), false);
+  await provider.preload((p) => progressSeen.push(p));
+  assertEquals(hostPreloaded, 1);
+  assertEquals(provider.isLoaded(), true);
+  assertEquals(progressSeen[0]?.device, "wasm");
+
+  // Repeated preload when already loaded should not hit host again.
+  await provider.preload((p) => progressSeen.push(p));
+  assertEquals(hostPreloaded, 1);
+  assertEquals(progressSeen[1]?.cached, true);
+
   const out = await provider.embed(["blood pressure"], (p) => progressSeen.push(p));
   assertEquals(out.length, 1);
   assertEquals(calls, ["blood pressure"]);
-  assertEquals(progressSeen[0]?.device, "wasm");
-  assertEquals(provider.isLoaded(), true);
 
   await provider.unload();
   assertEquals(hostUnloaded, true);
   assertEquals(provider.isLoaded(), false);
   assertEquals(states, [true, false]);
+});
+
+Deno.test("SemanticVectorIndex.preloadModel tracks unloaded -> loading -> loaded -> unloaded and deduplicates concurrent calls", async () => {
+  let loaded = false;
+  let preloadCalls = 0;
+  let resolvePreload: (() => void) | null = null;
+  const stateListeners = new Set<(v: boolean) => void>();
+
+  const provider: EmbeddingProvider = {
+    modelId: "test/preload-model",
+    dims: 4,
+    isLoaded: () => loaded,
+    onStateChange: (fn) => {
+      stateListeners.add(fn);
+      return () => stateListeners.delete(fn);
+    },
+    embed(texts) {
+      loaded = true;
+      for (const fn of stateListeners) fn(true);
+      return Promise.resolve(texts.map(() => Float32Array.from([1, 0, 0, 0])));
+    },
+    preload(onProgress) {
+      preloadCalls++;
+      onProgress?.({
+        phase: "downloading-model",
+        message: "Downloading EmbeddingGemma… 50%",
+        progressPct: 50,
+      });
+      return new Promise<void>((resolve) => {
+        resolvePreload = () => {
+          loaded = true;
+          for (const fn of stateListeners) fn(true);
+          onProgress?.({
+            phase: "ready",
+            message: "EmbeddingGemma ready (WASM, q4)",
+            progressPct: 100,
+          });
+          resolve();
+        };
+      });
+    },
+    unload() {
+      loaded = false;
+      for (const fn of stateListeners) fn(false);
+    },
+  };
+
+  const index = new SemanticVectorIndex(provider, new MemoryEmbeddingCache(), 8);
+  const statuses: string[] = [];
+  index.onModelStatusChange((s) => statuses.push(s));
+
+  assertEquals(index.getModelStatus(), "unloaded");
+  assertEquals(index.isModelLoading(), false);
+
+  const p1Progress: EmbeddingProgress[] = [];
+  const p2Progress: EmbeddingProgress[] = [];
+  const first = index.preloadModel((p) => p1Progress.push(p));
+  const second = index.preloadModel((p) => p2Progress.push(p));
+
+  assertEquals(preloadCalls, 1, "concurrent preloads must deduplicate");
+  assertEquals(index.getModelStatus(), "loading");
+  assertEquals(index.isModelLoading(), true);
+  assertEquals(index.isModelLoaded(), false);
+
+  resolvePreload!();
+  await Promise.all([first, second]);
+
+  assertEquals(index.getModelStatus(), "loaded");
+  assertEquals(index.isModelLoading(), false);
+  assertEquals(index.isModelLoaded(), true);
+  assert(p1Progress.some((p) => p.progressPct === 100));
+  assert(p2Progress.some((p) => p.progressPct === 100));
+
+  // Calling preloadModel while loaded is an immediate ready no-op.
+  const cachedProgress: EmbeddingProgress[] = [];
+  await index.preloadModel((p) => cachedProgress.push(p));
+  assertEquals(preloadCalls, 1);
+  assertEquals(cachedProgress[0]?.cached, true);
+
+  await index.unloadModel();
+  assertEquals(index.getModelStatus(), "unloaded");
+  assertEquals(statuses, ["loading", "loaded", "unloaded"]);
+
+  // Providers without preload() fall back to warmup embed().
+  let warmupCalls = 0;
+  index.setProvider({
+    modelId: "test/fallback-preload",
+    dims: 4,
+    embed(texts) {
+      warmupCalls++;
+      return Promise.resolve(texts.map(() => Float32Array.from([1, 0, 0, 0])));
+    },
+  });
+  await index.preloadModel();
+  assertEquals(warmupCalls, 1);
+  assertEquals(index.getModelStatus(), "loaded");
 });
 
 Deno.test("FsModelCache persists model Responses atomically and ensureNodeRuntimeFiles avoids repeat fetches (#401)", async () => {
@@ -170,4 +290,86 @@ Deno.test("PWA service worker precaches semantic_worker.js and exempts SEMANTIC_
   assertStringIncludes(sw, '"./semantic_worker.js"');
   assertStringIncludes(sw, "key !== SEMANTIC_RUNTIME_CACHE");
   assertStringIncludes(sw, "https://cdn.jsdelivr.net/npm/@huggingface/transformers@");
+});
+
+Deno.test("EmbeddingGemma worker configures blob wasmPaths without wasmBinary suppression and forwards unhandled rejections", async () => {
+  const workerSrc = await Deno.readTextFile(
+    new URL("../src/core/semantic/embeddinggemma_worker.ts", import.meta.url),
+  );
+  const codeLines = workerSrc
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("//") && !line.trimStart().startsWith("*"));
+  assertEquals(
+    codeLines.some((line) => /\.wasmBinary\s*=/.test(line)),
+    false,
+    "must not set wasm.wasmBinary alongside wasmPaths (causes Transformers.js to skip locateFile on blob: module URLs)",
+  );
+  assertStringIncludes(workerSrc, "wasm.wasmPaths =");
+  assertStringIncludes(workerSrc, "wasm.initTimeout =");
+  assertStringIncludes(workerSrc, "progressPct: 45");
+  assertStringIncludes(workerSrc, "progressPct: 65");
+  assertStringIncludes(workerSrc, '"unhandledrejection"');
+  assertStringIncludes(workerSrc, "failAllInflight");
+});
+
+Deno.test("SemanticVectorIndex.preloadModel resets loading state on failure and succeeds on retry", async () => {
+  let loaded = false;
+  let shouldFail = true;
+  const listeners = new Set<(loaded: boolean) => void>();
+  const setLoaded = (next: boolean) => {
+    loaded = next;
+    for (const fn of listeners) fn(next);
+  };
+
+  const provider: EmbeddingProvider = {
+    modelId: "test/preload-error-retry",
+    dims: 4,
+    isLoaded: () => loaded,
+    onStateChange: (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    async preload(onProgress) {
+      onProgress?.({
+        phase: "loading_model",
+        progressPct: 20,
+        message: "Loading cached weights…",
+      });
+      await Promise.resolve();
+      if (shouldFail) {
+        throw new Error("Simulated worker WASM init failure");
+      }
+      setLoaded(true);
+      onProgress?.({
+        phase: "done",
+        progressPct: 100,
+        message: "Model ready",
+      });
+    },
+    embed(texts) {
+      return Promise.resolve(texts.map(() => Float32Array.from([1, 0, 0, 0])));
+    },
+    unload() {
+      setLoaded(false);
+    },
+  };
+
+  const index = new SemanticVectorIndex(provider, new MemoryEmbeddingCache(), 8);
+  const events: EmbeddingProgress[] = [];
+
+  await assertRejects(
+    () => index.preloadModel((p) => events.push(p)),
+    Error,
+    "Simulated worker WASM init failure",
+  );
+  assertEquals(index.getModelStatus(), "unloaded");
+  assertEquals(index.isModelLoading(), false);
+  assertEquals(index.isModelLoaded(), false);
+
+  shouldFail = false;
+  await index.preloadModel((p) => events.push(p));
+  assertEquals(index.getModelStatus(), "loaded");
+  assertEquals(index.isModelLoading(), false);
+  assertEquals(index.isModelLoaded(), true);
+  assert(events.some((e) => e.phase === "done" && e.progressPct === 100));
 });

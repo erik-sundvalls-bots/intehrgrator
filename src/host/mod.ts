@@ -59,6 +59,8 @@ export interface HostAdapter {
     texts: readonly string[],
     onProgress?: (p: EmbeddingProgress) => void,
   ): Promise<Float32Array[]>;
+  /** VS Code Extension Host: warm EmbeddingGemma worker & runtime into RAM without querying (#401). */
+  preloadLocalSearchModel?(onProgress?: (p: EmbeddingProgress) => void): Promise<void>;
   /** VS Code Extension Host: dispose the Node worker to free RAM (#401). */
   unloadLocalSearchModel?(): Promise<void>;
 }

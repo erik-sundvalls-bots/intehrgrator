@@ -12,6 +12,15 @@ export const ca: ChromeMessages = {
   menuCopyPrompt: "Copia la indicació",
   menuCallAi: "Crida la IA",
   menuAiCredentials: "Configura les credencials d'IA…",
+  menuAiPreloadLocalModel: "Precarrega EmbeddingGemma (cerca local)",
+  menuAiPreloadLocalModelTitle:
+    "Baixa (si cal) i carrega a la memòria el model local de cerca EmbeddingGemma",
+  localSearchModelNotLoaded: "No carregat",
+  localSearchModelLoading: "Carregant…",
+  localSearchModelLoaded: "Carregat",
+  localSearchModelLoadedStatus: "Model de cerca local carregat (EmbeddingGemma llest)",
+  localSearchModelLoadFailed: "No s'ha pogut carregar el model de cerca local: {error}",
+  localSearchModelError: "Error",
   menuAiUnloadLocalModel: "Descarrega el model de cerca local (allibera memòria)",
   menuAiUnloadLocalModelTitle:
     "Descarrega el model local EmbeddingGemma de la RAM/VRAM (els fitxers en memòria cau es mantenen)",

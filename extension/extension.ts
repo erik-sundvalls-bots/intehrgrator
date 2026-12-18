@@ -163,6 +163,17 @@ async function dispatchHostCommand(
         });
       });
     }
+    case "preloadLocalSearchModel": {
+      if (!semanticHost) throw new Error("Extension semantic host is not initialized");
+      await semanticHost.preload((progress) => {
+        void webview.postMessage({
+          type: "intehrgrator:host-progress",
+          id: requestId,
+          progress,
+        });
+      });
+      return null;
+    }
     case "unloadLocalSearchModel":
       await semanticHost?.unload();
       return null;
