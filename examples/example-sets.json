@@ -112,7 +112,7 @@
     {
       "id": "obx-mhv1-mapped-json-to-openehr",
       "title": "OBX MHV1 (JSON → openEHR) — mapped",
-      "description": "Obstetrix MHV1 JSON Schema and maternity-care registration instances, targeting the MHV1 Prenatal visit openEHR template. Partial mapping: only part of the source is mapped. Preview and TypeScript Test Runs are valid.",
+      "description": "Rescaffolded (#405) comprehensive clinical mapping from Obstetrix MHV1 JSON Schema onto the MHV1 Prenatal visit openEHR template, covering encounter context/metadata, anthropometrics, social summary, involuntary childlessness, menstrual/EDD/IUD history, heredity & diagnoses, repeating previous-pregnancy and medication loops, blood transfusion, clinical assessment & notes, and coded lifestyle summaries. Valid across Preview, TypeScript, Handlebars, and Go templates.",
       "source": {
         "schema": "../test/fixtures/Obstetrix-MHV1/source-schema/obx-mhv1.review-1.schema.json",
         "instances": [
@@ -311,7 +311,7 @@
     {
       "id": "mhv1-generic-entry-to-prenatal-visit",
       "title": "Obstetric MHV1 generic entry (Simplified FLAT, operational template → Web Template) — mapped",
-      "description": "Partial mapping from the generic-entry operational template onto MHV1- Prenatal visit.encounter.v1. Examples are Simplified FLAT. Include when emits weight, last menstrual period, EDD, snus summary, and the assessment only when that source value is present. Category, setting, composer, care unit, enrolment weight, and the two dates are source paths. Saved as Simplified FLAT.",
+      "description": "Rescaffolded (#405) expanded Simplified FLAT mapping from the generic-entry operational template onto MHV1- Prenatal visit.encounter.v1, covering context/other_context, weight/height/local-reg, social summary, involuntary childlessness, menstrual/EDD/IUD, heredity & diagnoses, medication and blood-transfusion screening, clinical assessment & notes, and coded lifestyle summaries while preserving the 13 AI-draft review annotations. Saved as Simplified FLAT.",
       "source": {
         "schema": "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/source-schema/generic_obstetrix_mhv1_v1_TEMPLATE.opt",
         "instances": [

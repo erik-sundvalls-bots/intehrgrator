@@ -660,186 +660,6 @@
                                     }
                                   }
                                 }
-                              },
-                              "next": {
-                                "block": {
-                                  "type": "cluster",
-                                  "id": "#6~4Xkr(ZK3$}v#eD4f`",
-                                  "extraState": {
-                                    "extras": [],
-                                    "attrs": [
-                                      "items"
-                                    ],
-                                    "rmType": "CLUSTER",
-                                    "prohibited": [],
-                                    "slotCards": {
-                                      "items": {
-                                        "min": 1,
-                                        "max": null
-                                      }
-                                    },
-                                    "rmCards": {
-                                      "items": {
-                                        "min": 1,
-                                        "max": null
-                                      }
-                                    }
-                                  },
-                                  "fields": {
-                                    "NAME": "Structured body site",
-                                    "SLOT_ID": "simple-diagnose-and-vitals//content[openEHR-EHR-EVALUATION.problem_diagnosis.v1]/data/at0001/items/at0039",
-                                    "RM_TYPE": "CLUSTER",
-                                    "MANDATORY": "1",
-                                    "ARCHETYPE_NODE_ID": "at0039",
-                                    "ARCHETYPE_CTX": "problem_diagnosis"
-                                  },
-                                  "inputs": {
-                                    "ATTR_items": {
-                                      "block": {
-                                        "type": "element",
-                                        "id": "9?)}yghrzmjQ%_?[),y5",
-                                        "extraState": {
-                                          "extras": [],
-                                          "attrs": [],
-                                          "rmType": "ELEMENT",
-                                          "prohibited": [],
-                                          "slotCards": {},
-                                          "rmCards": {}
-                                        },
-                                        "fields": {
-                                          "NAME": "items",
-                                          "RM_TYPE": "ELEMENT",
-                                          "VALUE_RM_TYPE": "DATA_VALUE",
-                                          "ELEMENT_SLOT_ID": "simple-diagnose-and-vitals//content[openEHR-EHR-EVALUATION.problem_diagnosis.v1]/data/at0001/items/at0039/items",
-                                          "MANDATORY": "",
-                                          "SLOT_ID": "simple-diagnose-and-vitals//content[openEHR-EHR-EVALUATION.problem_diagnosis.v1]/data/at0001/items/at0039/items",
-                                          "ARCHETYPE_NODE_ID": "",
-                                          "ARCHETYPE_CTX": "problem_diagnosis"
-                                        }
-                                      }
-                                    }
-                                  },
-                                  "next": {
-                                    "block": {
-                                      "type": "cluster",
-                                      "id": "{y2xut]Kbh6oYialqw6J",
-                                      "extraState": {
-                                        "extras": [],
-                                        "attrs": [
-                                          "items"
-                                        ],
-                                        "rmType": "CLUSTER",
-                                        "prohibited": [],
-                                        "slotCards": {
-                                          "items": {
-                                            "min": 1,
-                                            "max": null
-                                          }
-                                        },
-                                        "rmCards": {
-                                          "items": {
-                                            "min": 1,
-                                            "max": null
-                                          }
-                                        }
-                                      },
-                                      "fields": {
-                                        "NAME": "Specific details",
-                                        "SLOT_ID": "simple-diagnose-and-vitals//content[openEHR-EHR-EVALUATION.problem_diagnosis.v1]/data/at0001/items/at0043",
-                                        "RM_TYPE": "CLUSTER",
-                                        "MANDATORY": "1",
-                                        "ARCHETYPE_NODE_ID": "at0043",
-                                        "ARCHETYPE_CTX": "problem_diagnosis"
-                                      },
-                                      "inputs": {
-                                        "ATTR_items": {
-                                          "block": {
-                                            "type": "element",
-                                            "id": "+V{?/gt`5Ndou6RuwV+B",
-                                            "extraState": {
-                                              "extras": [],
-                                              "attrs": [],
-                                              "rmType": "ELEMENT",
-                                              "prohibited": [],
-                                              "slotCards": {},
-                                              "rmCards": {}
-                                            },
-                                            "fields": {
-                                              "NAME": "items",
-                                              "RM_TYPE": "ELEMENT",
-                                              "VALUE_RM_TYPE": "DATA_VALUE",
-                                              "ELEMENT_SLOT_ID": "simple-diagnose-and-vitals//content[openEHR-EHR-EVALUATION.problem_diagnosis.v1]/data/at0001/items/at0043/items",
-                                              "MANDATORY": "",
-                                              "SLOT_ID": "simple-diagnose-and-vitals//content[openEHR-EHR-EVALUATION.problem_diagnosis.v1]/data/at0001/items/at0043/items",
-                                              "ARCHETYPE_NODE_ID": "",
-                                              "ARCHETYPE_CTX": "problem_diagnosis"
-                                            }
-                                          }
-                                        }
-                                      },
-                                      "next": {
-                                        "block": {
-                                          "type": "cluster",
-                                          "id": "k{H{xQxf{CFlPj}%M_1X",
-                                          "extraState": {
-                                            "extras": [],
-                                            "attrs": [
-                                              "items"
-                                            ],
-                                            "rmType": "CLUSTER",
-                                            "prohibited": [],
-                                            "slotCards": {
-                                              "items": {
-                                                "min": 1,
-                                                "max": null
-                                              }
-                                            },
-                                            "rmCards": {
-                                              "items": {
-                                                "min": 1,
-                                                "max": null
-                                              }
-                                            }
-                                          },
-                                          "fields": {
-                                            "NAME": "Status",
-                                            "SLOT_ID": "simple-diagnose-and-vitals//content[openEHR-EHR-EVALUATION.problem_diagnosis.v1]/data/at0001/items/at0046",
-                                            "RM_TYPE": "CLUSTER",
-                                            "MANDATORY": "1",
-                                            "ARCHETYPE_NODE_ID": "at0046",
-                                            "ARCHETYPE_CTX": "problem_diagnosis"
-                                          },
-                                          "inputs": {
-                                            "ATTR_items": {
-                                              "block": {
-                                                "type": "element",
-                                                "id": "Le5h$t}A}s+@tA/wP5=l",
-                                                "extraState": {
-                                                  "extras": [],
-                                                  "attrs": [],
-                                                  "rmType": "ELEMENT",
-                                                  "prohibited": [],
-                                                  "slotCards": {},
-                                                  "rmCards": {}
-                                                },
-                                                "fields": {
-                                                  "NAME": "items",
-                                                  "RM_TYPE": "ELEMENT",
-                                                  "VALUE_RM_TYPE": "DATA_VALUE",
-                                                  "ELEMENT_SLOT_ID": "simple-diagnose-and-vitals//content[openEHR-EHR-EVALUATION.problem_diagnosis.v1]/data/at0001/items/at0046/items",
-                                                  "MANDATORY": "",
-                                                  "SLOT_ID": "simple-diagnose-and-vitals//content[openEHR-EHR-EVALUATION.problem_diagnosis.v1]/data/at0001/items/at0046/items",
-                                                  "ARCHETYPE_NODE_ID": "",
-                                                  "ARCHETYPE_CTX": "problem_diagnosis"
-                                                }
-                                              }
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
                               }
                             }
                           }
@@ -2408,7 +2228,7 @@
                                                                         "data": "{\"aiReview\":{\"note\":\"Source wording equals the template value-set text (sitting/standing/lying vs Sitting/Standing/Lying); the coded slot writes the at-code. Other wording would need a Decision table.\"}}",
                                                                         "icons": {
                                                                           "comment": {
-                                                                            "text": "AI suggestion \u2014 Source wording equals the template value-set text (sitting/standing/lying vs Sitting/Standing/Lying); the coded slot writes the at-code. Other wording would need a Decision table.\nEdit the block or right-click \u2192 Mark as reviewed to clear.",
+                                                                            "text": "AI suggestion — Source wording equals the template value-set text (sitting/standing/lying vs Sitting/Standing/Lying); the coded slot writes the at-code. Other wording would need a Decision table.\nEdit the block or right-click → Mark as reviewed to clear.",
                                                                             "pinned": false,
                                                                             "height": 80,
                                                                             "width": 160
@@ -3261,7 +3081,7 @@
                                                                       "rmCards": {}
                                                                     },
                                                                     "fields": {
-                                                                      "NAME": "SpO\u2082",
+                                                                      "NAME": "SpO₂",
                                                                       "RM_TYPE": "ELEMENT",
                                                                       "VALUE_RM_TYPE": "DV_PROPORTION",
                                                                       "ELEMENT_SLOT_ID": "simple-diagnose-and-vitals//content[openEHR-EHR-SECTION.adhoc.v1]/items[openEHR-EHR-OBSERVATION.pulse_oximetry.v1]/data/at0001/events/at0002/data/at0003/items/at0006",
@@ -3469,66 +3289,6 @@
                                                                                       "SLOT_ID": "simple-diagnose-and-vitals//content[openEHR-EHR-SECTION.adhoc.v1]/items[openEHR-EHR-OBSERVATION.pulse_oximetry.v1]/data/at0001/events/at0002/state/at0014/items/at0000/items/at0057/value/DV_BOOLEAN/value",
                                                                                       "RM_TYPE": "DV_BOOLEAN",
                                                                                       "MANDATORY": ""
-                                                                                    }
-                                                                                  }
-                                                                                }
-                                                                              },
-                                                                              "next": {
-                                                                                "block": {
-                                                                                  "type": "cluster",
-                                                                                  "id": "NF_S7_DdhXe+_03uo_xR",
-                                                                                  "extraState": {
-                                                                                    "extras": [],
-                                                                                    "attrs": [
-                                                                                      "items"
-                                                                                    ],
-                                                                                    "rmType": "CLUSTER",
-                                                                                    "prohibited": [],
-                                                                                    "slotCards": {
-                                                                                      "items": {
-                                                                                        "min": 1,
-                                                                                        "max": null
-                                                                                      }
-                                                                                    },
-                                                                                    "rmCards": {
-                                                                                      "items": {
-                                                                                        "min": 1,
-                                                                                        "max": null
-                                                                                      }
-                                                                                    }
-                                                                                  },
-                                                                                  "fields": {
-                                                                                    "NAME": "Oxygen delivery detail",
-                                                                                    "SLOT_ID": "simple-diagnose-and-vitals//content[openEHR-EHR-SECTION.adhoc.v1]/items[openEHR-EHR-OBSERVATION.pulse_oximetry.v1]/data/at0001/events/at0002/state/at0014/items/at0000/items/at0058",
-                                                                                    "RM_TYPE": "CLUSTER",
-                                                                                    "MANDATORY": "1",
-                                                                                    "ARCHETYPE_NODE_ID": "at0058",
-                                                                                    "ARCHETYPE_CTX": "inspired_oxygen"
-                                                                                  },
-                                                                                  "inputs": {
-                                                                                    "ATTR_items": {
-                                                                                      "block": {
-                                                                                        "type": "element",
-                                                                                        "id": "TIM}^E%!Rvfp13!ZT^=c",
-                                                                                        "extraState": {
-                                                                                          "extras": [],
-                                                                                          "attrs": [],
-                                                                                          "rmType": "ELEMENT",
-                                                                                          "prohibited": [],
-                                                                                          "slotCards": {},
-                                                                                          "rmCards": {}
-                                                                                        },
-                                                                                        "fields": {
-                                                                                          "NAME": "items",
-                                                                                          "RM_TYPE": "ELEMENT",
-                                                                                          "VALUE_RM_TYPE": "DATA_VALUE",
-                                                                                          "ELEMENT_SLOT_ID": "simple-diagnose-and-vitals//content[openEHR-EHR-SECTION.adhoc.v1]/items[openEHR-EHR-OBSERVATION.pulse_oximetry.v1]/data/at0001/events/at0002/state/at0014/items/at0000/items/at0058/items",
-                                                                                          "MANDATORY": "",
-                                                                                          "SLOT_ID": "simple-diagnose-and-vitals//content[openEHR-EHR-SECTION.adhoc.v1]/items[openEHR-EHR-OBSERVATION.pulse_oximetry.v1]/data/at0001/events/at0002/state/at0014/items/at0000/items/at0058/items",
-                                                                                          "ARCHETYPE_NODE_ID": "",
-                                                                                          "ARCHETYPE_CTX": "inspired_oxygen"
-                                                                                        }
-                                                                                      }
                                                                                     }
                                                                                   }
                                                                                 }

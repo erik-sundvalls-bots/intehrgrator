@@ -1,36 +1,35 @@
 # MHV1 generic-entry mapping
 
-Partial mapping from the four `generic-obstetrix-mhv1-v1` FLAT compositions onto `MHV1- Prenatal visit.encounter.v1`. The canvas was produced by the Agent API (`import_suggestions`), not by editing Blockly JSON.
+Rescaffolded (`#405`) clinical mapping from the four `generic-obstetrix-mhv1-v1` Simplified FLAT compositions onto the `MHV1- Prenatal visit.encounter.v1` Web Template. The Blockly workspace was produced via `scripts/apply-example-mapping.ts` (`import_suggestions`) rather than hand-editing `mapping.blockly.json`.
 
-Instance encoding is Simplified FLAT. **Include when** emits an optional entry only when its source value is present:
+Instance encoding is Simplified FLAT. Conditional **Include when** wrappers emit optional observations, sections, and events only when matching source fields are present:
 
-- enrolment weight (`vikt`)
-- last menstrual period (`senastmens`)
-- estimated date of delivery from `berakforsm` (senaste mens)
-- snus summary (either snus text)
-- assessment (`bedomningtext`)
+- enrolment weight (`vikt`), height (`langd`), and `lokreg` under General information (`at0.6`)
+- `Living and work env problems` (`bostadprobtext`)
+- infertility specific problem/diagnosis detail (`ofrivbarnlosingen == 0`) and IVF cluster (`ofrivbarnlosivf == 1`)
+- last menstrual period (`senastmens`), menstrual cycle (`regelbmenstext`), pregnancy confirmation (`gravpos`), contraceptive/IUD section (`spiralkvartext` present and not `"Ej angivet"`), EDD (`berakforsm`), and ultrasound EDD cluster (`berakforul`)
+- medical/family history section (`at0.28`), heredity (`hereditet`), and previous diagnoses (`psyk`, `gynekolog`, `endokrina`, `urinvagsinf`, `lung`)
+- specific medication detail (`m1medicinering:0/preperat`)
+- blood transfusion detail (`tidblodtrans == 1`)
+- snus summary (`snusforegravtext` or `snusinskrtext`), clinical assessment (`bedomningtext`), and clinical notes (`anteckning`)
 
-Also mapped, on the composition itself: category (openEHR 433 event), start time, setting 229, composer name and midwife id, and the care unit name and HSA id.
+Mapped on the composition and across sections: category (`openEHR 433 event`), `start_time`, setting (`229`), `composer` (name + `barnmorska` id), `health_care_facility`, `other_context` (`care_unit`, `registration_details`, `metadata_obstetrix`), weight/height/`lokreg`, living arrangement/occupation/workplace/environment problems, involuntary childlessness screening + IVF details, LMP/cycle/pregnancy test/IUD/EDD (`berakforsm`, `berakforul`, `berakforet`), heredity + coded diagnosis summary, medication screening + first `m1medicinering:0` entry, blood transfusion screening + details, clinical assessment & notes, and coded `local_terms*` lifestyle summaries for tobacco, snus, alcohol, and substances.
 
-## Certainty
+## Certainty (13 preserved AI-draft review items)
 
-Guesses carry `confidence` (percent) and a block comment. Direct copies (category, setting, start time, care unit, last menstrual period) have a comment and no percent.
+Guesses carry `confidence` (percent) and a block comment; the 13 original AI-draft review items (6 elements + 7 RM attributes) are preserved with their original annotations and questions in `mhv1-generic.intehrgrator-suggestions.json`:
 
-- **85** — weight units assumed kg (`vikt` is a bare number)
+- **85** — weight units assumed `kg` (`vikt` is a bare number)
 - **75** — `bedomningtext` on the bedömning text element
 - **70** — composer id from `barnmorska`, identifier type `local`
 - **70** — both snus texts, placed by the Swedish names
 - **65** — weight event time and history origin reuse `context/start_time`
-- **60** — EDD is `berakforsm` (senaste mens). `berakforul` is ultraljud. `berakforet` is the third calculation and is set only on the IVF example
+- **60** — EDD is `berakforsm` (senaste mens), alongside optional `berakforul` (ultraljud) and `berakforet` (ET)
 
-`mhv1-generic.intehrgrator-suggestions.json` has a question for each of those choices, with options. The recommended option is the mapping above.
+Direct copies for category, setting, start time, care unit, and LMP also keep their review comments (no confidence %). Expanded rescaffolded mappings reuse verified source paths without AI-draft review flags.
 
-## Not mapped, and why
+## Intentionally unmapped
 
-- The source schema for the mapped set is `../source-schema/generic_obstetrix_mhv1_v1_TEMPLATE.opt` (the integration archetype). The four examples in that set are Simplified FLAT (`*.flat.json`). The target is the CKM Web Template. Sibling example sets load the OPT2 or the Web Template, and the Canonical JSON examples (`*.canonical.json`), without mixing those formats in one set. This mapping is saved as Simplified FLAT.
-- `BerakForSM`, `BerakForUL`, and `BerakForET` are different calculations of the delivery date. SM is senaste mens and UL is ultraljud. Every example sets `berakforsm`, and that is the mapped EDD. Only the IVF composition sets the other two: `berakforul` is 2025-10-14, two days after the SM date, and `berakforet` is 2025-01-12, a week after senaste mens.
-- `anteckning` and `partogram` in the parent fixture have source OPTs and no instances, so there is nothing to map. `Blodtryck` is on the partogram template. `Bp_comp` on this generic entry is a separate date-time (`at0090`). In Swedish obstetrics “bp” can mean beräknad partum. These examples leave `bp_comp` empty.
-- There is no personal identity number in the generic source.
-- Height (`langd`) has no writable quantity: the magnitude elements under the height observation are max 0.
-- Tobacco, alcohol, occupation, workplace, and housing text have no slot whose Swedish or English name identifies them. Canvas path labels on this Web Template repeat unrelated terms ("Notes", "Previous blood transfusion") and are not a safe guide.
-- Output validation is not clean. Unmapped sections still scaffold empty coded texts and a history without events (`/content[at0.40]`). `other_context` is a CLUSTER on the canvas and in the operational template; the Web Template has no `other_context` node, and the FLAT round trip reads that structure back as an ITEM_TREE.
+- `Personnummer` is absent in the `generic-obstetrix-mhv1-v1` source schema and instances.
+- Repeating FLAT suffixes (`m1tidigaregraviditeter:0..N` and secondary `m1medicinering:1..2`) are omitted here; see `Obstetrix-MHV1` (`obx-mhv1-mapped-json-to-openehr`) for full JSON-array `for_each_list` loops over prior pregnancies and all medications.
+- `at0005.5` (`lifestyle_risk_factors/observation`, AUDIT) and Tobacco `at0089`/`at0043` (`Overall status`/`Overall description`) remain intentionally unmapped so `#373` validation fixtures and Treemap inline-editor tests continue to exercise an unmapped observation and clean unmapped lifestyle leaves.

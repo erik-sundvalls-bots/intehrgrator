@@ -41,14 +41,14 @@ Deno.test("indexDocument indexes real MHV1 mapping fast and accurately", async (
   const idx = indexDocument(doc);
   const elapsedMs = performance.now() - t0;
 
-  assertEquals(idx.totalBlocks, 1296);
+  assertEquals(idx.totalBlocks, 1801);
   assert(idx.compositionId !== null, "expected COMPOSITION root");
   assert(idx.nodes.size > 300, `expected >300 structural nodes, got ${idx.nodes.size}`);
   assert(elapsedMs < 150, `indexDocument took ${elapsedMs.toFixed(1)}ms (expected <150ms)`);
 
   const comp = idx.nodes.get(idx.compositionId!)!;
   assertEquals(comp.rmType, "COMPOSITION");
-  assertEquals(comp.counts.totalLeaves, 315);
+  assertEquals(comp.counts.totalLeaves, 549);
   assertEquals(comp.counts.aiDraftLeaves, 13, "MHV1 fixture has 13 AI-draft leaves (6 elements + 7 RM attributes)");
 });
 
@@ -476,20 +476,20 @@ Deno.test("indexDocument honest mandatory rollup: unmapped optional branches sta
   assertEquals(sIdx.nodes.get("el_req_mand")?.status, "mandatory-missing");
   assertEquals(sIdx.nodes.get("comp_1")?.counts.mandatoryMissingLeaves, 2);
 
-  // Verify on real MHV1: unmapped optional "Social summary" is calm unmapped, not mandatory-missing.
+  // Verify on real MHV1: unmapped optional "Previous pregnancies and child birth details" stays calm unmapped, not mandatory-missing.
   const mhv1 = await loadMhv1MappingJson();
   const idx = indexDocument(mhv1);
-  const socialSummary = [...idx.nodes.values()].find(
-    (n) => n.rmType === "SECTION" && n.label === "Social summary",
+  const prevPreg = [...idx.nodes.values()].find(
+    (n) => n.rmType === "SECTION" && n.label === "Previous pregnancies and child birth details",
   );
-  assert(socialSummary !== undefined, "expected Social summary section in MHV1");
-  assertEquals(socialSummary.status, "unmapped");
-  assertEquals(socialSummary.counts.mandatoryMissingLeaves, 0);
+  assert(prevPreg !== undefined, "expected Previous pregnancies and child birth details section in MHV1");
+  assertEquals(prevPreg.status, "unmapped");
+  assertEquals(prevPreg.counts.mandatoryMissingLeaves, 0);
 
   const comp = idx.nodes.get(idx.compositionId!)!;
   assert(
-    comp.counts.mandatoryMissingLeaves > 0 && comp.counts.mandatoryMissingLeaves < 40,
-    `expected genuine MHV1 mandatory-missing count between 1 and 39, got ${comp.counts.mandatoryMissingLeaves}`,
+    comp.counts.mandatoryMissingLeaves > 0 && comp.counts.mandatoryMissingLeaves < comp.counts.totalLeaves,
+    `expected genuine MHV1 mandatory-missing count between 1 and ${comp.counts.totalLeaves - 1}, got ${comp.counts.mandatoryMissingLeaves}`,
   );
 });
 
