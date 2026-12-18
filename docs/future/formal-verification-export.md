@@ -262,7 +262,7 @@ The product has six coupled slices (see [#41](https://github.com/regionstockholm
 | Slice | What the informatician sees |
 |-------|-----------------------------|
 | **A. Verify mapping** | In-app Z3 check used **interactively while authoring**. First release: started by the informatician (Verify mapping button / menu item) and on deliberate save and export; a debounced live mode with a pause toggle is a [future decision](#design-suggestions-future-decision-live-test--validation). Z3 is lazy-loaded, runs off the UI thread, and checks numeric/format safety (`NumberFormatError`, `divisor == 0`, integer bounds). Not a Conversion script language. |
-| **B. Coverage + counterexamples** | Unread Source Schema nodes highlighted (unified with Source Pane coverage marks, `erik-sundvalls-bots/intehrgrator#47`); a sat model shown as a loadable Example Instance and replayed on Mapping preview & generated TS. |
+| **B. Coverage + counterexamples** | Unread Source Schema nodes highlighted (unified with Source Pane coverage marks, `regionstockholm/intehrgrator#412`); a sat model shown as a loadable Example Instance and replayed on Mapping preview & generated TS. |
 | **C. Verification evidence pack** | Downloadable bundle of SMT, Z3 version, sat/unsat, counterexamples, coverage, VMS lint — for MDR/IVDR technical files. |
 | **D. Chunk-level test suite** | Generated tests in the **same Conversion script language** as Output mode, one suite per mapping chunk (including in-dialect template snippets) asserting both semantic values and target-standard number spellings (`docs/numeric-formats.md`). |
 | **E. Convert-time throws** | VMS `error(message)` / Throw block, plus Decision table **error rows** and catch-all throws (distinct from unintended `NumberFormatError` / runtime errors). |
@@ -273,7 +273,7 @@ Phased delivery:
 | Phase | Deliverable |
 |-------|-------------|
 | **R0** | Convert-time throws + lint gate: Mapping Expression `error(message)`, Blockly Throw block, Decision table error output / catch-all throw, and raising out-of-dialect template lint from warning to error (ADR 0009 Amendment). Needed so **Rejected** vs **Erroneous** (incl. `NumberFormatError`) is distinguishable before Z3. |
-| **R1** | **Decision tables + `ehrtslib/verification-smt` + numeric safety:** generalize Decision tables from `FIRST`-only to `UNIQUE` overlap, `COLLECT`, mixed `value`/`snippet` (`VMS-Mustache`), and tagged `JsonVal` (coupled string/number/absent instead of unlinked variables); connect **`ehrtslib/verification-smt`** for OPT / `C_ATTRIBUTE_TUPLE` / BEOM `rules` / `BMM_INVARIANTS` target postconditions; then lower VMS Mapping Model (`slots[]`, `includes[]`, `loops[]`, `functions[]` via SSA, `shellFragments`, `VMS-Hbs` ASTs per #394) + numeric/format reachability checks (#393). Run via `Z3SolverHost` (`z3-wasm-singlethread v0.1.0` Worker + Node/Deno host); replay counterexamples on Preview & TS; unify Source Schema coverage overlay with Source Pane marks (`#47`) and AI draft verification (`#400`). |
+| **R1** | **Decision tables + `ehrtslib/verification-smt` + numeric safety:** generalize Decision tables from `FIRST`-only to `UNIQUE` overlap, `COLLECT`, mixed `value`/`snippet` (`VMS-Mustache`), and tagged `JsonVal` (coupled string/number/absent instead of unlinked variables); connect **`ehrtslib/verification-smt`** for OPT / `C_ATTRIBUTE_TUPLE` / BEOM `rules` / `BMM_INVARIANTS` target postconditions; then lower VMS Mapping Model (`slots[]`, `includes[]`, `loops[]`, `functions[]` via SSA, `shellFragments`, `VMS-Hbs` ASTs per #394) + numeric/format reachability checks (#393). Run via `Z3SolverHost` (`z3-wasm-singlethread v0.1.0` Worker + Node/Deno host); replay counterexamples on Preview & TS; unify Source Schema coverage overlay with Source Pane marks (`#412`) and AI draft verification (`#400`). |
 | **R2** | Verification evidence pack export (queries + batched/two-pass results + coverage + solver identity + WASM SHA-256 + dialect ASTs + numeric assumptions). |
 | **R3** | Chunk-level test suite export in the chosen Conversion script language (Decision table rules, snippet interpolations, Blockly Functions, loop grain). **Differential test vectors:** each Z3 model (one per reachable path / Decision table row, plus numeric boundary seeds such as `1e-7`, `1e21`, `2^53-1`, fractional-to-integer, `0/0`) becomes a fixture replayed on Mapping preview **and** every generated Conversion script language, checking **both parsed values and exact target lexical spellings** (`docs/numeric-formats.md`, Nov 28 `#41` update). PBT overlay for unspecified inputs, `regex_replace`, and transcendental math (`LN`/`EXP`/`ROOT`). |
 | **R4** | Optional Dafny slice for nominated critical slots; CI replay of the evidence pack’s SMT with the [same pinned z3-wasm-singlethread build](#same-z3-build-in-every-variant-reproducibility) (same WASM SHA-256 and settings); extend target postconditions to HL7 FHIR `FhirProfileIndex` when FHIR targets land (#396). |
@@ -300,7 +300,7 @@ Mapping Model (`src/blockly/mapping_ir.ts`)
                     │     Mapping Expression + SSA Functions + Decision Tables + lowered VMS-Hbs/Mustache
                     ├──► Z3SolverHost (`z3-wasm-singlethread v0.1.0`) → Verify mapping (in-app)
                     │         ├──► counterexample Example Instance (replayed on Preview & TS)
-                    │         └──► Source Schema coverage overlay (shared with Source Pane #47)
+                    │         └──► Source Schema coverage overlay (shared with Source Pane #412)
                     └──► Verification evidence pack  (MDR/IVDR file)
 ```
 
@@ -330,7 +330,7 @@ Properties to encode first (same layers as below; VMS mappings only):
 3. **Source coverage** — Source Schema nodes that no `source_query` /
    `for_each_source` / Decision table input **and no in-dialect VMS-Hbs/VMS-Mustache
    template path** reads are **unmapped source**. Overlay them on the Source Schema
-   tree (sharing one read-set model with `erik-sundvalls-bots/intehrgrator#47`,
+   tree (sharing one read-set model with `regionstockholm/intehrgrator#412`,
    distinct from target **Constraint warning**).
 4. **Independence / sensitivity / loop grain / determinism** — as in the
    metamorphic table; SMT where the expression algebra, `include_when`, and in-dialect
@@ -454,7 +454,7 @@ Two complementary views of “the mapping will go wrong”:
 
 | View | Meaning | UI |
 |------|---------|----|
-| **Unread source** | A Source Schema node no `source_query`, `for_each_source`, Decision table input, **and no in-dialect template path** reads | Highlight on the Source Schema tree (aligned with Source Pane coverage marks, `erik-sundvalls-bots/intehrgrator#47`, and matching Example Instance nodes when present) |
+| **Unread source** | A Source Schema node no `source_query`, `for_each_source`, Decision table input, **and no in-dialect template path** reads | Highlight on the Source Schema tree (aligned with Source Pane coverage marks, `regionstockholm/intehrgrator#412`, and matching Example Instance nodes when present) |
 | **Counterexample** | A concrete \(s \in S\) for which a property fails (Z3 model or PBT shrink) | Panel + **Load as Example Instance**; Test Run against it (replayed on Mapping preview and TS) |
 
 Coverage is **not** “every source field must map”. Optional / ignored source is
@@ -930,7 +930,7 @@ with `loops[]`, `includes[]`, `functions[]`, `shellFragments`, `instanceEncoding
    IR, not ad-hoc canvas walks ([#39](https://github.com/regionstockholm/intehrgrator/issues/39) — closed for XQuery loops).
 3. Lint the workspace and raise out-of-dialect VMS escape hatches from `warning` to `error`
    before contract / SMT export ([#40](https://github.com/regionstockholm/intehrgrator/issues/40) — closed initial warning lint; upgrade planned under R0).
-4. In-app Z3, unified Source Pane coverage (`#47`), `ehrtslib/verification-smt` target postconditions, `#393` numeric safety checks, evidence pack, chunk-level tests, convert-time throws, and **in-dialect `VMS-Hbs` / `VMS-Mustache` SMT** ([#41](https://github.com/regionstockholm/intehrgrator/issues/41)).
+4. In-app Z3, unified Source Pane coverage (`#412`), `ehrtslib/verification-smt` target postconditions, `#393` numeric safety checks, evidence pack, chunk-level tests, convert-time throws, and **in-dialect `VMS-Hbs` / `VMS-Mustache` SMT** ([#41](https://github.com/regionstockholm/intehrgrator/issues/41)).
 
 ### 2. `text_handlebars` and `text_code`
 
@@ -943,7 +943,7 @@ Convert fails on unknown helpers/`#with`/`call`.
 
 | Construct | Status for verification |
 |-----------|-------------------------|
-| `text_handlebars` | **In-dialect VMS-Hbs** — parse via `src/core/output/vms_hbs.ts`, lower `#if`/`#each`/pure `#394` helpers/`slot`/paths into SMT and Source Pane coverage (`#47`). Not `trust: author`. |
+| `text_handlebars` | **In-dialect VMS-Hbs** — parse via `src/core/output/vms_hbs.ts`, lower `#if`/`#each`/pure `#394` helpers/`slot`/paths into SMT and Source Pane coverage (`#412`). Not `trust: author`. |
 | `text_code` `LANG=handlebars` | Same `VMS-Hbs` lowering. `LANG` is product semantics (not UI-only). |
 | `text_code` `LANG=go-template` | **Removed from authoring (`#386`)** — Go `text/template` remains an *export* output target (`src/core/output/vms_go.ts` retained only as legacy/read-only support), not a supported mapping input dialect. |
 | Decision table snippet cells | **VMS-Mustache** — interpolation + sections; branching stays in the table. |
@@ -1081,7 +1081,7 @@ rules; JSON-LD / SHACL / description-logic approaches want a fixed target schema
 | `term_pick` / constrained `DV_CODED_TEXT` lists | Finite domains — easy to emit as DL disjointness / value-set constraints |
 | `switch()` & `ExprAst` quantifiers/sets (`src/core/expression/mod.ts`) | Finite case split plus `LOGIC_QUANTIFY_NAMES`, `LOGIC_CARDINALITY_NAMES`, `LOGIC_SET_NAMES`, and `BLOCKLY_OP_NAMES` — compile cleanly to SMT |
 | Decision table (`FIRST` / `UNIQUE` / `COLLECT`, catch-all) | Finite rule matrix — SMT-friendly (`UNIQUE` mutual exclusion, `FIRST` coverage); collapsed rules become chunk tests; error rows are Rejected |
-| **VMS-Hbs / VMS-Mustache** (`ADR 0009`, `#386`, `#394`) | Closed pure helper table (`vms_hbs.ts`) — authored `VMS-Go` removed (`#386`), expanded pure `VMS-Hbs` helpers (`#394`) lower directly to SMT and feed unified Source Pane coverage (`#47`) |
+| **VMS-Hbs / VMS-Mustache** (`ADR 0009`, `#386`, `#394`) | Closed pure helper table (`vms_hbs.ts`) — authored `VMS-Go` removed (`#386`), expanded pure `VMS-Hbs` helpers (`#394`) lower directly to SMT and feed unified Source Pane coverage (`#412`) |
 | **Numeric formatting & lexical parity (`#393`)** | Explicit `NumberFormatError` bounds, rounding modes, and decimal/integer parity in `numeric_format.ts` / `numeric_limits.ts` become decidable SMT obligations |
 | Planned `error(message)` / Throw block | Makes Rejected an encoded path instead of an unexpected runtime exception |
 | `maps_get` with literal keys & `include_when` (`includes[]`) | Pure environment lookup and explicit subtree presence guards in preconditions |
@@ -1100,7 +1100,7 @@ Blockly and sheet mutators were **removed from the toolbox**; `MappingModelExtra
 (`src/blockly/mapping_ir.ts`) now captures `slots[]` (incl. `unitsExpression`, `fieldExpressions`),
 `loops[]`, `includes[]`, `functions[]`, `shellFragments`, `instanceEncodings[]`,
 `targetSignature`, `optionalRm[]`, and `unsupported[]`. Open follow-up:
-unified Source Pane coverage (`#47`), R0 error lint upgrade, and in-app Z3 /
+unified Source Pane coverage (`#412`), R0 error lint upgrade, and in-app Z3 /
 evidence pack / chunk tests / throws / in-dialect `VMS-Hbs` SMT [#41](https://github.com/regionstockholm/intehrgrator/issues/41).
 
 After those cuts, treat remaining constructs as:
@@ -1339,4 +1339,4 @@ Open questions for this suggestion:
 > available in-process via `regionstockholm/z3-wasm-singlethread v0.1.0` (single-shot `evalSmtlib2`,
 > running in a plain Web Worker on GitHub Pages without COOP/COEP, or in the Node extension host for VS Code).
 >
-> **Question (updated):** How should a **generated SMT encoding** of `MappingModelExtract` — **including lowered `VMS-Hbs` (#394) / `VMS-Mustache` ASTs, `functions[]` SSA, `include_when`, and `#393` numeric coercion (`JsonVal` + `NumberFormatError`)** — compose cleanly with **`ehrtslib/verification-smt`** so single-context batched `evalSmtlib2` (`push`/`pop` + 2-pass witness extraction) runs interactively while authoring (seconds, not minutes) while still producing (a) unified Source Pane coverage (`#47`), (b) concrete counterexample instances replayed against both oracles, (c) an MDR/IVDR-style evidence pack, and (d) a **chunk-level** test suite in the same Conversion script language? Compare encoding `ExprAst` (`if`/`switch`/quantifiers/`DecisionTable` `FIRST`/`UNIQUE`/`COLLECT`) vs encoding `VMS-Hbs` `#if`/`eq`/`#each` vs treating XPath as uninterpreted vs bounding collections. Where must we fall back to property-based testing (pattern/regex helpers, unbounded trees)? How should authored `error(…)` / Decision table error rows appear in the SMT (Rejected vs Erroneous)? Out-of-dialect templates and authored Go templates (`#386`) are not accepted, so they need no authoring-SMT encoding.
+> **Question (updated):** How should a **generated SMT encoding** of `MappingModelExtract` — **including lowered `VMS-Hbs` (#394) / `VMS-Mustache` ASTs, `functions[]` SSA, `include_when`, and `#393` numeric coercion (`JsonVal` + `NumberFormatError`)** — compose cleanly with **`ehrtslib/verification-smt`** so single-context batched `evalSmtlib2` (`push`/`pop` + 2-pass witness extraction) runs interactively while authoring (seconds, not minutes) while still producing (a) unified Source Pane coverage (`#412`), (b) concrete counterexample instances replayed against both oracles, (c) an MDR/IVDR-style evidence pack, and (d) a **chunk-level** test suite in the same Conversion script language? Compare encoding `ExprAst` (`if`/`switch`/quantifiers/`DecisionTable` `FIRST`/`UNIQUE`/`COLLECT`) vs encoding `VMS-Hbs` `#if`/`eq`/`#each` vs treating XPath as uninterpreted vs bounding collections. Where must we fall back to property-based testing (pattern/regex helpers, unbounded trees)? How should authored `error(…)` / Decision table error rows appear in the SMT (Rejected vs Erroneous)? Out-of-dialect templates and authored Go templates (`#386`) are not accepted, so they need no authoring-SMT encoding.
