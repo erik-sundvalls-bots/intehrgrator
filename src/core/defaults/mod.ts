@@ -23,6 +23,7 @@ export {
   LEGACY_DEFAULTS_BLOCK_TYPE,
   MAPS_CREATE_WITH,
   MAPS_GET,
+  isDefaultsLookupExpression,
   mapBlockFromDefaultsJson,
   mapsGetExpression,
   namedMapsFromBlocklyState,

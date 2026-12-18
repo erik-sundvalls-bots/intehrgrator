@@ -65,6 +65,11 @@ export function mapsGetExpression(mapName: string, key: string): string {
   return `maps_get(${JSON.stringify(mapName)}, ${JSON.stringify(key)})`;
 }
 
+/** True when `expression` is a default context map lookup (`maps_get("defaults", …)`). */
+export function isDefaultsLookupExpression(expression: string | undefined): boolean {
+  return Boolean(expression && /^maps_get\(\s*"defaults"\s*,/.test(expression.trim()));
+}
+
 /**
  * Accept a unique default context map, a legacy `maps_create_with` / Defaults
  * block (converted on ingest), or a workspace that wraps one.

@@ -14,6 +14,7 @@ import {
 import { INSTANCE_ENCODING_FIELD } from "../core/output/instance_encoding.ts";
 import { parseInstanceEncoding } from "../core/output/instance_encoding.ts";
 import { validateModel } from "../core/mapping_model/mod.ts";
+import { isDefaultsLookupExpression } from "../core/defaults/mod.ts";
 import { lintDecisionTable, type SheetDocument } from "../core/sheets/mod.ts";
 
 export interface SlotInspectRow {
@@ -199,7 +200,7 @@ export function filterSlotRows(rows: SlotInspectRow[], args: Record<string, unkn
   const unmappedOnly = truthy(args.unmappedOnly);
   if (!query && !unmappedOnly) return rows;
   return rows.filter((row) =>
-    (!unmappedOnly || !row.mapped) &&
+    (!unmappedOnly || !row.mapped || isDefaultsLookupExpression(row.expression)) &&
     (!query || [row.slotId, row.label ?? "", row.pathLabel ?? ""].some((v) => v.toLowerCase().includes(query)))
   );
 }
