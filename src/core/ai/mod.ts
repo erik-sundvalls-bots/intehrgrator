@@ -37,6 +37,7 @@ import { buildSlotTree, formatSlotTree, resolveSlotRef, SLOT_TREE_GUIDE } from "
 import { formatModelsBlock, type ModelDescription } from "./models_block.ts";
 import type { SlotInfoIndex } from "./slot_info.ts";
 import { codedTextRmType } from "../openehr/coded_text.ts";
+import { isDefaultsLookupExpression } from "../defaults/mod.ts";
 
 export type AiArtifactDelivery = "attach" | "inline" | "uri";
 /**
@@ -282,12 +283,12 @@ export function stablePromptPrefix(mode: "api" | "copy", formatDocUrl: string): 
     }, null, 2),
     "```",
     "",
-    "**Defaults vs source** — scaffold often pre-wires `maps_get(\"defaults\", …)` for language/territory/facility/time/composer. **Source wins:** when the source has data for such a slot, map with `source_query` (e.g. context start time, healthcare facility, composer name). Omit defaults-only slots only when the source has no value.",
+    "**Defaults vs source** — scaffold often pre-wires `maps_get(\"defaults\", …)` for language/territory/facility/time/composer. **Source wins:** when the source has data for such a slot (shown in the slot tree with `\"expr\": \"maps_get(\\\"defaults\\\", …)\"`), map with `source_query` (e.g. context start time, event time, history origin, healthcare facility, composer name). Omit defaults-only slots only when the source has no value.",
     "",
     "**Source over defaults (time / composer)** — map from source when present:",
     "```json",
     JSON.stringify({
-      slotId: "/context/start_time/value",
+      slotId: "/context/EVENT_CONTEXT/start_time/value",
       block: {
         type: "source_query",
         fields: { EXPRESSION: "$.encounter.startTime" },
@@ -333,9 +334,16 @@ export function stablePromptPrefix(mode: "api" | "copy", formatDocUrl: string): 
 export const PROJECT_CONTEXT_START = "# Project";
 
 export function buildPrompt(options: BuildPromptOptions): string {
-  const mapped = new Set(options.model.slots.filter((s) => s.expression).map((s) => s.slotId));
+  // Keep slots that only have scaffold defaults (`maps_get("defaults", …)`) visible in the prompt
+  // so source times, composer, facility, etc. have discoverable targets (#407).
+  const mapped = new Set(
+    options.model.slots
+      .filter((s) => s.expression && !isDefaultsLookupExpression(s.expression))
+      .map((s) => s.slotId),
+  );
   const slotTree = buildSlotTree(options.skeleton, {
     include: (s) => options.scope === "slot" ? s.slotId === options.slotId : !mapped.has(s.slotId),
+    model: options.model,
     info: options.slotInfo,
     extraLabels: options.extraLabels,
   });

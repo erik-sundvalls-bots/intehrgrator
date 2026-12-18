@@ -366,7 +366,7 @@ For a **small inline table** without a named Sheet, nest `maps_create_with` insi
   "target": { "format": "openehr-template", "targetId": "vitals_encounter_v1" },
   "suggestions": [
     {
-      "slotId": "vitals_encounter_v1/context/start_time/value",
+      "slotId": "vitals_encounter_v1//context/EVENT_CONTEXT/start_time/value",
       "block": {
         "type": "source_query",
         "fields": { "EXPRESSION": "$.encounter.startTime" }

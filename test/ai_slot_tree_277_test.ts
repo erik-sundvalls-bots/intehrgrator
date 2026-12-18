@@ -187,3 +187,160 @@ Deno.test("HTTP Agent API: GET /slots is the tree, GET /slot?id= one slot (#277)
   const body = await res.json() as { slot: { slotId: string } };
   assertEquals(body.slot.slotId, "https://example.invalid/dummy-json-vitals/target.schema.json:$.systolic");
 });
+
+Deno.test("prompt slot tree and list_slots({ unmappedOnly: true }) include scaffold-defaulted time/context slots (#407)", async () => {
+  const service = await serviceWith(SDV);
+  const prompt = service["controller"].buildAiPromptText("inline");
+  const fence = prompt.match(/\n## Slot tree\n```json\s*([\s\S]*?)```/);
+  assert(fence, "prompt must include ## Slot tree JSON");
+  const promptGroups = JSON.parse(fence[1]!) as SlotTreeGroup[];
+
+  const root = promptGroups.find((g) => g.group === "/");
+  assert(root, "expected root group '/'");
+  const startTimeRow = root.slots.find((r) => r.id === "context/EVENT_CONTEXT/start_time/value");
+  assert(startTimeRow, "root group must include context/EVENT_CONTEXT/start_time/value");
+  assertEquals(startTimeRow.expr, 'maps_get("defaults", "start_time")');
+  const settingRow = root.slots.find((r) => r.id === "context/EVENT_CONTEXT/setting/value");
+  assert(settingRow && !settingRow.expr, "setting must remain unmapped without expr");
+  assert(root.slots.some((r) => r.id === "composer"), "root group must include composer");
+  assert(root.slots.some((r) => r.id === "context/EVENT_CONTEXT/health_care_facility"), "root group must include facility");
+  assertEquals(
+    root.slots.some((r) => r.id === "category/DV_CODED_TEXT/value"),
+    false,
+    "template-fixed category term_pick must stay excluded from prompt slot tree",
+  );
+
+  const eventGroups = promptGroups.filter((g) => g.type === "POINT_EVENT");
+  assertEquals(eventGroups.length, 5, "expected all 5 POINT_EVENT groups on SDV");
+  for (const eg of eventGroups) {
+    const timeRow = eg.slots.find((r) => r.id === "/time/value");
+    assert(timeRow, `expected /time/value in POINT_EVENT group ${eg.group}`);
+    assertEquals(timeRow.type, "DV_DATE_TIME");
+    assertEquals(timeRow.expr, 'maps_get("defaults", "time")');
+  }
+
+  const obsGroups = promptGroups.filter((g) => g.type === "OBSERVATION");
+  assertEquals(obsGroups.length, 5, "expected all 5 OBSERVATION groups on SDV");
+  for (const og of obsGroups) {
+    const originRow = og.slots.find((r) => r.id.endsWith("/origin/value"));
+    assert(originRow, `expected */origin/value in OBSERVATION group ${og.group}`);
+    assertEquals(originRow.expr, 'maps_get("defaults", "origin")');
+  }
+
+  const unmapped = (await callAgentTool(service, "list_slots", { unmappedOnly: true }) as { groups: SlotTreeGroup[] }).groups;
+  const unmappedIds = rowsOf(unmapped).map((r) => r.full);
+  assert(unmappedIds.includes("/context/EVENT_CONTEXT/start_time/value"));
+  assert(
+    unmappedIds.includes(
+      "/content[openEHR-EHR-SECTION.adhoc.v1]/items[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/at0001/events/at0006/time/value",
+    ),
+  );
+
+  // Mapping start_time from source removes it from both subsequent prompts and unmappedOnly.
+  await callAgentTool(service, "map_slot", {
+    slotId: "/context/EVENT_CONTEXT/start_time/value",
+    path: "$.measuredAt",
+  });
+  const promptAfter = service["controller"].buildAiPromptText("inline");
+  const fenceAfter = promptAfter.match(/\n## Slot tree\n```json\s*([\s\S]*?)```/);
+  const groupsAfter = JSON.parse(fenceAfter![1]!) as SlotTreeGroup[];
+  const rootAfter = groupsAfter.find((g) => g.group === "/")!;
+  assertEquals(rootAfter.slots.some((r) => r.id === "context/EVENT_CONTEXT/start_time/value"), false);
+
+  const unmappedAfter = (await callAgentTool(service, "list_slots", { unmappedOnly: true }) as { groups: SlotTreeGroup[] }).groups;
+  assertEquals(rowsOf(unmappedAfter).some((r) => r.full === "/context/EVENT_CONTEXT/start_time/value"), false);
+});
+
+Deno.test("resolveSlotRef and resolveSlotPrefix resolve /context/… and /context/EVENT_CONTEXT/… aliases (#407)", () => {
+  const known = new Set([
+    "tpl//context/EVENT_CONTEXT/start_time/value",
+    "tpl//context/EVENT_CONTEXT/setting/value",
+    "tpl//context/EVENT_CONTEXT/health_care_facility",
+    "tpl//content[x]/events/at0006/time/value",
+  ]);
+  const expectedStart = "tpl//context/EVENT_CONTEXT/start_time/value";
+  assertEquals(resolveSlotRef("/context/start_time/value", known), expectedStart);
+  assertEquals(resolveSlotRef("context/start_time/value", known), expectedStart);
+  assertEquals(resolveSlotRef("tpl//context/start_time/value", known), expectedStart);
+  assertEquals(resolveSlotRef("tpl/context/start_time/value", known), expectedStart);
+  assertEquals(resolveSlotRef("/context/setting/value", known), "tpl//context/EVENT_CONTEXT/setting/value");
+  assertEquals(resolveSlotRef("/context/health_care_facility", known), "tpl//context/EVENT_CONTEXT/health_care_facility");
+  assertEquals(resolveSlotRef("/context/unknown", known), null);
+  assertEquals(resolveSlotPrefix("/context/start_time", known), "tpl//context/EVENT_CONTEXT/start_time");
+
+  const aqlKnown = new Set(["tpl/context/start_time/value"]);
+  assertEquals(resolveSlotRef("/context/EVENT_CONTEXT/start_time/value", aqlKnown), "tpl/context/start_time/value");
+});
+
+Deno.test("end-to-end #407: source time maps context/start_time, BP event time, and BP origin in preview & typescript", async () => {
+  const service = await serviceWith(SDV);
+  await callAgentTool(service, "add_example", {
+    filename: "measured.json",
+    content: JSON.stringify({ measuredAt: "2026-11-03T08:30:00+01:00", systolic_mmHg: 122, diastolic_mmHg: 78 }),
+  });
+
+  const envelope = {
+    format: "intehrgrator-suggestions",
+    version: "2",
+    suggestions: [
+      {
+        slotId: "/context/start_time/value",
+        block: { type: "source_query", fields: { EXPRESSION: "$.measuredAt" } },
+      },
+      {
+        slotId:
+          "/content[openEHR-EHR-SECTION.adhoc.v1]/items[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/at0001/events/at0006/time/value",
+        block: { type: "source_query", fields: { EXPRESSION: "$.measuredAt" } },
+      },
+      {
+        slotId:
+          "/content[openEHR-EHR-SECTION.adhoc.v1]/items[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/at0001/origin/value",
+        block: { type: "source_query", fields: { EXPRESSION: "$.measuredAt" } },
+      },
+      {
+        slotId:
+          "/content[openEHR-EHR-SECTION.adhoc.v1]/items[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/at0001/events/at0006/data/at0003/items/at0004/value/value/value",
+        block: { type: "source_query_number", fields: { EXPRESSION: "$.systolic_mmHg" } },
+      },
+      {
+        slotId:
+          "/content[openEHR-EHR-SECTION.adhoc.v1]/items[openEHR-EHR-OBSERVATION.blood_pressure.v2]/data/at0001/events/at0006/data/at0003/items/at0005/value/value/value",
+        block: { type: "source_query_number", fields: { EXPRESSION: "$.diastolic_mmHg" } },
+      },
+    ],
+  };
+
+  const imported = await callAgentTool(service, "import_suggestions", { text: JSON.stringify(envelope) }) as {
+    report: { applied: number; skipped: number; errors: string[] };
+  };
+  assertEquals(imported.report.applied, 5);
+  assertEquals(imported.report.skipped, 0);
+  assertEquals(imported.report.errors, []);
+
+  for (const outputMode of ["preview", "typescript"] as const) {
+    const res = await callAgentTool(service, "run_test", { outputMode }) as {
+      testResult: { ok: boolean; output: Record<string, unknown> };
+    };
+    assertEquals(res.testResult.ok, true, outputMode);
+    const out = res.testResult.output as {
+      context?: { start_time?: { value?: string } };
+      content?: Array<{
+        items?: Array<{
+          data?: {
+            origin?: { value?: string };
+            events?: Array<{
+              time?: { value?: string };
+              data?: { items?: Array<{ value?: { magnitude?: number } }> };
+            }>;
+          };
+        }>;
+      }>;
+    };
+    assertEquals(out.context?.start_time?.value, "2026-11-03T08:30:00+01:00", outputMode);
+    const bp = out.content?.[0]?.items?.[0];
+    assertEquals(bp?.data?.origin?.value, "2026-11-03T08:30:00+01:00", outputMode);
+    assertEquals(bp?.data?.events?.[0]?.time?.value, "2026-11-03T08:30:00+01:00", outputMode);
+    assertEquals(bp?.data?.events?.[0]?.data?.items?.[0]?.value?.magnitude, 122, outputMode);
+    assertEquals(bp?.data?.events?.[0]?.data?.items?.[1]?.value?.magnitude, 78, outputMode);
+  }
+});

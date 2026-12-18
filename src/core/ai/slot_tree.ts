@@ -55,7 +55,7 @@ export interface SlotTreeRow {
   /** More `examples` in the schema than listed. */
   examplesOmitted?: number;
   default?: unknown;
-  /** Current mapping expression (`list_slots` only). */
+  /** Current mapping expression (`list_slots`, or `maps_get("defaults", …)` on prompt rows carrying a scaffold default). */
   expr?: string;
   /**
    * Value-set hint for an unmapped slot. Not a mapping. Absent when dismissed
@@ -138,11 +138,35 @@ function refIndex(known: ReadonlySet<string>) {
   return index;
 }
 
+function lookupExact(
+  key: string,
+  index: { compact: Map<string, string>; full: Map<string, string> },
+): string | undefined {
+  return index.full.get(key) ?? index.compact.get(key) ??
+    // A root-group row id ("context/…", without the group's "/").
+    (/^[A-Za-z_]/.test(key) ? index.compact.get(`/${key}`) : undefined);
+}
+
+/**
+ * openEHR AQL paths omit the RM type step after `/context` (`/context/start_time/value`),
+ * while template skeletons insert `/EVENT_CONTEXT` (`/context/EVENT_CONTEXT/start_time/value`).
+ * Return the alternate form when `key` has a `context` segment (#407).
+ */
+function eventContextAlias(key: string): string | null {
+  if (/(^|\/)context\/EVENT_CONTEXT(?=\/|$)/.test(key)) {
+    return key.replace(/(^|\/)context\/EVENT_CONTEXT(?=\/|$)/, "$1context");
+  }
+  if (/(^|\/)context(?=\/|$)/.test(key)) {
+    return key.replace(/(^|\/)context(?=\/|$)/, "$1context/EVENT_CONTEXT");
+  }
+  return null;
+}
+
 /**
  * A slot reference from an AI or agent as a known slot id: the full id, a
- * `templateId//path` variant, the compact id from the slot tree, or a tail
- * (`/time/value`, `.systolic`) that ends exactly one known id. Null when none
- * or more than one slot matches.
+ * `templateId//path` variant, the compact id from the slot tree, `/context/…` ↔
+ * `/context/EVENT_CONTEXT/…` alias, or a tail (`/time/value`, `.systolic`) that
+ * ends exactly one known id. Null when none or more than one slot matches.
  */
 export function resolveSlotRef(ref: string, known: ReadonlySet<string>): string | null {
   const trimmed = ref.trim();
@@ -150,10 +174,13 @@ export function resolveSlotRef(ref: string, known: ReadonlySet<string>): string 
   if (known.has(trimmed)) return trimmed;
   const key = collapse(trimmed);
   const index = refIndex(known);
-  const hit = index.full.get(key) ?? index.compact.get(key) ??
-    // A root-group row id ("context/…", without the group's "/").
-    (/^[A-Za-z_]/.test(key) ? index.compact.get(`/${key}`) : undefined);
-  if (hit) return hit;
+  const direct = lookupExact(key, index);
+  if (direct) return direct;
+  const alias = eventContextAlias(key);
+  if (alias) {
+    const viaAlias = lookupExact(alias, index);
+    if (viaAlias) return viaAlias;
+  }
   // A tail of one compact id, starting at a path step.
   if (!/^[/.[@]/.test(key) || key === "/" || key === ".") return null;
   let found: string | null = null;
@@ -166,6 +193,21 @@ export function resolveSlotRef(ref: string, known: ReadonlySet<string>): string 
   return found;
 }
 
+function matchSlotPrefix(
+  prefix: string,
+  known: ReadonlySet<string>,
+  compact: Map<string, string>,
+): string | null {
+  for (const id of known) if (id === prefix || id.startsWith(`${prefix}/`)) return prefix;
+  for (const [id, c] of compact) {
+    // The compact id is the end of the full id, so cut the full id at the same place.
+    if (c !== id && c.startsWith(`${prefix}/`) && id.endsWith(c)) {
+      return id.slice(0, id.length - (c.length - prefix.length));
+    }
+  }
+  return null;
+}
+
 /**
  * A node-path prefix (lease `subtree`) as the full-id prefix: a compact
  * prefix of some slot is turned back into that slot's full form.
@@ -173,12 +215,14 @@ export function resolveSlotRef(ref: string, known: ReadonlySet<string>): string 
 export function resolveSlotPrefix(ref: string, known: ReadonlySet<string>): string {
   const trimmed = ref.trim();
   if (!trimmed) return trimmed;
-  for (const id of known) if (id === trimmed || id.startsWith(`${trimmed}/`)) return trimmed;
-  for (const [id, c] of compactSlotIdMap(known)) {
-    // The compact id is the end of the full id, so cut the full id at the same place.
-    if (c !== id && c.startsWith(`${trimmed}/`) && id.endsWith(c)) {
-      return id.slice(0, id.length - (c.length - trimmed.length));
-    }
+  const compact = compactSlotIdMap(known);
+  const direct = matchSlotPrefix(trimmed, known, compact);
+  if (direct) return direct;
+  const alias = eventContextAlias(collapse(trimmed));
+  if (alias) {
+    const viaAlias = matchSlotPrefix(alias, known, compact) ??
+      matchSlotPrefix(compactSlotId(alias), known, compact);
+    if (viaAlias) return viaAlias;
   }
   return trimmed;
 }
@@ -434,4 +478,4 @@ export function formatSlotTree(groups: SlotTreeGroup[]): string {
 
 /** Slot-tree reading guide, shared by the prompt and the tool description. */
 export const SLOT_TREE_GUIDE =
-  "Groups hold the slots under one repeating container (`loop`, map its children inside a `for_each_list` with `attachSlotId` = `group`) or one archetype/parent node. A slot id is `group` + row `id` (e.g. `/a/b` + `/c/value` → `/a/b/c/value`; the root group `/` + `context/start_time/value` → `/context/start_time/value`); the full ids from older prompts and list_slots `view: \"rows\"` work too. `fixed` values are set by the template; `values` / `units` are the allowed choices. `hint` is a value-set hint (codes and assumed): the slot is unmapped, the hint is not emitted, and `apply_hint` turns it into a constant, decision table, or sheet lookup. A `DV_TEXT` slot may also be mapped as `DV_CODED_TEXT`. `label` and `description` are in the first listed target language; `labels` gives the label in other languages the source uses.";
+  "Groups hold the slots under one repeating container (`loop`, map its children inside a `for_each_list` with `attachSlotId` = `group`) or one archetype/parent node. A slot id is `group` + row `id` (e.g. `/a/b` + `/c/value` → `/a/b/c/value`; the root group `/` + `context/EVENT_CONTEXT/start_time/value` → `/context/EVENT_CONTEXT/start_time/value`); the full ids from older prompts, `/context/…` AQL aliases, and list_slots `view: \"rows\"` work too. `fixed` values are set by the template; `values` / `units` are the allowed choices. Rows with `expr` set to `maps_get(\"defaults\", …)` carry a scaffold default — override from the source when it has a value, or omit them when it does not. `hint` is a value-set hint (codes and assumed): the slot is unmapped, the hint is not emitted, and `apply_hint` turns it into a constant, decision table, or sheet lookup. A `DV_TEXT` slot may also be mapped as `DV_CODED_TEXT`. `label` and `description` are in the first listed target language; `labels` gives the label in other languages the source uses.";
