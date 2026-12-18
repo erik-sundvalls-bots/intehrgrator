@@ -63,6 +63,7 @@ import { Blockly } from "../blockly/blockly_core.ts";
 import { INSTANCE_ENCODING_FIELD } from "../core/output/instance_encoding.ts";
 import { productStackBlocks } from "../blockly/instance_root.ts";
 import type { SheetDocument } from "../core/sheets/mod.ts";
+import { isDefaultsLookupExpression } from "../core/defaults/mod.ts";
 import { WorkbenchController } from "./controller.ts";
 import { planRevert, type RevertSkip } from "./revert.ts";
 import {
@@ -1211,7 +1212,7 @@ export class WorkbenchService {
  */
 export function isScaffoldedSlotExpression(expression: string | undefined): boolean {
   if (!expression) return false;
-  if (/^maps_get\(\s*"defaults"\s*,/.test(expression)) return true;
+  if (isDefaultsLookupExpression(expression)) return true;
   return /^map\("terminology_id",\s*"[^"]*",\s*"code_string",\s*"[^"]*"\)$/.test(expression) ||
     /^map\("value",\s*"[^"]*",\s*"defining_code",\s*map\("terminology_id",\s*"[^"]*",\s*"code_string",\s*"[^"]*"\)\)$/
       .test(expression);

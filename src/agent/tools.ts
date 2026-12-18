@@ -59,7 +59,7 @@ export const AGENT_TOOLS: AgentToolDef[] = [
   {
     name: "list_slots",
     description:
-      "Target value slots as the compact slot tree: groups (repeating container with loop: true, or archetype / parent node) with rows {id, type, label, mult, mandatory, fixed, units, values, expr when mapped, hint when the slot has a value-set hint}. hint is {kind, codes, assumed} and is not a mapping. A slot id is group + row id (the root group \"/\" + row \"context/…\" → \"/context/…\"); full ids work too. Filter with unmappedOnly and/or query (substring of slot id, label or path label). view: \"rows\" returns the older flat rows with full slotId, pathLabel, attachSlotId plus repeatable containers. get_slot gives one slot in full.",
+      "Target value slots as the compact slot tree: groups (repeating container with loop: true, or archetype / parent node) with rows {id, type, label, mult, mandatory, fixed, units, values, expr when mapped or carrying a scaffold default, hint when the slot has a value-set hint}. hint is {kind, codes, assumed} and is not a mapping. A slot id is group + row id (the root group \"/\" + row \"context/…\" → \"/context/…\"); full ids work too. Filter with unmappedOnly (includes slots wired only to scaffold defaults `maps_get(\"defaults\", …)`) and/or query (substring of slot id, label or path label). view: \"rows\" returns the older flat rows with full slotId, pathLabel, attachSlotId plus repeatable containers. get_slot gives one slot in full.",
     inputSchema: {
       type: "object",
       properties: {
