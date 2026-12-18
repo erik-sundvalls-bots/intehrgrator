@@ -55,27 +55,16 @@ function xmlText(raw: string): string {
     .replace(/&#xA;|&#10;/g, "\n").replace(/&amp;/g, "&");
 }
 
-/** TermId + Note per Text/Numeric keyword, from TakeCare XML or the TypeScript object form. */
+/** TermId + Note per Text/Numeric keyword from TakeCare XML (all modes including TypeScript return XML since #387). */
 function keywords(output: unknown): Keyword[] {
+  assert(
+    typeof output === "string" && output.trimStart().startsWith("<"),
+    `expected XML string output, got: ${typeof output === "string" ? output.slice(0, 120) : JSON.stringify(output)?.slice(0, 120)}`,
+  );
   const out: Keyword[] = [];
-  if (typeof output === "string" && output.trimStart().startsWith("<")) {
-    const re =
-      /<(TextKeyWord|NumericKeyword)>[\s\S]*?<TermId>\s*([^<]*?)\s*<\/TermId>[\s\S]*?<Note>([\s\S]*?)<\/Note>[\s\S]*?<\/\1>/g;
-    for (const m of output.matchAll(re)) out.push({ termId: m[2]!, note: xmlText(m[3]!).trim() });
-  } else {
-    const doc = (typeof output === "string" ? JSON.parse(output) : output) as {
-      Keywords?: {
-        TextKeywords?: { TextKeyWord?: unknown };
-        NumericKeywords?: { NumericKeyword?: unknown };
-      };
-    };
-    for (const list of [doc.Keywords?.TextKeywords?.TextKeyWord, doc.Keywords?.NumericKeywords?.NumericKeyword]) {
-      for (const item of Array.isArray(list) ? list : list == null ? [] : [list]) {
-        const row = item as { TermId?: unknown; Note?: unknown };
-        out.push({ termId: String(row.TermId ?? ""), note: String(row.Note ?? "").trim() });
-      }
-    }
-  }
+  const re =
+    /<(TextKeyWord|NumericKeyword)>[\s\S]*?<TermId>\s*([^<]*?)\s*<\/TermId>[\s\S]*?<Note>([\s\S]*?)<\/Note>[\s\S]*?<\/\1>/g;
+  for (const m of output.matchAll(re)) out.push({ termId: m[2]!, note: xmlText(m[3]!).trim() });
   return out.sort((a, b) => a.termId.localeCompare(b.termId));
 }
 

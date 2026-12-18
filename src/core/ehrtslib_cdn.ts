@@ -32,3 +32,20 @@ export async function fetchEhrtslibTerminologyXml(): Promise<{ en: string; ext: 
   ]);
   return { en, ext };
 }
+
+export const ZIPEHR_CSS_FILENAMES = [
+  "zipehr-html5-short.css",
+  "zipehr-html5-full.css",
+  "zipehr-html5-emoji.css",
+  "zipehr-xhtml.css",
+  "zipehr-html5-quiet-structure.css",
+] as const;
+
+export async function fetchEhrtslibZipehrCss(): Promise<Record<string, string>> {
+  const entries = await Promise.all(
+    ZIPEHR_CSS_FILENAMES.map(async (name) =>
+      [name, await fetchEhrtslibText(`serialization/zipehr/css/${name}`)] as const
+    ),
+  );
+  return Object.fromEntries(entries);
+}

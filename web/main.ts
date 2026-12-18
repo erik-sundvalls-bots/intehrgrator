@@ -42,6 +42,14 @@ import {
 } from "../src/workbench/codemirror_setup.ts";
 import { formatOutputValidationMessage } from "../src/core/output/template_validation.ts";
 import {
+  renderTestOutputAsZipehr,
+  ZIP_DEFAULT_VARIANT,
+  ZIP_QUIET_CSS,
+  type ZipehrStylesheetChoice,
+  type ZipehrTestRunRender,
+} from "../src/core/output/zipehr_test_run.ts";
+import type { ZipehrVariant } from "ehrtslib/serialization/zipehr/mod.ts";
+import {
   createMappingSpecEditor,
   mappingSpecDocumentText,
   setMappingSpecFromBlockly,
@@ -335,6 +343,7 @@ import {
   canonicalizeSourceFields,
   type EmbeddingProvider,
   getSharedSemanticIndex,
+  HostEmbeddingGemmaProvider,
   type SemanticNodeInput,
   type SemanticSearchMode,
   setSharedSemanticProvider,
@@ -367,6 +376,9 @@ import { createLanguageWidget, type LanguageWidget } from "../src/ui/language_wi
 import { isKnownLanguage, parseLanguageList } from "../src/core/languages.ts";
 
 const host = createHostAdapter();
+if (host.embedTexts) {
+  setSharedSemanticProvider(new HostEmbeddingGemmaProvider(host));
+}
 const controller = new WorkbenchController(host, { urlStorage: localStorage });
 const testMode = isTestMode();
 let workbenchReadyResolve!: () => void;
@@ -643,6 +655,163 @@ const testDownloadBtn = wireEditorActionToolbar({
     downloadAria: "downloadTestAria",
   },
 }).downloadButton;
+
+const testOutputEl = document.getElementById("test-output")!;
+const testOutputViewSwitchEl = document.getElementById("test-output-view-switch");
+const btnTestViewRaw = document.getElementById("btn-test-view-raw") as HTMLButtonElement | null;
+const btnTestViewZipehr = document.getElementById("btn-test-view-zipehr") as HTMLButtonElement | null;
+const testOutputZipehrEl = document.getElementById("test-output-zipehr");
+const testZipehrVariantEl = document.getElementById("test-zipehr-variant") as HTMLSelectElement | null;
+const testZipehrCssEl = document.getElementById("test-zipehr-css") as HTMLSelectElement | null;
+const btnZipehrDoc = document.getElementById("btn-zipehr-doc") as HTMLButtonElement | null;
+const btnZipehrCode = document.getElementById("btn-zipehr-code") as HTMLButtonElement | null;
+const btnCopyZipehr = document.getElementById("btn-copy-zipehr") as HTMLButtonElement | null;
+const btnDownloadZipehr = document.getElementById("btn-download-zipehr") as HTMLButtonElement | null;
+const testZipehrStatsEl = document.getElementById("test-zipehr-stats");
+const testZipehrDocEl = document.getElementById("test-zipehr-document") as HTMLIFrameElement | null;
+const testZipehrCodeEl = document.getElementById("test-zipehr-code");
+const testZipehrEmptyEl = document.getElementById("test-zipehr-empty");
+
+let testOutputView: "raw" | "zipehr" = "raw";
+let zipehrVariant: ZipehrVariant = ZIP_DEFAULT_VARIANT;
+let zipehrCss: ZipehrStylesheetChoice = ZIP_QUIET_CSS;
+let zipehrSubView: "document" | "code" = "document";
+let lastZipehrRender: ZipehrTestRunRender | null = null;
+let zipehrRenderSeq = 0;
+
+function syncZipehrSubViewButtons(): void {
+  const docEnabled = lastZipehrRender?.applicable && lastZipehrRender.available
+    ? lastZipehrRender.isMarkup
+    : true;
+  if (btnZipehrDoc) {
+    btnZipehrDoc.disabled = !docEnabled;
+    const active = docEnabled && zipehrSubView === "document";
+    btnZipehrDoc.classList.toggle("active", active);
+    btnZipehrDoc.setAttribute("aria-pressed", active ? "true" : "false");
+  }
+  if (btnZipehrCode) {
+    const active = !docEnabled || zipehrSubView === "code";
+    btnZipehrCode.classList.toggle("active", active);
+    btnZipehrCode.setAttribute("aria-pressed", active ? "true" : "false");
+  }
+  if (testZipehrCssEl) {
+    const isHtml5 = zipehrVariant.startsWith("zipehr.html5.") || zipehrVariant === "zipehr.xhtml";
+    testZipehrCssEl.disabled = !isHtml5;
+  }
+}
+
+function setTestOutputView(view: "raw" | "zipehr"): void {
+  testOutputView = view;
+  if (btnTestViewRaw) {
+    btnTestViewRaw.classList.toggle("active", view === "raw");
+    btnTestViewRaw.setAttribute("aria-pressed", view === "raw" ? "true" : "false");
+  }
+  if (btnTestViewZipehr) {
+    btnTestViewZipehr.classList.toggle("active", view === "zipehr");
+    btnTestViewZipehr.setAttribute("aria-pressed", view === "zipehr" ? "true" : "false");
+  }
+  testOutputEl.hidden = view !== "raw";
+  if (testOutputZipehrEl) testOutputZipehrEl.hidden = view !== "zipehr";
+  if (view === "raw") {
+    testOutputEditor.requestMeasure();
+  } else {
+    void refreshZipehrTestOutput(controller.getState());
+  }
+}
+
+async function refreshZipehrTestOutput(
+  s: ReturnType<WorkbenchController["getState"]>,
+): Promise<void> {
+  if (!testOutputZipehrEl || testOutputView !== "zipehr") return;
+  const seq = ++zipehrRenderSeq;
+  const rendered = await renderTestOutputAsZipehr(s.testResult?.output, s.target, {
+    variant: zipehrVariant,
+    stylesheet: zipehrCss,
+    flatDialect: s.settings.openEhrFlatDialect,
+  });
+  if (seq !== zipehrRenderSeq) return;
+  lastZipehrRender = rendered;
+  syncZipehrSubViewButtons();
+
+  if (!rendered.applicable || !rendered.available) {
+    if (testZipehrDocEl) {
+      testZipehrDocEl.hidden = true;
+      testZipehrDocEl.removeAttribute("srcdoc");
+    }
+    if (testZipehrCodeEl) testZipehrCodeEl.hidden = true;
+    if (testZipehrEmptyEl) {
+      testZipehrEmptyEl.hidden = false;
+      testZipehrEmptyEl.textContent = rendered.applicable
+        ? (rendered.reason || uiChrome().zipehrUnavailable)
+        : uiChrome().zipehrUnavailable;
+    }
+    if (testZipehrStatsEl) testZipehrStatsEl.textContent = "";
+    if (btnCopyZipehr) btnCopyZipehr.disabled = true;
+    if (btnDownloadZipehr) btnDownloadZipehr.disabled = true;
+    return;
+  }
+
+  if (testZipehrEmptyEl) testZipehrEmptyEl.hidden = true;
+  if (btnCopyZipehr) btnCopyZipehr.disabled = false;
+  if (btnDownloadZipehr) btnDownloadZipehr.disabled = false;
+  if (testZipehrStatsEl) {
+    const pct = Math.round((rendered.charCount / Math.max(1, rendered.rawCharCount)) * 100);
+    testZipehrStatsEl.textContent = `${rendered.charCount.toLocaleString()} chars (${pct}%)`;
+  }
+
+  if (rendered.isMarkup && zipehrSubView === "document") {
+    if (testZipehrCodeEl) testZipehrCodeEl.hidden = true;
+    if (testZipehrDocEl) {
+      // Modern Web Guidance security: never combine allow-scripts + allow-same-origin.
+      testZipehrDocEl.setAttribute("sandbox", rendered.usesQuietScript ? "allow-scripts" : "");
+      testZipehrDocEl.srcdoc = rendered.previewHtml;
+      testZipehrDocEl.hidden = false;
+    }
+  } else {
+    if (testZipehrDocEl) testZipehrDocEl.hidden = true;
+    if (testZipehrCodeEl) {
+      testZipehrCodeEl.textContent = rendered.code;
+      testZipehrCodeEl.hidden = false;
+    }
+  }
+}
+
+btnTestViewRaw?.addEventListener("click", () => setTestOutputView("raw"));
+btnTestViewZipehr?.addEventListener("click", () => setTestOutputView("zipehr"));
+testZipehrVariantEl?.addEventListener("change", () => {
+  zipehrVariant = testZipehrVariantEl.value as ZipehrVariant;
+  syncZipehrSubViewButtons();
+  void refreshZipehrTestOutput(controller.getState());
+});
+testZipehrCssEl?.addEventListener("change", () => {
+  zipehrCss = testZipehrCssEl.value as ZipehrStylesheetChoice;
+  void refreshZipehrTestOutput(controller.getState());
+});
+btnZipehrDoc?.addEventListener("click", () => {
+  zipehrSubView = "document";
+  syncZipehrSubViewButtons();
+  void refreshZipehrTestOutput(controller.getState());
+});
+btnZipehrCode?.addEventListener("click", () => {
+  zipehrSubView = "code";
+  syncZipehrSubViewButtons();
+  void refreshZipehrTestOutput(controller.getState());
+});
+btnCopyZipehr?.addEventListener("click", () => {
+  if (lastZipehrRender?.applicable && lastZipehrRender.available) {
+    void copyAllToClipboard(lastZipehrRender.code);
+  }
+});
+btnDownloadZipehr?.addEventListener("click", () => {
+  if (!lastZipehrRender?.applicable || !lastZipehrRender.available) return;
+  const s = controller.getState();
+  const baseName = (s.templateId || "composition").replace(/[^A-Za-z0-9_.-]+/g, "_");
+  const isDocDownload = lastZipehrRender.isMarkup && zipehrSubView === "document";
+  const content = isDocDownload ? lastZipehrRender.previewHtml : lastZipehrRender.code;
+  const ext = isDocDownload ? "html" : lastZipehrRender.extension;
+  const mime = isDocDownload ? "text/html" : lastZipehrRender.mime;
+  void host.downloadText(`${baseName}.${ext}`, content, mime);
+});
 
 wireEditorActionToolbar({
   toolbar: document.getElementById("spec-editor-toolbar")!,
@@ -5189,6 +5358,82 @@ function lastAiDelivery(): "inline" | "attach" | "uri" {
   return "inline";
 }
 
+let localModelLoadingPct: number | undefined;
+let localModelLastError: string | null = null;
+
+function syncLocalModelUi(): void {
+  const status = getSharedSemanticIndex().getModelStatus();
+  if (status === "loaded" || status === "loading") {
+    localModelLastError = null;
+  }
+  const visualState = status === "unloaded" && localModelLastError ? "error" : status;
+  const messages = uiChrome();
+
+  const aiMenuBtn = document.getElementById("btn-copy-ai");
+  if (aiMenuBtn instanceof HTMLButtonElement) {
+    aiMenuBtn.dataset.localModelState = visualState;
+    const baseTitle = hasAiCredentials(localStorage)
+      ? messages.callAiTitle
+      : messages.copyPromptTitle;
+    if (visualState === "loaded") {
+      aiMenuBtn.title = `${baseTitle} — EmbeddingGemma: ${messages.localSearchModelLoaded}`;
+    } else if (visualState === "loading") {
+      aiMenuBtn.title = `${baseTitle} — EmbeddingGemma: ${messages.localSearchModelLoading}`;
+    } else if (visualState === "error") {
+      aiMenuBtn.title =
+        `${baseTitle} — EmbeddingGemma: ${messages.localSearchModelError} (${localModelLastError})`;
+    } else {
+      aiMenuBtn.title = baseTitle;
+    }
+  }
+
+  const preloadLocalBtn = document.getElementById("btn-preload-local-model");
+  if (preloadLocalBtn instanceof HTMLButtonElement) {
+    preloadLocalBtn.disabled = status !== "unloaded";
+  }
+
+  const indicator = document.getElementById("ai-local-model-indicator");
+  if (indicator instanceof HTMLElement) {
+    indicator.dataset.modelState = visualState;
+  }
+
+  const spinner = document.getElementById("ai-local-model-spinner");
+  if (spinner instanceof HTMLElement) {
+    spinner.hidden = status !== "loading";
+  }
+
+  const statusText = document.getElementById("ai-local-model-status-text");
+  if (statusText) {
+    if (visualState === "loaded") {
+      statusText.textContent = messages.localSearchModelLoaded;
+    } else if (visualState === "loading") {
+      statusText.textContent = localModelLoadingPct !== undefined
+        ? `${messages.localSearchModelLoading} ${localModelLoadingPct}%`
+        : messages.localSearchModelLoading;
+    } else if (visualState === "error") {
+      statusText.textContent = messages.localSearchModelError;
+    } else {
+      statusText.textContent = messages.localSearchModelNotLoaded;
+    }
+  }
+
+  const errorEl = document.getElementById("ai-local-model-error");
+  if (errorEl instanceof HTMLElement) {
+    if (visualState === "error" && localModelLastError) {
+      errorEl.textContent = localModelLastError;
+      errorEl.hidden = false;
+    } else {
+      errorEl.textContent = "";
+      errorEl.hidden = true;
+    }
+  }
+
+  const unloadLocalBtn = document.getElementById("btn-unload-local-model");
+  if (unloadLocalBtn instanceof HTMLButtonElement) {
+    unloadLocalBtn.disabled = status !== "loaded";
+  }
+}
+
 function installCopyAiMenu(): void {
   const main = document.getElementById("btn-copy-ai");
   const menu = document.getElementById("menu-copy-ai");
@@ -5205,6 +5450,10 @@ function installCopyAiMenu(): void {
   const desktopSection = document.getElementById("ai-menu-desktop");
   if (desktopSection && isDesktopEnvironment()) desktopSection.hidden = false;
 
+  syncLocalModelUi();
+  getSharedSemanticIndex().onModelStatusChange(() => syncLocalModelUi());
+  main.addEventListener("click", () => syncLocalModelUi());
+
   menu.querySelectorAll<HTMLButtonElement>("[data-ai-action]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const action = btn.dataset.aiAction;
@@ -5215,6 +5464,49 @@ function installCopyAiMenu(): void {
         openLocalMcpDialog();
       } else if (action === "languages") {
         openAiLanguagesDialog();
+      } else if (action === "preload-local-model") {
+        void (async () => {
+          localModelLastError = null;
+          localModelLoadingPct = undefined;
+          syncLocalModelUi();
+          try {
+            await getSharedSemanticIndex().preloadModel((p) => {
+              if (typeof p.progressPct === "number") {
+                localModelLoadingPct = p.progressPct;
+              }
+              if (p.message) {
+                statusMain.hidden = false;
+                statusMain.textContent = p.message;
+              }
+              syncLocalModelUi();
+            });
+            localModelLastError = null;
+            localModelLoadingPct = undefined;
+            statusMain.hidden = false;
+            statusMain.textContent = uiChrome().localSearchModelLoadedStatus;
+          } catch (err) {
+            localModelLoadingPct = undefined;
+            const msg = err instanceof Error ? err.message : String(err);
+            localModelLastError = msg;
+            statusMain.hidden = false;
+            statusMain.textContent = formatMessage(uiChrome().localSearchModelLoadFailed, {
+              error: msg,
+            });
+          } finally {
+            syncLocalModelUi();
+          }
+        })();
+      } else if (action === "unload-local-model") {
+        void (async () => {
+          localModelLastError = null;
+          await getSharedSemanticIndex().unloadModel();
+          treemapSemanticScores = null;
+          setTreemapSemanticStatus(null);
+          if (editorMode === "treemap") renderTreemapAndModeBar();
+          statusMain.hidden = false;
+          statusMain.textContent = uiChrome().localSearchModelUnloaded;
+          syncLocalModelUi();
+        })();
       }
     });
   });
@@ -6367,6 +6659,7 @@ function updateCopyAiButtonLabel(): void {
   const messages = uiChrome();
   main.textContent = messages.menuAi;
   main.title = hasAiCredentials(localStorage) ? messages.callAiTitle : messages.copyPromptTitle;
+  syncLocalModelUi();
   aiChat?.refresh();
 }
 
@@ -7304,6 +7597,14 @@ function finishCanvas(s: ReturnType<WorkbenchController["getState"]>): void {
     : "// Test Run output";
   setEditorDoc(testOutputEditor, testOutputText, detectEditorLanguage(testOutputText));
 
+  const isOpenEhrTarget = (afterCanvas.target?.format ?? afterCanvas.model.targetFormat) === "openehr-template";
+  if (testOutputViewSwitchEl) testOutputViewSwitchEl.hidden = !isOpenEhrTarget;
+  if (!isOpenEhrTarget && testOutputView !== "raw") {
+    setTestOutputView("raw");
+  } else if (isOpenEhrTarget && testOutputView === "zipehr") {
+    void refreshZipehrTestOutput(afterCanvas);
+  }
+
   exportTargetSelect.value = s.settings.exportTarget;
   const exportBtn = exportDownloadBtn;
   if (exportBtn) exportBtn.disabled = s.settings.exportTarget === "preview";
@@ -7457,7 +7758,10 @@ function renderTestOutputValidation(s: ReturnType<WorkbenchController["getState"
     if (entry.line) {
       item.classList.add("example-validation-item--clickable");
       item.dataset.line = String(entry.line);
-      item.addEventListener("click", () => scrollEditorToLine(testOutputEditor, entry.line!));
+      item.addEventListener("click", () => {
+        if (testOutputView !== "raw") setTestOutputView("raw");
+        scrollEditorToLine(testOutputEditor, entry.line!);
+      });
     }
     list.appendChild(item);
   }

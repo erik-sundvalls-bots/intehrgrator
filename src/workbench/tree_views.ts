@@ -1,4 +1,4 @@
-﻿import type { SchemaTreeNode, SourceFormatId } from "../types/mod.ts";
+import type { SchemaTreeNode, SourceFormatId } from "../types/mod.ts";
 import { DEPRECATED_ATTR_CLASS, deprecatedRmField } from "../core/rm_deprecation.ts";
 import { baseRmTypeName, hasRmType } from "../core/rm_meta.ts";
 import { canonicalSyncPath, isSourceFormatId } from "../core/source/mod.ts";
@@ -105,7 +105,7 @@ export function renderSchemaTree(
   const expanded = expandedPaths(container, `${format}\0${node.path}\0${node.name}\0${node.type}`);
   const rerender = () => renderSchemaTree(container, node, onSelect, options, format);
   container.innerHTML = "";
-  container.appendChild(buildSchemaNode(node, onSelect, options, 0, format, expanded, rerender, ""));
+  container.appendChild(buildSchemaNode(node, onSelect, options, 0, format, expanded, rerender, "", []));
 }
 
 /** Expansion set for one tree container. A different container does not share it. */
@@ -134,6 +134,110 @@ export function renderInstanceTree(
   container.appendChild(buildInstanceNode(node, onSelect, options, 0, format));
 }
 
+const OMITTED_TREE_BAG_ATTRS = new Set(["content", "items", "value"]);
+const GENERIC_STRUCTURE_RM_TYPES = new Set([
+  "ITEM_TREE",
+  "ITEM_LIST",
+  "ITEM_TABLE",
+  "ITEM_SINGLE",
+  "ITEM_STRUCTURE",
+  "HISTORY",
+  "EVENT_CONTEXT",
+]);
+const STRUCTURAL_CONTAINER_ATTRS = new Set([
+  "data",
+  "protocol",
+  "state",
+  "description",
+  "other_context",
+  "summary",
+  "other_details",
+]);
+const ALWAYS_HELPFUL_CONTAINER_ATTRS = new Set([
+  "protocol",
+  "state",
+  "other_context",
+  "summary",
+  "other_details",
+]);
+
+function normalizeTreeLabelText(raw: string): string {
+  return raw.trim().replace(/^\|/, "").toLowerCase().replace(/[\s_-]+/g, " ");
+}
+
+/**
+ * Return the openEHR RM attribute name to prefix a tree row when it disambiguates
+ * generic structure names (e.g. `data: Tree` vs `protocol: Tree`) or flattened
+ * Web Template source subtrees, without repeating self-describing names.
+ */
+export function helpfulRmAttributeLabel(
+  node: Pick<SchemaTreeNode, "name" | "type" | "rmAttribute" | "rmOrigin">,
+  parentRmType: string,
+  siblings: ReadonlyArray<Pick<SchemaTreeNode, "name" | "rmAttribute">> = [],
+): string | undefined {
+  const attr = node.rmAttribute?.trim();
+  if (!attr) return undefined;
+  const parentBase = baseRmTypeName(parentRmType);
+  if (!parentBase || !hasRmType(parentBase)) return undefined;
+  if (node.rmOrigin === "rm-mandatory" || node.rmOrigin === "rm-optional") return undefined;
+  if (node.name.startsWith("|")) return undefined;
+  if (OMITTED_TREE_BAG_ATTRS.has(attr)) return undefined;
+  const normName = normalizeTreeLabelText(node.name);
+  if (normName === normalizeTreeLabelText(attr)) return undefined;
+
+  if (GENERIC_STRUCTURE_RM_TYPES.has(baseRmTypeName(node.type))) {
+    return attr;
+  }
+  if (ALWAYS_HELPFUL_CONTAINER_ATTRS.has(attr)) {
+    return attr;
+  }
+  if (
+    siblings.some((sibling) =>
+      sibling !== node &&
+      sibling.rmAttribute &&
+      sibling.rmAttribute !== attr &&
+      normalizeTreeLabelText(sibling.name) === normName
+    )
+  ) {
+    return attr;
+  }
+  if (STRUCTURAL_CONTAINER_ATTRS.has(attr)) {
+    const distinct = new Set<string>();
+    for (const sibling of siblings) {
+      if (sibling.rmAttribute && STRUCTURAL_CONTAINER_ATTRS.has(sibling.rmAttribute)) {
+        distinct.add(sibling.rmAttribute);
+        if (distinct.size >= 2) return attr;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** Populate a `.tree-label` span consistently for both Source and Target openEHR trees. */
+export function appendSchemaLabelContent(
+  label: HTMLElement,
+  node: SchemaTreeNode,
+  parentRmType: string,
+  siblings: readonly SchemaTreeNode[] = [],
+): string | undefined {
+  const attrLabel = helpfulRmAttributeLabel(node, parentRmType, siblings);
+  if (attrLabel) {
+    const attrEl = document.createElement("span");
+    attrEl.className = "tree-attr";
+    attrEl.textContent = `${attrLabel}: `;
+    label.append(attrEl);
+  }
+  const nameEl = document.createElement("span");
+  nameEl.className = "tree-name";
+  nameEl.textContent = node.name;
+  markDeprecatedTreeName(nameEl, parentRmType, node.rmAttribute);
+  const meta = document.createElement("span");
+  meta.className = "tree-meta";
+  meta.textContent = formatSchemaMeta(node);
+  label.append(nameEl, meta);
+  return attrLabel;
+}
+
 function buildSchemaNode(
   node: SchemaTreeNode,
   onSelect: SourceTreeSelectHandler,
@@ -143,6 +247,7 @@ function buildSchemaNode(
   expanded: Set<string>,
   rerender: () => void,
   parentRmType: string,
+  siblings: readonly SchemaTreeNode[],
 ): HTMLElement {
   const syncPath = canonicalSyncPath(node.path);
   const row = createTreeRow(node.path, syncPath, depth);
@@ -151,14 +256,7 @@ function buildSchemaNode(
 
   const label = document.createElement("span");
   label.className = "tree-label tree-label-schema";
-  const meta = document.createElement("span");
-  meta.className = "tree-meta";
-  meta.textContent = formatSchemaMeta(node);
-  const nameEl = document.createElement("span");
-  nameEl.className = "tree-name";
-  nameEl.textContent = node.name;
-  markDeprecatedTreeName(nameEl, parentRmType, node.rmAttribute);
-  label.append(nameEl, meta);
+  appendSchemaLabelContent(label, node, parentRmType, siblings);
   attachTreeInteractions(label, node, syncPath, "schema", format, onSelect, options);
   row.appendChild(label);
 
@@ -172,13 +270,13 @@ function buildSchemaNode(
   wrap.appendChild(row);
   for (const child of node.children) {
     wrap.appendChild(
-      buildSchemaNode(child, onSelect, options, depth + 1, format, expanded, rerender, childRm),
+      buildSchemaNode(child, onSelect, options, depth + 1, format, expanded, rerender, childRm, node.children),
     );
   }
   if (expanded.has(node.path)) {
     for (const child of optionalGaps) {
       wrap.appendChild(
-        buildSchemaNode(child, onSelect, options, depth + 1, format, expanded, rerender, childRm),
+        buildSchemaNode(child, onSelect, options, depth + 1, format, expanded, rerender, childRm, optionalGaps),
       );
     }
   }

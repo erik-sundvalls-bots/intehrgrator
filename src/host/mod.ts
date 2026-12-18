@@ -4,6 +4,7 @@ import type {
   StoredProjectRecord,
 } from "../core/persistence/mod.ts";
 import type { FilePickerKind } from "./file_picker.ts";
+import type { EmbeddingProgress } from "../core/semantic/vector_index.ts";
 
 export interface PickedTextFile {
   name: string;
@@ -50,6 +51,18 @@ export interface HostAdapter {
       options: unknown;
     },
   ): Promise<{ code: string; extension: string; mime: string }>;
+  /**
+   * VS Code Extension Host: compute local EmbeddingGemma embeddings off-thread
+   * with persistent extension-storage disk caching (#401).
+   */
+  embedTexts?(
+    texts: readonly string[],
+    onProgress?: (p: EmbeddingProgress) => void,
+  ): Promise<Float32Array[]>;
+  /** VS Code Extension Host: warm EmbeddingGemma worker & runtime into RAM without querying (#401). */
+  preloadLocalSearchModel?(onProgress?: (p: EmbeddingProgress) => void): Promise<void>;
+  /** VS Code Extension Host: dispose the Node worker to free RAM (#401). */
+  unloadLocalSearchModel?(): Promise<void>;
 }
 
 export { createHostAdapter } from "./create_host.ts";

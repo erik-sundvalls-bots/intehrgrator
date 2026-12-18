@@ -1212,8 +1212,8 @@ mappings:
         <text x="36" y="116" font-size="12" font-weight="700" fill="#005C53">SHARED COMPONENTS &amp; CACHED BROWSER / VS CODE ASSETS</text>
 
         <rect x="34" y="126" width="202" height="46" rx="6" fill="#ffffff" stroke="#d0dbd7"/>
-        <text x="135" y="146" text-anchor="middle" font-size="11.5" font-weight="700" fill="#17201e">Local AI &amp; Model Cache</text>
-        <text x="135" y="161" text-anchor="middle" font-size="10.5" fill="#52605d">EmbeddingGemma ONNX + Worker</text>
+        <text x="135" y="146" text-anchor="middle" font-size="11.5" font-weight="700" fill="#17201e">Local AI &amp; Z3 Workers</text>
+        <text x="135" y="161" text-anchor="middle" font-size="10.5" fill="#52605d">EmbeddingGemma + Z3 WASM v0.1.0</text>
 
         <rect x="249" y="126" width="202" height="46" rx="6" fill="#ffffff" stroke="#d0dbd7"/>
         <text x="350" y="146" text-anchor="middle" font-size="11.5" font-weight="700" fill="#17201e">UI &amp; CodeMirror Chrome</text>
@@ -1229,11 +1229,11 @@ mappings:
 
         <rect x="20" y="202" width="430" height="50" rx="9" fill="#d9f0d3" stroke="#1b7837" stroke-width="1.5"/>
         <text x="235" y="224" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b7837">ehrtslib (TypeScript openEHR Library)</text>
-        <text x="235" y="241" text-anchor="middle" font-size="11" fill="#17201e">RM classes, OPT/WebTemplate index, Canonical ↔ FLAT</text>
+        <text x="235" y="241" text-anchor="middle" font-size="11" fill="#17201e">RM classes, OPT/WebTemplate, Canonical ↔ FLAT, verification-smt</text>
 
         <rect x="470" y="202" width="430" height="50" rx="9" fill="#e7d4e8" stroke="#762a83" stroke-width="1.5"/>
         <text x="685" y="224" text-anchor="middle" font-size="12.5" font-weight="700" fill="#762a83">fhirconnect-ts (TypeScript Engine &amp; Tooling)</text>
-        <text x="685" y="241" text-anchor="middle" font-size="11" fill="#17201e">Model CST edit, FHIR profile validation, coverage, trace &amp; round-trip</text>
+        <text x="685" y="241" text-anchor="middle" font-size="11" fill="#17201e">Model CST edit, profile validation, round-trip &amp; @fhirconnect/verify (Z3)</text>
       </svg>
     </div>
 
@@ -1241,7 +1241,7 @@ mappings:
       <div class="subcard">
         <h4>Shared Cached Assets</h4>
         <p style="font-size:13px; margin:0;">
-          Same-origin hosting and shared VS Code extension packaging allow both apps to share heavy cached assets: <code>EmbeddingGemma</code> ONNX weights in browser Cache Storage / IndexedDB, semantic Web Workers, Shoelace &amp; CodeMirror assets, and <code>ehrtslib</code> clinical form viewers.
+          Same-origin hosting and shared VS Code extension packaging allow both apps to share heavy cached assets: <code>EmbeddingGemma</code> ONNX weights, the lazy-loaded <code>regionstockholm/z3-wasm-singlethread v0.1.0</code> solver (~21.9 MB / ~6.1 MB gzipped in dedicated Service Worker cache <code>intehrgrator-z3-runtime-v0.1.0</code>, running in plain Workers without COOP/COEP headers on GitHub Pages or via the Node extension host in VS Code), Shoelace &amp; CodeMirror assets, and <code>ehrtslib</code> clinical form viewers.
         </p>
       </div>
       <div class="subcard">
@@ -1265,7 +1265,7 @@ mappings:
 
   <!-- CHAPTER 5: AI & Validation -->
   <section id="ai-workflows" class="card-section">
-    <h2>5. AI-Assisted Authoring &amp; Closed-Loop Validation</h2>
+    <h2>5. AI-Assisted Authoring, Validation &amp; Z3 Formal Verification</h2>
     <div class="grid-3">
       <div class="subcard">
         <h3>Local Semantic Ranking</h3>
@@ -1276,14 +1276,31 @@ mappings:
       <div class="subcard">
         <h3>Multi-Candidate Try-Out</h3>
         <p style="font-size:13px; margin:0;">
-          Multiple AI suggestions attach directly to Alt A2 chips (<code>◀ ✦ 1/N ▶</code>). Authors audition candidates live against synced test data tabs and round-trip diffs — catching missing <code>mustSupport</code> or data loss before accepting.
+          Multiple AI suggestions attach directly to Alt A2 chips (<code>◀ ✦ 1/N ▶</code>). Authors audition candidates live against synced test data tabs, round-trip diffs, and per-rule Z3 sanity checks — catching missing <code>mustSupport</code> or data loss before accepting.
         </p>
       </div>
       <div class="subcard">
         <h3>Self-Checking AI &amp; MCP Loop</h3>
         <p style="font-size:13px; margin:0;">
-          Both in-app AI Chat and external MCP agents draft changes into <code>extension.yml</code> (leaving shared base models &amp; comments untouched) and run schema, FHIR profile, and round-trip checks before proposing drafts.
+          Both in-app AI Chat and external MCP agents draft changes into <code>extension.yml</code> (leaving shared base models &amp; comments untouched) and run schema, FHIR profile, round-trip, and batched Z3 checks before proposing drafts.
         </p>
+      </div>
+    </div>
+
+    <div class="subcard" style="margin-top:0.9rem; border-left:4px solid #762a83; background:#faf7fb;">
+      <h3 style="color:#762a83; margin-top:0;">Z3 Formal Verification &amp; Synthesized Counterexamples (<code>@fhirconnect/verify</code> + <code>ehrtslib/verification-smt</code>)</h3>
+      <p style="font-size:13px; margin:0 0 0.55rem;">
+        Beyond example fixtures, authors can trigger batched SMT verification on demand (or during AI candidate try-out) via the shared single-threaded Z3 Worker (<code>push</code>/<code>pop</code> single-context batching + 2-pass witness extraction):
+      </p>
+      <div class="grid-2" style="gap:0.75rem;">
+        <ul style="font-size:12.5px; margin:0; padding-left:1.15rem;">
+          <li><strong>Condition &amp; Slice Satisfiability:</strong> Detects dead <code>fhirCondition</code> / <code>openehrCondition</code> guards, overlapping sibling slice triggers, <code>stampWhere</code> vs profile discriminator conflicts, and <code>CompiledSplit</code> (<code>hierarchy</code>/<code>unique</code>) collisions.</li>
+          <li><strong>Target Postconditions &amp; <code>Case N ⚠</code> Synthesis:</strong> Checks <code>toFhir</code> against <code>FhirProfileIndex</code> and <code>toOpenEhr</code> against <code>ehrtslib/verification-smt</code> (OPT occurrences, quantity tuples, ordinals, invariants). Any <code>sat</code> counterexample replays through the real engine and appears directly as a synced <code>Case N ⚠</code> tab.</li>
+        </ul>
+        <ul style="font-size:12.5px; margin:0; padding-left:1.15rem;">
+          <li><strong>Bidirectional Round-Trip &amp; Injectivity:</strong> Uses encoded <code>CodecRegistry</code> projections and <code>R01..R11</code> loss metadata to prove round-tripping incurs zero <code>unexpected-loss</code> outside declared unidirectional fields, and flags non-injective code collisions.</li>
+          <li><strong><code>spec</code> vs <code>openfhir-compat</code> Equivalence:</strong> Asserts <code>M_spec(s) ≠ M_compat(s)</code> to either prove behavioral equivalence or surface a concrete diverging clinical payload tagged with its <code>Dxx</code> divergence ID.</li>
+        </ul>
       </div>
     </div>
   </section>
@@ -1309,14 +1326,14 @@ mappings:
     <div class="roadmap-phase">
       <strong>Wave 2 — Multi-Candidate AI Try-Out &amp; Shared Asset Caching</strong>
       <p style="margin:0.25rem 0 0;">
-        Connect shared local <code>EmbeddingGemma</code> ranking, inline <code>◀ ✦ 1/N ▶</code> multi-candidate try-out on chips/cards, AI Chat Context Chips, Layer Guards (<code>Base Model | Extension</code>), and MCP tool automation.
+        Connect shared local <code>EmbeddingGemma</code> ranking, inline <code>◀ ✦ 1/N ▶</code> multi-candidate try-out on chips/cards, AI Chat Context Chips, Layer Guards (<code>Base Model | Extension</code>), shared Service Worker caching for heavy ML/Z3 assets, and MCP tool automation.
       </p>
     </div>
 
     <div class="roadmap-phase">
-      <strong>Wave 3 — Ecosystem Integration &amp; "One UI Here" Focus</strong>
+      <strong>Wave 3 — Ecosystem Integration, Formal Verification &amp; "One UI Here" Focus</strong>
       <p style="margin:0.25rem 0 0;">
-        Package <code>*.context.yml</code> VS Code custom editor integration (sharing extension caches), community mapping library import/export, and strict vs. <code>openfhir-compat</code> checks for downstream Java/Rust runtimes.
+        Package <code>*.context.yml</code> VS Code custom editor integration (sharing extension caches and routing Z3 checks through the Node extension host to respect Webview CSP), community mapping library import/export, and opt-in <code>@fhirconnect/verify</code> + <code>ehrtslib/verification-smt</code> proofs (condition/slice satisfiability, synthesized <code>Case N ⚠</code> fixtures, round-trip injectivity, and <code>spec</code> vs. <code>openfhir-compat</code> equivalence audits for downstream Java/Rust runtimes).
         <strong>Keep this project focused on one great, polished UI (Alt A2)</strong> — optionally adding small companion views like a Treemap coverage summary only if needed — rather than building and maintaining competing UI paradigms here, leaving alternative UI experiments to external projects built on top of the reusable <code>fhirconnect-ts</code> and <code>ehrtslib</code> TypeScript libraries.
       </p>
     </div>
@@ -1325,13 +1342,14 @@ mappings:
     <ul class="checklist">
       <li><input type="checkbox" disabled /> <span><strong>Single-UI commitment:</strong> Ship <strong>Alt A2 (+ collapsible raw YAML drawer)</strong> as the sole editing UI in <code>intehrgrator</code>, leaving alternative UI paradigms to third-party apps on <code>fhirconnect-ts</code> / <code>ehrtslib</code>?</span></li>
       <li><input type="checkbox" disabled /> <span><strong>Layer safety default:</strong> Route edits into <code>extension.yml</code> overlays by default, requiring explicit confirmation to edit shared base <code>model.yml</code> files?</span></li>
-      <li><input type="checkbox" disabled /> <span><strong>Production runtime parity toggle:</strong> Validate against strict FHIRconnect <code>spec</code> by default with a one-click <code>openfhir-compat</code> mode for teams running specs on Java/Rust engines?</span></li>
+      <li><input type="checkbox" disabled /> <span><strong>Production runtime parity toggle:</strong> Validate against strict FHIRconnect <code>spec</code> by default with a one-click <code>openfhir-compat</code> mode (plus optional Z3 <code>spec ≠ compat</code> equivalence witnesses) for teams running specs on Java/Rust engines?</span></li>
+      <li><input type="checkbox" disabled /> <span><strong>Lazy Z3 verification cadence:</strong> Load the ~6.1 MB gzipped <code>z3-wasm-singlethread v0.1.0</code> worker lazily only on explicit Verify actions, AI candidate sanity gates, or release/equivalence audits rather than at initial page boot?</span></li>
       <li><input type="checkbox" disabled /> <span><strong>Narrow-screen behavior:</strong> Use a compact single-column chip/card view below <code>1100px</code> instead of building a separate Pivot Treemap UI?</span></li>
     </ul>
   </section>
 
   <footer style="font-size:12.5px; color:var(--text-muted); text-align:center; padding-top:0.4rem;">
-    Plan document in <code>erik-sundvalls-bots/intehrgrator</code> · Self-contained HTML · Accessible tabs, responsive matrix &amp; Karolinska/PRGn palette.
+    Plan document in <code>regionstockholm/intehrgrator</code> · Self-contained HTML · Accessible tabs, responsive matrix &amp; Karolinska/PRGn palette.
   </footer>
 </div>
 

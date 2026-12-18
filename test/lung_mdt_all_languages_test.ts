@@ -32,31 +32,15 @@ function xmlText(raw: string): string {
     .replace(/&amp;/g, "&");
 }
 
-/** TermId + Note per keyword, from TakeCare XML or the TypeScript object form. */
+/** TermId + Note per keyword from TakeCare XML (all modes including TypeScript return XML since #387). */
 function keywords(output: unknown): Keyword[] {
+  assert(
+    typeof output === "string" && output.trimStart().startsWith("<"),
+    `expected XML string output, got: ${typeof output === "string" ? output.slice(0, 120) : JSON.stringify(output)?.slice(0, 120)}`,
+  );
   const out: Keyword[] = [];
-  if (typeof output === "string" && output.trimStart().startsWith("<")) {
-    const re = /<(TextKeyWord|DatetimeKeyword)>[\s\S]*?<TermId>\s*([^<]*?)\s*<\/TermId>[\s\S]*?<Note>([\s\S]*?)<\/Note>[\s\S]*?<\/\1>/g;
-    for (const m of output.matchAll(re)) out.push({ kind: m[1]!, termId: m[2]!, note: xmlText(m[3]!) });
-  } else {
-    const doc = (typeof output === "string" ? JSON.parse(output) : output) as {
-      Keywords?: {
-        TextKeywords?: { TextKeyWord?: unknown };
-        DatetimeKeywords?: { DatetimeKeyword?: unknown };
-      };
-    };
-    const lists: Array<[string, unknown]> = [
-      ["TextKeyWord", doc.Keywords?.TextKeywords?.TextKeyWord],
-      ["DatetimeKeyword", doc.Keywords?.DatetimeKeywords?.DatetimeKeyword],
-    ];
-    for (const [kind, list] of lists) {
-      for (const item of Array.isArray(list) ? list : list == null ? [] : [list]) {
-        assert(item != null, `${kind} list holds null: ${JSON.stringify(list)}`);
-        const row = item as { TermId?: unknown; Note?: unknown };
-        out.push({ kind, termId: String(row.TermId ?? ""), note: String(row.Note ?? "") });
-      }
-    }
-  }
+  const re = /<(TextKeyWord|DatetimeKeyword)>[\s\S]*?<TermId>\s*([^<]*?)\s*<\/TermId>[\s\S]*?<Note>([\s\S]*?)<\/Note>[\s\S]*?<\/\1>/g;
+  for (const m of output.matchAll(re)) out.push({ kind: m[1]!, termId: m[2]!, note: xmlText(m[3]!) });
   return out.sort((a, b) => a.kind.localeCompare(b.kind) || a.termId.localeCompare(b.termId));
 }
 
@@ -101,6 +85,12 @@ Deno.test("lung-MDT mapped sets: every runnable language matches Handlebars keyw
           const actual = keywords(result.output);
           if (JSON.stringify(actual) !== JSON.stringify(expected)) {
             failures.push(`${label}: keywords differ\nexpected=${JSON.stringify(expected)}\nactual=${JSON.stringify(actual)}`);
+          } else if (mode === "typescript" && normalizeXml(String(result.output)) !== normalizeXml(String(hbs.output))) {
+            failures.push(
+              `${label}: XML differs from Handlebars\nexpected=${normalizeXml(String(hbs.output))}\nactual=${
+                normalizeXml(String(result.output))
+              }`,
+            );
           }
         } catch (err) {
           failures.push(`${label}: ${err instanceof Error ? err.message : String(err)}`);

@@ -39,6 +39,15 @@ Deno.test({
         treeText.includes("COMPOSITION") || treeText.toLowerCase().includes("composition"),
         treeText.slice(0, 400),
       );
+      const attrLabels = await page.locator("#target-schema-tree .tree-attr").allInnerTexts();
+      assert(
+        attrLabels.some((t) => t.trim() === "data:"),
+        `expected data: attribute prefix in Target schema tree, got ${JSON.stringify(attrLabels)}`,
+      );
+      assert(
+        attrLabels.some((t) => t.trim() === "protocol:"),
+        `expected protocol: attribute prefix in Target schema tree, got ${JSON.stringify(attrLabels)}`,
+      );
       await page.locator("#btn-open-template").waitFor({ state: "visible" });
     } finally {
       await browser.close();
@@ -156,7 +165,12 @@ Deno.test({
       assert(obsPath, "expected an OBSERVATION row in the Target schema tree");
 
       const before = await getSnapshot(page);
-      const beforeObs = before.blocklyBlocks.filter((b) => b.type === "observation").length;
+      const countType = (blocks: Array<{ type: string }>, type: string) =>
+        blocks.filter((b) => b.type === type).length;
+      const beforeObs = countType(before.blocklyBlocks, "observation");
+      const beforeHistory = countType(before.blocklyBlocks, "history");
+      const beforePointEvent = countType(before.blocklyBlocks, "point_event");
+      const beforeElement = countType(before.blocklyBlocks, "element");
       const beforeIds = new Set(before.blocklyBlocks.map((b) => b.id));
 
       await html5DragDrop(
@@ -180,8 +194,14 @@ Deno.test({
       }, [...beforeIds], { timeout: 10_000 });
 
       const snap = await getSnapshot(page);
-      const afterObs = snap.blocklyBlocks.filter((b) => b.type === "observation").length;
+      const afterObs = countType(snap.blocklyBlocks, "observation");
       assertEquals(afterObs, beforeObs + 1);
+      assertEquals(countType(snap.blocklyBlocks, "history"), beforeHistory + 1);
+      assertEquals(countType(snap.blocklyBlocks, "point_event"), beforePointEvent + 1);
+      assert(
+        countType(snap.blocklyBlocks, "element") > beforeElement,
+        "dragging OBSERVATION must place nested ELEMENT blocks, not only the top container",
+      );
       assert(
         snap.blocklyBlocks.some((b) => b.type === "composition"),
         "existing COMPOSITION must remain",

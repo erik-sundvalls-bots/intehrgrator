@@ -43,9 +43,17 @@ Deno.test({
         "btn-import-ai",
         "own",
         "credentials",
+        "preload-local-model",
+        "unload-local-model",
         "desktop",
         "local-mcp",
       ]);
+      await page.locator("#btn-preload-local-model").waitFor({ state: "visible" });
+      assertEquals(await page.locator("#btn-preload-local-model").isDisabled(), false);
+      assertEquals(
+        await page.locator("#ai-local-model-indicator").getAttribute("data-model-state"),
+        "unloaded",
+      );
       assertEquals(
         (await page.locator('[data-ai-section="copy"]').textContent())?.trim(),
         "copy/paste for external AI chat",

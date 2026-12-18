@@ -56,6 +56,7 @@ import {
   createSchemaStructureBlock,
   registerSchemaBlocksFromSkeleton,
   schemaSlotIdForInput,
+  specForChild,
 } from "./schema_blocks.ts";
 import {
   isSchemaPrimitiveType,
@@ -150,7 +151,7 @@ export function placeSkeletonSubtreeOnWorkspace(
   const grouped = typeof Blockly.Events.setGroup === "function";
   if (grouped) Blockly.Events.setGroup(true);
   try {
-    const block = buildBlockFromNode(workspace, node, isRoot, isRoot ? 0 : 1);
+    const block = buildBlockFromNode(workspace, node, isRoot, isRoot ? 0 : 1, undefined, !isRoot);
     if (!block) return null;
     moveBlockTo(block, options.x ?? 40, options.y ?? 40);
     const schemaTarget = targetFormat === "json-schema" || targetFormat === "xml-schema";
@@ -643,16 +644,54 @@ export function attachOptionalRmChild(
   return child;
 }
 
+const MAX_SCHEMA_SUBTREE_DEPTH = 12;
+
+function isProhibitedSkeletonNode(node: SkeletonNode): boolean {
+  return parseSlotCardinality(node.multiplicity)?.max === 0 ||
+    parseSlotCardinality(node.effectiveCardinality)?.max === 0;
+}
+
+function isTemplateContentNode(node: SkeletonNode): boolean {
+  return node.blockType === "section" ||
+    node.blockType === "element" ||
+    node.rmType === "SECTION" ||
+    node.rmType === "OBSERVATION" ||
+    node.rmType === "EVALUATION" ||
+    node.rmType === "INSTRUCTION" ||
+    node.rmType === "ACTION" ||
+    node.rmType === "ADMIN_ENTRY" ||
+    node.rmType === "GENERIC_ENTRY" ||
+    node.rmType === "ELEMENT";
+}
+
+function hasScaffoldableDescendant(node: SkeletonNode): boolean {
+  for (const c of node.children) {
+    if (isProhibitedSkeletonNode(c)) continue;
+    if (c.kind === "value" && AUTO_FIXED_LOCATABLE_ATTRS.has(c.label)) continue;
+    if (c.silentMandatory === true) {
+      if (c.kind === "value" && isDataValueType(c.rmType) && c.mandatory === true) {
+        return true;
+      }
+      if (c.kind === "container" && hasScaffoldableDescendant(c)) return true;
+      continue;
+    }
+    if (c.kind === "value" || isTemplateContentNode(c)) return true;
+    if (c.kind === "container" && hasScaffoldableDescendant(c)) return true;
+  }
+  return false;
+}
+
 function buildBlockFromNode(
   workspace: WorkspaceSvg,
   node: SkeletonNode,
   isRoot: boolean,
   depth: number,
   parentRmType?: string,
+  expandOptionalSchema = false,
 ): BlockSvg | null {
   let block: BlockSvg | null = null;
   if (isSchemaStructureBlockType(node.blockType) || node.blockType === "target_structure") {
-    block = buildTargetStructureBlock(workspace, node, isRoot, depth);
+    block = buildTargetStructureBlock(workspace, node, isRoot, depth, expandOptionalSchema);
   } else if (node.blockType === "target_value") {
     block = buildTargetValueBlock(workspace, node, isRoot);
   } else if (node.blockType === "element" || node.rmType === "ELEMENT") {
@@ -686,6 +725,7 @@ function buildTargetStructureBlock(
   node: SkeletonNode,
   isRoot: boolean,
   depth: number,
+  expandOptionalSchema = false,
 ): BlockSvg {
   const block = createSchemaStructureBlock(workspace, node, isRoot);
   block.setFieldValue(node.rmType, "TARGET_TYPE");
@@ -695,10 +735,7 @@ function buildTargetStructureBlock(
     // repeating complex types stay statement-connected
   }
   finalizeBlock(block);
-  const visibleChildren = node.children.filter((child) => child.mandatory === true);
-  for (const child of visibleChildren) {
-    const name = schemaFieldName(child);
-    const inputName = targetChildInputName(name);
+  const attachSchemaChild = (child: SkeletonNode, inputName: string) => {
     if (child.kind === "value" || isSchemaPrimitiveType(child.rmType)) {
       if (child.fixedValue && block.getInput(inputName)?.connection) {
         const lit = literalForSchemaPrimitive(workspace, child);
@@ -706,11 +743,41 @@ function buildTargetStructureBlock(
           block.getInput(inputName)!.connection!.connect(lit.outputConnection);
         }
       }
-      continue;
+      return;
     }
-    const childBlock = buildBlockFromNode(workspace, child, false, depth + 1);
-    if (!childBlock) continue;
+    const childBlock = buildBlockFromNode(
+      workspace,
+      child,
+      false,
+      depth + 1,
+      undefined,
+      expandOptionalSchema,
+    );
+    if (!childBlock) return;
     connectAttributeChildren(block, inputName, [childBlock]);
+  };
+  const visibleChildren = node.children.filter((child) => child.mandatory === true);
+  for (const child of visibleChildren) {
+    attachSchemaChild(child, targetChildInputName(schemaFieldName(child)));
+  }
+  if (expandOptionalSchema && depth < MAX_SCHEMA_SUBTREE_DEPTH) {
+    const seenOptional = new Set<string>();
+    const optionalChildren: SkeletonNode[] = [];
+    for (const child of node.children) {
+      if (child.mandatory === true) continue;
+      const name = schemaFieldName(child);
+      if (!name || seenOptional.has(name) || block.getInput(targetChildInputName(name))) continue;
+      seenOptional.add(name);
+      optionalChildren.push(child);
+    }
+    if (optionalChildren.length > 0) {
+      block.schemaExtraFields_ = optionalChildren.map((child) => schemaFieldName(child));
+      block.schemaOptionalSpecs_ = optionalChildren.map((child) => specForChild(child));
+      block.updateSchemaFields_?.();
+      for (const child of optionalChildren) {
+        attachSchemaChild(child, schemaOptionalInputName(schemaFieldName(child)));
+      }
+    }
   }
   refreshBlockLayout(block);
   return block;
@@ -760,19 +827,6 @@ function buildContainerBlock(
   isRoot: boolean,
   depth: number,
 ): BlockSvg {
-  function hasMandatoryDataValueDescendant(n: SkeletonNode): boolean {
-    for (const c of n.children) {
-      if (
-        c.kind === "value" &&
-        isDataValueType(c.rmType) &&
-        c.mandatory === true &&
-        !(c.kind === "value" && AUTO_FIXED_LOCATABLE_ATTRS.has(c.label))
-      ) return true;
-      if (c.kind === "container" && hasMandatoryDataValueDescendant(c)) return true;
-    }
-    return false;
-  }
-
   const blockType = node.blockType && node.blockType !== "rm_structure"
     ? node.blockType
     : blockTypeForRm(node.rmType);
@@ -786,35 +840,40 @@ function buildContainerBlock(
 
   const visibleChildren = node.children.filter(
     (child) => {
-      if (parseSlotCardinality(child.multiplicity)?.max === 0) return false;
-      if (parseSlotCardinality(child.effectiveCardinality)?.max === 0) return false;
+      if (isProhibitedSkeletonNode(child)) return false;
       if (child.kind === "value" && AUTO_FIXED_LOCATABLE_ATTRS.has(child.label)) return false;
+
+      // Unfilled optional ARCHETYPE_SLOT CLUSTERs (0..1 / 0..*) whose only
+      // descendants are silent-mandatory RM placeholders stay off-canvas even
+      // when their parent `items` attribute has cardinality `1..*`.
+      if (
+        child.rmType === "CLUSTER" &&
+        parseSlotCardinality(child.multiplicity)?.min === 0 &&
+        !hasScaffoldableDescendant(child)
+      ) {
+        return false;
+      }
 
       // Template-defined content (optional 0..1 observations, ELEMENTs inside
       // EVALUATION.data) must still scaffold so they can be mapped. Optional RM
       // Insertion (`+`) covers attributes that are not in the OPT walk.
-      if (
-        child.blockType === "section" ||
-        child.rmType === "SECTION" ||
-        child.rmType === "OBSERVATION" ||
-        child.rmType === "EVALUATION" ||
-        child.rmType === "INSTRUCTION" ||
-        child.rmType === "ACTION" ||
-        child.rmType === "ADMIN_ENTRY" ||
-        child.rmType === "ELEMENT" ||
-        child.blockType === "element"
-      ) return true;
+      if (isTemplateContentNode(child)) return true;
 
       // Default visibility policy:
       // - show openEHR structures that are mandatory in the OPT walk
-      // - keep optional RM structures hidden until the user clicks the `+` picker
+      // - keep empty/unfilled RM slots hidden until the user clicks `+`
       if (child.mandatory === true) return true;
 
-      // Keep intermediate structural wrappers visible when they contain
-      // mandatory value slots underneath. This avoids “disappearing”
-      // subtrees while still hiding optional RM insertions that have no
-      // mandatory descendants in the OPT walk.
-      return hasMandatoryDataValueDescendant(child);
+      // Template-defined optional value slots (e.g. ACTIVITY.timing or
+      // ISM_TRANSITION.careflow_step) stay scaffoldable; silent-mandatory RM
+      // leaves without mandatory parents stay controlled by `mandatory === true`.
+      if (child.kind === "value" && !child.silentMandatory) return true;
+
+      // Keep intermediate structural wrappers (CLUSTER, ITEM_TREE, protocol,
+      // EVENT, ACTIVITY, ...) visible whenever they hold template-defined
+      // clinical elements or value slots underneath, while leaving unfilled
+      // ARCHETYPE_SLOTs off-canvas.
+      return hasScaffoldableDescendant(child);
     },
   );
 

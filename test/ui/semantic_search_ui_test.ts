@@ -76,6 +76,21 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
     await page.locator("#btn-mode-treemap").click();
     await page.locator("#treemap-host .tm-tile--leaf").first().waitFor({ state: "visible" });
 
+    // Local search model indicator starts Not loaded and Preload is enabled before semantic search runs (#401).
+    assertEquals(await page.locator("#btn-copy-ai").getAttribute("data-local-model-state"), "unloaded");
+    await page.click("#btn-copy-ai");
+    await page.locator("#btn-preload-local-model").waitFor({ state: "visible" });
+    assertEquals(await page.locator("#btn-preload-local-model").isDisabled(), false);
+    assertEquals(
+      await page.locator("#ai-local-model-indicator").getAttribute("data-model-state"),
+      "unloaded",
+    );
+    assertEquals((await page.locator("#ai-local-model-status-text").innerText()).trim(), "Not loaded");
+    await page.locator("#btn-unload-local-model").waitFor({ state: "visible" });
+    assertEquals(await page.locator("#btn-unload-local-model").isDisabled(), true);
+    await page.keyboard.press("Escape");
+    await page.locator("#menu-copy-ai").waitFor({ state: "hidden" });
+
     // 1. Treemap search: Swedish "övertryck" yields 0 hits in Lexical mode,
     //    then surfaces English "Systolic" with a 🧠 XX% badge in Semantic mode.
     await page.fill("#treemap-search", "övertryck");
@@ -246,6 +261,51 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
     );
     await targetFind.locator(".pane-find-input").press("Escape");
 
+    // Loaded indicator and Unload are now active; Preload is disabled while loaded.
+    assertEquals(await page.locator("#btn-copy-ai").getAttribute("data-local-model-state"), "loaded");
+    await page.click("#btn-copy-ai");
+    await page.locator("#btn-preload-local-model").waitFor({ state: "visible" });
+    assertEquals(await page.locator("#btn-preload-local-model").isDisabled(), true);
+    assertEquals(
+      await page.locator("#ai-local-model-indicator").getAttribute("data-model-state"),
+      "loaded",
+    );
+    assertEquals((await page.locator("#ai-local-model-status-text").innerText()).trim(), "Loaded");
+    await page.locator("#btn-unload-local-model").waitFor({ state: "visible" });
+    assertEquals(await page.locator("#btn-unload-local-model").isDisabled(), false);
+    await page.click("#btn-unload-local-model");
+    await page.waitForFunction(() => {
+      const text = document.getElementById("status-main")?.textContent ?? "";
+      return text.includes("Local search model unloaded");
+    }, undefined, { timeout: 5_000 });
+    assertEquals(await page.locator("#btn-copy-ai").getAttribute("data-local-model-state"), "unloaded");
+    await page.click("#btn-copy-ai");
+    assertEquals(await page.locator("#btn-unload-local-model").isDisabled(), true);
+    assertEquals(await page.locator("#btn-preload-local-model").isDisabled(), false);
+    assertEquals(
+      await page.locator("#ai-local-model-indicator").getAttribute("data-model-state"),
+      "unloaded",
+    );
+    assertEquals((await page.locator("#ai-local-model-status-text").innerText()).trim(), "Not loaded");
+
+    // Clicking Preload EmbeddingGemma reloads the local model and updates status + indicator.
+    await page.click("#btn-preload-local-model");
+    await page.waitForFunction(() => {
+      const text = document.getElementById("status-main")?.textContent ?? "";
+      return text.includes("Local search model loaded");
+    }, undefined, { timeout: 5_000 });
+    assertEquals(await page.locator("#btn-copy-ai").getAttribute("data-local-model-state"), "loaded");
+    await page.click("#btn-copy-ai");
+    assertEquals(await page.locator("#btn-preload-local-model").isDisabled(), true);
+    assertEquals(
+      await page.locator("#ai-local-model-indicator").getAttribute("data-model-state"),
+      "loaded",
+    );
+    assertEquals((await page.locator("#ai-local-model-status-text").innerText()).trim(), "Loaded");
+    assertEquals(await page.locator("#btn-unload-local-model").isDisabled(), false);
+    await page.keyboard.press("Escape");
+    await page.locator("#menu-copy-ai").waitFor({ state: "hidden" });
+
     // 5. Inline DV_TEXT ▾ / DV_CODED_TEXT ▾ switcher on a DV_TEXT leaf ("Comment") in Treemap popover.
     await page.fill("#treemap-search", "");
     await page.click('#treemap-search-mode .tm-search-mode-btn[data-tm-search-mode="lexical"]');
@@ -316,4 +376,168 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
   } finally {
     await browser.close();
   }
+});
+
+Deno.test({
+  name: "UI: AI menu surfaces EmbeddingGemma preload failure cleanly and allows retry",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  async fn() {
+    const browser = await chromium.launch({
+      headless: true,
+      args: ["--disable-dev-shm-usage"],
+    });
+    try {
+      const page = await browser.newPage();
+      await page.goto(`${baseUrl}/?testMode=1`, { waitUntil: "domcontentloaded" });
+      await waitForTestApi(page);
+
+      const errorMsg = "Simulated worker WASM init failure (blob invalid URL)";
+      await page.evaluate((msg) => {
+        const listeners = new Set<(loaded: boolean) => void>();
+        const api = globalThis as unknown as {
+          __intehrgratorSetSemanticProvider?: (provider: {
+            modelId: string;
+            dims: number;
+            isLoaded: () => boolean;
+            onStateChange: (fn: (loaded: boolean) => void) => () => void;
+            preload: (
+              onProgress?: (p: {
+                phase: string;
+                progressPct: number;
+                message: string;
+              }) => void,
+            ) => Promise<void>;
+            embed: (texts: string[]) => Promise<Float32Array[]>;
+            unload: () => void;
+          }) => void;
+        };
+        api.__intehrgratorSetSemanticProvider?.({
+          modelId: "test/failing-embeddinggemma",
+          dims: 4,
+          isLoaded: () => false,
+          onStateChange: (fn) => {
+            listeners.add(fn);
+            return () => listeners.delete(fn);
+          },
+          async preload(onProgress) {
+            onProgress?.({
+              phase: "loading_model",
+              progressPct: 20,
+              message: "Using cached model files (loading runtime)…",
+            });
+            await new Promise((r) => setTimeout(r, 20));
+            throw new Error(msg);
+          },
+          embed: () => Promise.reject(new Error(msg)),
+          unload: () => {},
+        });
+      }, errorMsg);
+
+      await page.click("#btn-copy-ai");
+      await page.locator("#btn-preload-local-model").waitFor({ state: "visible", timeout: 5_000 });
+      await page.click("#btn-preload-local-model");
+
+      await page.waitForFunction(
+        () =>
+          document.querySelector("#btn-copy-ai")?.getAttribute("data-local-model-state") === "error",
+        undefined,
+        { timeout: 10_000 },
+      );
+
+      assertEquals(await page.locator("#status-main").isVisible(), true);
+      const statusMainText = await page.locator("#status-main").innerText();
+      assert(
+        statusMainText.includes(errorMsg),
+        `expected #status-main to include "${errorMsg}", got "${statusMainText}"`,
+      );
+
+      if (await page.locator("#menu-copy-ai").isHidden()) {
+        await page.click("#btn-copy-ai");
+        await page.locator("#menu-copy-ai").waitFor({ state: "visible", timeout: 5_000 });
+      }
+      assertEquals(
+        await page.locator("#ai-local-model-indicator").getAttribute("data-model-state"),
+        "error",
+      );
+      assertEquals((await page.locator("#ai-local-model-status-text").innerText()).trim(), "Failed");
+      assertEquals(await page.locator("#ai-local-model-error").isVisible(), true);
+      const inlineErrText = await page.locator("#ai-local-model-error").innerText();
+      assert(
+        inlineErrText.includes(errorMsg),
+        `expected #ai-local-model-error to include "${errorMsg}", got "${inlineErrText}"`,
+      );
+      assertEquals(await page.locator("#btn-preload-local-model").isDisabled(), false);
+
+      // Swap in a healthy mock provider and retry from the AI menu.
+      await page.evaluate(() => {
+        let loaded = false;
+        const listeners = new Set<(loaded: boolean) => void>();
+        const api = globalThis as unknown as {
+          __intehrgratorSetSemanticProvider?: (provider: {
+            modelId: string;
+            dims: number;
+            isLoaded: () => boolean;
+            onStateChange: (fn: (loaded: boolean) => void) => () => void;
+            preload: (
+              onProgress?: (p: {
+                phase: string;
+                progressPct: number;
+                message: string;
+              }) => void,
+            ) => Promise<void>;
+            embed: (texts: string[]) => Promise<Float32Array[]>;
+            unload: () => void;
+          }) => void;
+        };
+        api.__intehrgratorSetSemanticProvider?.({
+          modelId: "test/working-embeddinggemma",
+          dims: 4,
+          isLoaded: () => loaded,
+          onStateChange: (fn) => {
+            listeners.add(fn);
+            return () => listeners.delete(fn);
+          },
+          async preload(onProgress) {
+            onProgress?.({ phase: "loading_model", progressPct: 65, message: "Initializing…" });
+            await new Promise((r) => setTimeout(r, 20));
+            loaded = true;
+            for (const fn of listeners) fn(true);
+            onProgress?.({ phase: "done", progressPct: 100, message: "Loaded" });
+          },
+          embed: (texts) => Promise.resolve(texts.map(() => Float32Array.from([1, 0, 0, 0]))),
+          unload: () => {
+            loaded = false;
+            for (const fn of listeners) fn(false);
+          },
+        });
+      });
+
+      if (await page.locator("#menu-copy-ai").isHidden()) {
+        await page.click("#btn-copy-ai");
+        await page.locator("#menu-copy-ai").waitFor({ state: "visible", timeout: 5_000 });
+      }
+      await page.click("#btn-preload-local-model");
+
+      await page.waitForFunction(
+        () =>
+          document.querySelector("#btn-copy-ai")?.getAttribute("data-local-model-state") === "loaded",
+        undefined,
+        { timeout: 10_000 },
+      );
+
+      if (await page.locator("#menu-copy-ai").isHidden()) {
+        await page.click("#btn-copy-ai");
+        await page.locator("#menu-copy-ai").waitFor({ state: "visible", timeout: 5_000 });
+      }
+      assertEquals(
+        await page.locator("#ai-local-model-indicator").getAttribute("data-model-state"),
+        "loaded",
+      );
+      assertEquals((await page.locator("#ai-local-model-status-text").innerText()).trim(), "Loaded");
+      assertEquals(await page.locator("#ai-local-model-error").isVisible(), false);
+    } finally {
+      await browser.close();
+    }
+  },
 });

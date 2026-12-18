@@ -10,6 +10,7 @@ import type {
   PickedBinaryFile,
   PickedTextFile,
 } from "./mod.ts";
+import type { EmbeddingProgress } from "../core/semantic/vector_index.ts";
 
 interface VsCodeApi {
   postMessage(message: unknown): void;
@@ -22,24 +23,39 @@ interface HostResponse {
   error?: string;
 }
 
+interface HostProgressNotification {
+  type: "intehrgrator:host-progress";
+  id: string;
+  progress: EmbeddingProgress;
+}
+
 export class VsCodeWebviewHostAdapter implements HostAdapter {
   private readonly vscode: VsCodeApi;
   private readonly pending = new Map<string, {
     resolve: (value: unknown) => void;
     reject: (reason: Error) => void;
+    onProgress?: (p: EmbeddingProgress) => void;
   }>();
 
   constructor(vscodeApi: VsCodeApi = acquireVsCodeApi()) {
     this.vscode = vscodeApi;
-    globalThis.addEventListener("message", (event: MessageEvent<HostResponse>) => {
-      const message = event.data;
-      if (message?.type !== "intehrgrator:host-response") return;
-      const pending = this.pending.get(message.id);
-      if (!pending) return;
-      this.pending.delete(message.id);
-      if (message.error) pending.reject(new Error(message.error));
-      else pending.resolve(message.result);
-    });
+    globalThis.addEventListener(
+      "message",
+      (event: MessageEvent<HostResponse | HostProgressNotification>) => {
+        const message = event.data;
+        if (!message || typeof message.id !== "string") return;
+        if (message.type === "intehrgrator:host-progress") {
+          this.pending.get(message.id)?.onProgress?.(message.progress);
+          return;
+        }
+        if (message.type !== "intehrgrator:host-response") return;
+        const pending = this.pending.get(message.id);
+        if (!pending) return;
+        this.pending.delete(message.id);
+        if (message.error) pending.reject(new Error(message.error));
+        else pending.resolve(message.result);
+      },
+    );
   }
 
   postProjectMessage(message: ProjectEditorMessage): void {
@@ -115,10 +131,30 @@ export class VsCodeWebviewHostAdapter implements HostAdapter {
     return await this.request("fetchTextUrl", { url }) as PickedTextFile;
   }
 
-  private request(command: string, payload: Record<string, unknown> = {}): Promise<unknown> {
+  async embedTexts(
+    texts: readonly string[],
+    onProgress?: (p: EmbeddingProgress) => void,
+  ): Promise<Float32Array[]> {
+    const rows = await this.request("embedTexts", { texts: [...texts] }, onProgress) as number[][];
+    return rows.map((row) => Float32Array.from(row));
+  }
+
+  async preloadLocalSearchModel(onProgress?: (p: EmbeddingProgress) => void): Promise<void> {
+    await this.request("preloadLocalSearchModel", {}, onProgress);
+  }
+
+  async unloadLocalSearchModel(): Promise<void> {
+    await this.request("unloadLocalSearchModel");
+  }
+
+  private request(
+    command: string,
+    payload: Record<string, unknown> = {},
+    onProgress?: (p: EmbeddingProgress) => void,
+  ): Promise<unknown> {
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      this.pending.set(id, { resolve, reject, onProgress });
       this.vscode.postMessage({
         type: "intehrgrator:host-request",
         id,

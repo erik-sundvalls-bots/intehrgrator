@@ -1,9 +1,13 @@
+import { createHash } from "node:crypto";
 import * as vscode from "vscode";
+import { ZIP_QUIET_PREVIEW_SCRIPT } from "ehrtslib/serialization/zipehr/mod.ts";
 import { registerFileProjects } from "./file_project.ts";
+import { ExtensionSemanticHost } from "./semantic_host.ts";
 import { assertHttpUrl, filenameFromUrl, toFetchableUrl } from "../src/host/fetch_url.ts";
 import { acceptToExtensions, acceptToVscodeFilters } from "../src/host/file_picker.ts";
 
 const SAVES_KEY = "intehrgrator.saves";
+let semanticHost: ExtensionSemanticHost | null = null;
 
 interface HostRequest {
   type: "intehrgrator:host-request";
@@ -21,11 +25,14 @@ interface StoredRecord {
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  semanticHost = new ExtensionSemanticHost(context);
+  context.subscriptions.push({ dispose: () => void semanticHost?.unload() });
   registerFileProjects(context, webviewHtml, (webview, message) => handleHostRequest(context, webview, message as HostRequest));
 }
 
-export function deactivate(): void {
-  // no-op
+export async function deactivate(): Promise<void> {
+  await semanticHost?.unload();
+  semanticHost = null;
 }
 
 async function handleHostRequest(
@@ -35,7 +42,13 @@ async function handleHostRequest(
 ): Promise<void> {
   if (request?.type !== "intehrgrator:host-request") return;
   try {
-    const result = await dispatchHostCommand(context, request.command, request.payload ?? {});
+    const result = await dispatchHostCommand(
+      context,
+      webview,
+      request.id,
+      request.command,
+      request.payload ?? {},
+    );
     await webview.postMessage({
       type: "intehrgrator:host-response",
       id: request.id,
@@ -52,6 +65,8 @@ async function handleHostRequest(
 
 async function dispatchHostCommand(
   context: vscode.ExtensionContext,
+  webview: vscode.Webview,
+  requestId: string,
   command: string,
   payload: Record<string, unknown>,
 ): Promise<unknown> {
@@ -137,6 +152,31 @@ async function dispatchHostCommand(
       }
       return { name: filenameFromUrl(fetchable), text: await response.text() };
     }
+    case "embedTexts": {
+      if (!semanticHost) throw new Error("Extension semantic host is not initialized");
+      const texts = Array.isArray(payload.texts) ? payload.texts.map(String) : [];
+      return await semanticHost.embedTexts(texts, (progress) => {
+        void webview.postMessage({
+          type: "intehrgrator:host-progress",
+          id: requestId,
+          progress,
+        });
+      });
+    }
+    case "preloadLocalSearchModel": {
+      if (!semanticHost) throw new Error("Extension semantic host is not initialized");
+      await semanticHost.preload((progress) => {
+        void webview.postMessage({
+          type: "intehrgrator:host-progress",
+          id: requestId,
+          progress,
+        });
+      });
+      return null;
+    }
+    case "unloadLocalSearchModel":
+      await semanticHost?.unload();
+      return null;
     default:
       throw new Error(`Unsupported host command: ${command}`);
   }
@@ -255,12 +295,15 @@ async function webviewHtml(
 ): Promise<string> {
   const dist = vscode.Uri.joinPath(context.extensionUri, "dist");
   const htmlBytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(dist, "index.html"));
+  const quietScriptHash = createHash("sha256").update(ZIP_QUIET_PREVIEW_SCRIPT).digest("base64");
   const csp = [
     "default-src 'none'",
     `style-src ${webview.cspSource} 'unsafe-inline' https://fonts.googleapis.com`,
     `font-src ${webview.cspSource} https://fonts.gstatic.com`,
     `img-src ${webview.cspSource} data:`,
-    `script-src ${webview.cspSource} 'unsafe-eval'`,
+    `script-src ${webview.cspSource} 'unsafe-eval' 'sha256-${quietScriptHash}'`,
+    `worker-src ${webview.cspSource} blob:`,
+    "frame-src 'self' data: blob:",
     `connect-src ${webview.cspSource} https:`,
   ].join("; ");
   return new TextDecoder().decode(htmlBytes)

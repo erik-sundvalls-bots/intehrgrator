@@ -13,6 +13,7 @@ export { blocklyOp } from "./blockly_ops.ts";
  */
 
 import { registerKintegrateHandlebarsHelpers } from "./handlebars.ts";
+import { formatNumber } from "../numeric_format.ts";
 
 
 export type XPathEval = (...args: any[]) => any;
@@ -563,3 +564,143 @@ export function __keep(items: unknown[]): unknown[] {
 export function rm(Type: new () => any, init: any): unknown {
   return Object.assign(new Type(), init);
 }
+
+export interface XmlSerializeOptions {
+  /** Optional XML declaration line, e.g. `<?xml version="1.0" encoding="UTF-8"?>`. */
+  declaration?: string;
+  /** Indentation unit (defaults to two spaces). */
+  indent?: string;
+}
+
+function escapeXmlText(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function safeXmlName(name: string): string {
+  const safe = name.replace(/[^A-Za-z0-9_.:-]/g, "_");
+  return /^[A-Za-z_]/.test(safe) ? safe : `_${safe}`;
+}
+
+function formatXmlScalar(value: unknown): string {
+  if (typeof value === "number") return formatNumber(value, "xml-decimal").text;
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (value == null) return "";
+  return String(value);
+}
+
+function wrapCdataText(value: string): string {
+  return `<![CDATA[${value.replaceAll("]]>", "]]]]><![CDATA[>")}]]>`;
+}
+
+function flattenXmlItems(items: unknown[], out: unknown[] = []): unknown[] {
+  for (const item of items) {
+    if (Array.isArray(item)) flattenXmlItems(item, out);
+    else if (item !== undefined && item !== null) out.push(item);
+  }
+  return out;
+}
+
+function renderXmlElement(
+  tag: string,
+  value: unknown,
+  depth: number,
+  indentUnit: string,
+): string[] {
+  if (value === undefined || value === null) return [];
+  if (Array.isArray(value)) {
+    const out: string[] = [];
+    for (const item of flattenXmlItems(value)) {
+      out.push(...renderXmlElement(tag, item, depth, indentUnit));
+    }
+    return out;
+  }
+  const safeTag = safeXmlName(tag);
+  const pad = indentUnit.repeat(depth);
+  if (typeof value !== "object") {
+    return [`${pad}<${safeTag}>${escapeXmlText(formatXmlScalar(value))}</${safeTag}>`];
+  }
+  const record = value as Record<string, unknown>;
+  const attrs: string[] = [];
+  const inlineParts: string[] = [];
+  const childLines: string[] = [];
+
+  for (const [key, entry] of Object.entries(record)) {
+    if (key.startsWith("@")) {
+      const attrName = safeXmlName(key.slice(1));
+      if (attrName && entry !== undefined) {
+        attrs.push(` ${attrName}="${escapeXmlText(formatXmlScalar(entry))}"`);
+      }
+      continue;
+    }
+    if (key === "#text") {
+      if (entry != null) inlineParts.push(escapeXmlText(formatXmlScalar(entry)));
+      continue;
+    }
+    if (key === "#cdata") {
+      if (entry != null) inlineParts.push(wrapCdataText(formatXmlScalar(entry)));
+      continue;
+    }
+    if (key === "#children") {
+      const items = Array.isArray(entry) ? flattenXmlItems(entry) : entry == null ? [] : [entry];
+      const childPad = indentUnit.repeat(depth + 1);
+      for (const item of items) {
+        if (item == null) continue;
+        if (typeof item !== "object") {
+          childLines.push(`${childPad}${escapeXmlText(formatXmlScalar(item))}`);
+          continue;
+        }
+        const childObj = item as Record<string, unknown>;
+        const keys = Object.keys(childObj);
+        if (keys.length === 1 && keys[0] === "#cdata") {
+          childLines.push(`${childPad}${wrapCdataText(formatXmlScalar(childObj["#cdata"]))}`);
+          continue;
+        }
+        if (keys.length === 1 && keys[0] === "#text") {
+          childLines.push(`${childPad}${escapeXmlText(formatXmlScalar(childObj["#text"]))}`);
+          continue;
+        }
+        for (const [childKey, childVal] of Object.entries(childObj)) {
+          childLines.push(...renderXmlElement(childKey, childVal, depth + 1, indentUnit));
+        }
+      }
+      continue;
+    }
+    childLines.push(...renderXmlElement(key, entry, depth + 1, indentUnit));
+  }
+
+  const attrStr = attrs.join("");
+  const inline = inlineParts.join("");
+  if (!childLines.length) {
+    return [`${pad}<${safeTag}${attrStr}>${inline}</${safeTag}>`];
+  }
+  return [
+    `${pad}<${safeTag}${attrStr}>`,
+    ...(inline ? [`${indentUnit.repeat(depth + 1)}${inline}`] : []),
+    ...childLines,
+    `${pad}</${safeTag}>`,
+  ];
+}
+
+/**
+ * Serialize a target XML object model (`{ Root: { "@attr": ..., Child: ... } }`)
+ * into an XML string using XML Schema lexical forms and XML entity escaping.
+ */
+export function toXml(obj: unknown, options: XmlSerializeOptions = {}): string {
+  const indentUnit = options.indent ?? "  ";
+  const lines: string[] = [];
+  if (options.declaration) lines.push(options.declaration);
+  if (obj != null && typeof obj === "object" && !Array.isArray(obj)) {
+    for (const [tag, value] of Object.entries(obj as Record<string, unknown>)) {
+      lines.push(...renderXmlElement(tag, value, 0, indentUnit));
+    }
+  } else if (obj != null) {
+    lines.push(escapeXmlText(formatXmlScalar(obj)));
+  }
+  return lines.join("\n");
+}
+

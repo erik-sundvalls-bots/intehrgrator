@@ -28,6 +28,7 @@ export {
   type EmbeddingProgress,
   type EmbeddingProvider,
   l2Normalize,
+  type LocalModelStatus,
   type SemanticSearchHit,
   type SemanticSearchMode,
   SemanticVectorIndex,
@@ -37,6 +38,8 @@ export {
   EMBEDDINGGEMMA_MODEL_ID,
   EMBEDDINGGEMMA_MRL_DIMS,
   getSharedSemanticIndex,
+  HostEmbeddingGemmaProvider,
+  type SemanticEmbedHost,
   setSharedSemanticProvider,
   WorkerEmbeddingGemmaProvider,
 } from "./embeddinggemma_client.ts";
