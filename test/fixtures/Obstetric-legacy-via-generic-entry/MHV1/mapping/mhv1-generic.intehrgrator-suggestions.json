@@ -6,7 +6,7 @@
     "targetId": "MHV1- Prenatal visit.encounter.v1"
   },
   "notes": [
-    "Partial MHV1 mapping. Direct copies (category, setting, start time, care unit, LMP) have no confidence. Percents below are the chance that guess is the right slot or value. BerakForSM, BerakForUL, and BerakForET are different delivery-date calculations: SM is senaste mens, UL is ultraljud. EDD uses berakforsm. Bp_comp is a separate date-time (bp can mean beräknad partum) and these examples leave it empty."
+    "Rescaffolded (#405) MHV1 mapping from generic-obstetrix-mhv1-v1 Simplified FLAT compositions onto MHV1- Prenatal visit.encounter.v1 Web Template, expanding context, anthropometrics, social, involuntary childlessness, menstrual/EDD/IUD, heredity/diagnoses, medication/blood-transfusion screening, assessment/notes, and coded lifestyle summaries while preserving the 13 annotated AI-draft review items. BerakForSM, BerakForUL, and BerakForET are different delivery-date calculations (SM = senaste mens, UL = ultraljud, ET = embryo transfer)."
   ],
   "questions": [
     {
@@ -67,6 +67,79 @@
       "note": "Enrolment weight observation only when vikt is present."
     },
     {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": {
+          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/langd\"]"
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": {
+          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/lokreg\"]"
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.8",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": {
+          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/bostadprobtext\"]"
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1",
+      "when": {
+        "type": "logic_compare",
+        "fields": { "OP": "EQ" },
+        "inputs": {
+          "A": {
+            "block": {
+              "type": "source_query_number",
+              "fields": {
+                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/ofrivbarnlosingen\"]"
+              }
+            }
+          },
+          "B": {
+            "block": {
+              "type": "math_number",
+              "fields": { "NUM": 0 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0022.1/items/at0039.1",
+      "when": {
+        "type": "logic_compare",
+        "fields": { "OP": "EQ" },
+        "inputs": {
+          "A": {
+            "block": {
+              "type": "source_query_number",
+              "fields": {
+                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/ofrivbarnlosivf\"]"
+              }
+            }
+          },
+          "B": {
+            "block": {
+              "type": "math_number",
+              "fields": { "NUM": 1 }
+            }
+          }
+        }
+      }
+    },
+    {
       "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.2",
       "when": {
         "type": "source_query_boolean",
@@ -75,6 +148,63 @@
         }
       },
       "note": "Last menstrual period only when senastmens is present."
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.6",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": {
+          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/regelbmenstext\"]"
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.4/items/at0.2",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": {
+          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/gravpos\"]"
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.6",
+      "when": {
+        "type": "logic_operation",
+        "fields": { "OP": "AND" },
+        "inputs": {
+          "A": {
+            "block": {
+              "type": "source_query_boolean",
+              "fields": {
+                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/spiralkvartext\"]"
+              }
+            }
+          },
+          "B": {
+            "block": {
+              "type": "logic_compare",
+              "fields": { "OP": "NEQ" },
+              "inputs": {
+                "A": {
+                  "block": {
+                    "type": "source_query",
+                    "fields": {
+                      "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/spiralkvartext\"]"
+                    }
+                  }
+                },
+                "B": {
+                  "block": {
+                    "type": "text",
+                    "fields": { "TEXT": "Ej angivet" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     },
     {
       "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2",
@@ -87,12 +217,145 @@
       "note": "EDD evaluation only when berakforsm (senaste mens) is present."
     },
     {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0006",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": {
+          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/berakforul\"]"
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.28",
+      "when": {
+        "type": "logic_operation",
+        "fields": { "OP": "OR" },
+        "inputs": {
+          "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/hereditet\"]" } } },
+          "B": {
+            "block": {
+              "type": "logic_operation",
+              "fields": { "OP": "OR" },
+              "inputs": {
+                "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/psyk\"]" } } },
+                "B": {
+                  "block": {
+                    "type": "logic_operation",
+                    "fields": { "OP": "OR" },
+                    "inputs": {
+                      "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/gynekolog\"]" } } },
+                      "B": {
+                        "block": {
+                          "type": "logic_operation",
+                          "fields": { "OP": "OR" },
+                          "inputs": {
+                            "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/endokrina\"]" } } },
+                            "B": {
+                              "block": {
+                                "type": "logic_operation",
+                                "fields": { "OP": "OR" },
+                                "inputs": {
+                                  "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/urinvagsinf\"]" } } },
+                                  "B": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/lung\"]" } } }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.2",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": {
+          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/hereditet\"]"
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.4",
+      "when": {
+        "type": "logic_operation",
+        "fields": { "OP": "OR" },
+        "inputs": {
+          "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/psyk\"]" } } },
+          "B": {
+            "block": {
+              "type": "logic_operation",
+              "fields": { "OP": "OR" },
+              "inputs": {
+                "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/gynekolog\"]" } } },
+                "B": {
+                  "block": {
+                    "type": "logic_operation",
+                    "fields": { "OP": "OR" },
+                    "inputs": {
+                      "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/endokrina\"]" } } },
+                      "B": {
+                        "block": {
+                          "type": "logic_operation",
+                          "fields": { "OP": "OR" },
+                          "inputs": {
+                            "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/urinvagsinf\"]" } } },
+                            "B": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/lung\"]" } } }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023.1",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": {
+          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/m1medicinering:0/preperat\"]"
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/events/at0002.1",
+      "when": {
+        "type": "logic_compare",
+        "fields": { "OP": "EQ" },
+        "inputs": {
+          "A": {
+            "block": {
+              "type": "source_query_number",
+              "fields": {
+                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/tidblodtrans\"]"
+              }
+            }
+          },
+          "B": {
+            "block": {
+              "type": "math_number",
+              "fields": { "NUM": 1 }
+            }
+          }
+        }
+      }
+    },
+    {
       "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2",
       "when": {
         "type": "logic_operation",
-        "fields": {
-          "OP": "OR"
-        },
+        "fields": { "OP": "OR" },
         "inputs": {
           "A": {
             "block": {
@@ -123,6 +386,15 @@
         }
       },
       "note": "Assessment only when bedomningtext is present."
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.40",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": {
+          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/anteckning\"]"
+        }
+      }
     }
   ],
   "suggestions": [
@@ -130,39 +402,12 @@
       "slotId": "MHV1- Prenatal visit.encounter.v1//category/value/value",
       "block": {
         "type": "maps_create_with",
-        "extraState": {
-          "itemCount": 3
-        },
-        "fields": {
-          "KEY0": "value",
-          "KEY1": "code_string",
-          "KEY2": "terminology_id"
-        },
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
         "inputs": {
-          "VAL0": {
-            "block": {
-              "type": "source_query",
-              "fields": {
-                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/category|value\"]"
-              }
-            }
-          },
-          "VAL1": {
-            "block": {
-              "type": "source_query",
-              "fields": {
-                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/category|code\"]"
-              }
-            }
-          },
-          "VAL2": {
-            "block": {
-              "type": "source_query",
-              "fields": {
-                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/category|terminology\"]"
-              }
-            }
-          }
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/category|value\"]" } } },
+          "VAL1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/category|code\"]" } } },
+          "VAL2": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/category|terminology\"]" } } }
         }
       },
       "note": "Source category is openehr 433 event. The template's fixed local code is not the clinical category."
@@ -171,9 +416,7 @@
       "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/start_time/value",
       "block": {
         "type": "source_query",
-        "fields": {
-          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]"
-        }
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
       },
       "note": "Composition start time from the generic context."
     },
@@ -181,39 +424,12 @@
       "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/setting/value",
       "block": {
         "type": "maps_create_with",
-        "extraState": {
-          "itemCount": 3
-        },
-        "fields": {
-          "KEY0": "value",
-          "KEY1": "code_string",
-          "KEY2": "terminology_id"
-        },
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
         "inputs": {
-          "VAL0": {
-            "block": {
-              "type": "source_query",
-              "fields": {
-                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/setting|value\"]"
-              }
-            }
-          },
-          "VAL1": {
-            "block": {
-              "type": "source_query",
-              "fields": {
-                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/setting|code\"]"
-              }
-            }
-          },
-          "VAL2": {
-            "block": {
-              "type": "source_query",
-              "fields": {
-                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/setting|terminology\"]"
-              }
-            }
-          }
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/setting|value\"]" } } },
+          "VAL1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/setting|code\"]" } } },
+          "VAL2": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/setting|terminology\"]" } } }
         }
       },
       "note": "Setting 229 primary nursing care from the source, not a hardcoded 228."
@@ -222,39 +438,12 @@
       "slotId": "MHV1- Prenatal visit.encounter.v1//composer",
       "block": {
         "type": "maps_create_with",
-        "extraState": {
-          "itemCount": 3
-        },
-        "fields": {
-          "KEY0": "name",
-          "KEY1": "id",
-          "KEY2": "type"
-        },
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "name", "KEY1": "id", "KEY2": "type" },
         "inputs": {
-          "VAL0": {
-            "block": {
-              "type": "source_query",
-              "fields": {
-                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/composer|name\"]"
-              }
-            }
-          },
-          "VAL1": {
-            "block": {
-              "type": "source_query",
-              "fields": {
-                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/barnmorska\"]"
-              }
-            }
-          },
-          "VAL2": {
-            "block": {
-              "type": "text",
-              "fields": {
-                "TEXT": "local"
-              }
-            }
-          }
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/composer|name\"]" } } },
+          "VAL1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/barnmorska\"]" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
         }
       },
       "note": "Name is the FLAT composer. The id is the barnmorska number and the identifier type \"local\" is a guess.",
@@ -264,71 +453,120 @@
       "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/health_care_facility",
       "block": {
         "type": "maps_create_with",
-        "extraState": {
-          "itemCount": 3
-        },
-        "fields": {
-          "KEY0": "name",
-          "KEY1": "id",
-          "KEY2": "type"
-        },
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "name", "KEY1": "id", "KEY2": "type" },
         "inputs": {
-          "VAL0": {
-            "block": {
-              "type": "source_query",
-              "fields": {
-                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/vårdenhet/namn\"]"
-              }
-            }
-          },
-          "VAL1": {
-            "block": {
-              "type": "source_query",
-              "fields": {
-                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/vårdenhet/identifierare:0|id\"]"
-              }
-            }
-          },
-          "VAL2": {
-            "block": {
-              "type": "source_query",
-              "fields": {
-                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/vårdenhet/identifierare:0|type\"]"
-              }
-            }
-          }
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/vårdenhet/namn\"]" } } },
+          "VAL1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/vårdenhet/identifierare:0|id\"]" } } },
+          "VAL2": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/vårdenhet/identifierare:0|type\"]" } } }
         }
       },
       "note": "Care unit name and HSA id from the generic context."
     },
     {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.3/items/at0001/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/vårdenhet/namn\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.3/items/at0003/value/value/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "id", "KEY1": "type" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/vårdenhet/identifierare:0|id\"]" } } },
+          "VAL1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/vårdenhet/identifierare:0|type\"]" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0001/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/inskrdatum\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0002.2/items/at0001/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/composer|name\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.4/items/at0012/value/value/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "id", "KEY1": "type" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/mhv1_id\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "Mhv1_id" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.4/items/at0013/value/value/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "id", "KEY1": "type" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/vma_id\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "Vma_id" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.4/items/at0016/value/value/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "id", "KEY1": "type" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/avd_id\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "Avd_id" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.4/items/at0017/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/signering\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.4/items/at0018/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/signeringtid\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.4/items/at0020/value/value/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "id", "KEY1": "type" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/bedomningsign\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
+        }
+      }
+    },
+    {
       "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/data/at0001.1/items/at0004.1/value/value/value",
       "block": {
         "type": "maps_create_with",
-        "extraState": {
-          "itemCount": 2
-        },
-        "fields": {
-          "KEY0": "magnitude",
-          "KEY1": "units"
-        },
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "magnitude", "KEY1": "units" },
         "inputs": {
-          "VAL0": {
-            "block": {
-              "type": "source_query_number",
-              "fields": {
-                "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/vikt\"]"
-              }
-            }
-          },
-          "VAL1": {
-            "block": {
-              "type": "text",
-              "fields": {
-                "TEXT": "kg"
-              }
-            }
-          }
+          "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/vikt\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "kg" } } }
         }
       },
       "note": "vikt is a bare number (68–91). Units are assumed kg. The quantity's canvas label is not the clinical name.",
@@ -338,9 +576,7 @@
       "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/time/value",
       "block": {
         "type": "source_query",
-        "fields": {
-          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]"
-        }
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
       },
       "note": "No weight timestamp on the generic entry. Event time reuses context/start_time.",
       "confidence": 65
@@ -349,66 +585,781 @@
       "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002/origin/value",
       "block": {
         "type": "source_query",
-        "fields": {
-          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]"
-        }
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
       },
       "note": "History origin reuses context/start_time, the same instant as the event.",
       "confidence": 65
     },
     {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4/data/at0001/events/at0002/data/at0003/items/at0004/value/value/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "magnitude", "KEY1": "units" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/langd\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "cm" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4/data/at0001/events/at0002/time/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4/data/at0001/origin/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8/data/at0001/events/at0002.1/data/at0003/items/at0004.1/items/at0001/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/lokreg\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8/data/at0001/events/at0002.1/time/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8/data/at0001/origin/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.2/data/at0001/items/at0004.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/famsitsammanb\"]" } } },
+                "THEN": { "block": { "type": "text", "fields": { "TEXT": "Sammanboende med barnafadern" } } },
+                "ELSE": {
+                  "block": {
+                    "type": "logic_ternary",
+                    "inputs": {
+                      "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/famsitensams\"]" } } },
+                      "THEN": { "block": { "type": "text", "fields": { "TEXT": "Ensamstående" } } },
+                      "ELSE": { "block": { "type": "text", "fields": { "TEXT": "Annan familjesituation" } } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.6/data/at0001/items/at0003.1/items/at0005/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/yrke\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.6/data/at0001/items/at0003.1/items/at0004.1/items/at0001/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/arbetsplats\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.6/data/at0001/items/at0003.1/items/at0013.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/forvarvsarbtext\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.8/data/at0001/items/at0004.1/items/at0001.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/bostadprobtext\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002/data/at0003/items/at0028/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": {
+                  "block": {
+                    "type": "logic_compare",
+                    "fields": { "OP": "EQ" },
+                    "inputs": {
+                      "A": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/ofrivbarnlosingen\"]" } } },
+                      "B": { "block": { "type": "math_number", "fields": { "NUM": 1 } } }
+                    }
+                  }
+                },
+                "THEN": { "block": { "type": "text", "fields": { "TEXT": "No" } } },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "Yes" } } }
+              }
+            }
+          },
+          "VAL1": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": {
+                  "block": {
+                    "type": "logic_compare",
+                    "fields": { "OP": "EQ" },
+                    "inputs": {
+                      "A": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/ofrivbarnlosingen\"]" } } },
+                      "B": { "block": { "type": "math_number", "fields": { "NUM": 1 } } }
+                    }
+                  }
+                },
+                "THEN": { "block": { "type": "text", "fields": { "TEXT": "at0032" } } },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "at0031" } } }
+              }
+            }
+          },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002/time/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0022.1/items/at0004.1/value/value/value",
+      "block": {
+        "type": "text",
+        "fields": { "TEXT": "Ofrivillig barnlöshet" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0022.1/items/at0040.1/value/value/value",
+      "block": {
+        "type": "text_join",
+        "extraState": { "itemCount": 3 },
+        "inputs": {
+          "ADD0": { "block": { "type": "text", "fields": { "TEXT": "P" } } },
+          "ADD1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/ofrivbarnlosar\"]" } } },
+          "ADD2": { "block": { "type": "text", "fields": { "TEXT": "Y" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0022.1/items/at0039.1/items/at0003/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "text", "fields": { "TEXT": "IVF" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "at0004" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/time/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/origin/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
+    },
+    {
       "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.2/data/at0001/items/at0002/value/value/value",
       "block": {
         "type": "source_query",
-        "fields": {
-          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/senastmens\"]"
-        }
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/senastmens\"]" }
       },
       "note": "LMP date."
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.6/data/at0001/items/at0010.1/items/at0014.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/regelbmenstext\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.4/items/at0.2/data/at0001/items/at0158.1/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/gravpos\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.6/items/at0.2/data/at0001/items/at0029.1/items/at0144.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/spiralkvartext\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_2" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.6/items/at0.2/data/at0001/items/at0029.1/items/at0149.1/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/spiralut\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0003/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/berakforet\"]" }
+      }
     },
     {
       "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0004/value/value/value",
       "block": {
         "type": "source_query",
-        "fields": {
-          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/berakforsm\"]"
-        }
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/berakforsm\"]" }
       },
       "note": "Delivery calculated from senaste mens (SM). Ultraljud (berakforul) and BerakForET are the other calculations and are unused.",
       "confidence": 60
     },
     {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0006/items/at0008/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/berakforul\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.2/items/at0007.1/data/at0001/items/at0002/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/hereditet\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.4/items/at0001.1/data/at0001/items/at0002.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/endokrina\"]" } } },
+                "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/endokrina\"]" } } },
+                "ELSE": {
+                  "block": {
+                    "type": "logic_ternary",
+                    "inputs": {
+                      "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/psyk\"]" } } },
+                      "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/psyk\"]" } } },
+                      "ELSE": {
+                        "block": {
+                          "type": "logic_ternary",
+                          "inputs": {
+                            "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/gynekolog\"]" } } },
+                            "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/gynekolog\"]" } } },
+                            "ELSE": {
+                              "block": {
+                                "type": "logic_ternary",
+                                "inputs": {
+                                  "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/urinvagsinf\"]" } } },
+                                  "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/urinvagsinf\"]" } } },
+                                  "ELSE": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/lung\"]" } } }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.4/items/at0001.1/protocol/at0032/items/at0071.2/items/at0001/value/value/value",
+      "block": {
+        "type": "text_join",
+        "extraState": { "itemCount": 5 },
+        "inputs": {
+          "ADD0": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/psyk\"]" } } },
+                "THEN": {
+                  "block": {
+                    "type": "text_join",
+                    "extraState": { "itemCount": 3 },
+                    "inputs": {
+                      "ADD0": { "block": { "type": "text", "fields": { "TEXT": "Psyk: " } } },
+                      "ADD1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/psyk\"]" } } },
+                      "ADD2": { "block": { "type": "text", "fields": { "TEXT": "; " } } }
+                    }
+                  }
+                },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "" } } }
+              }
+            }
+          },
+          "ADD1": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/gynekolog\"]" } } },
+                "THEN": {
+                  "block": {
+                    "type": "text_join",
+                    "extraState": { "itemCount": 3 },
+                    "inputs": {
+                      "ADD0": { "block": { "type": "text", "fields": { "TEXT": "Gyn: " } } },
+                      "ADD1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/gynekolog\"]" } } },
+                      "ADD2": { "block": { "type": "text", "fields": { "TEXT": "; " } } }
+                    }
+                  }
+                },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "" } } }
+              }
+            }
+          },
+          "ADD2": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/endokrina\"]" } } },
+                "THEN": {
+                  "block": {
+                    "type": "text_join",
+                    "extraState": { "itemCount": 3 },
+                    "inputs": {
+                      "ADD0": { "block": { "type": "text", "fields": { "TEXT": "Endo: " } } },
+                      "ADD1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/endokrina\"]" } } },
+                      "ADD2": { "block": { "type": "text", "fields": { "TEXT": "; " } } }
+                    }
+                  }
+                },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "" } } }
+              }
+            }
+          },
+          "ADD3": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/urinvagsinf\"]" } } },
+                "THEN": {
+                  "block": {
+                    "type": "text_join",
+                    "extraState": { "itemCount": 3 },
+                    "inputs": {
+                      "ADD0": { "block": { "type": "text", "fields": { "TEXT": "UVI: " } } },
+                      "ADD1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/urinvagsinf\"]" } } },
+                      "ADD2": { "block": { "type": "text", "fields": { "TEXT": "; " } } }
+                    }
+                  }
+                },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "" } } }
+              }
+            }
+          },
+          "ADD4": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/lung\"]" } } },
+                "THEN": {
+                  "block": {
+                    "type": "text_join",
+                    "extraState": { "itemCount": 2 },
+                    "inputs": {
+                      "ADD0": { "block": { "type": "text", "fields": { "TEXT": "Lung: " } } },
+                      "ADD1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/lung\"]" } } }
+                    }
+                  }
+                },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "" } } }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023/data/at0001/items/at0027/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/ingenmedicinering\"]" } } },
+                "THEN": { "block": { "type": "text", "fields": { "TEXT": "No" } } },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "Yes" } } }
+              }
+            }
+          },
+          "VAL1": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/ingenmedicinering\"]" } } },
+                "THEN": { "block": { "type": "text", "fields": { "TEXT": "at0029" } } },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "at0028" } } }
+              }
+            }
+          },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023/time/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023.1/data/at0001/items/at0026/items/at0041.1/items/at0132/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/m1medicinering:0/preperat\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023.1/data/at0001/items/at0026/items/at0041.2/items/at0178/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/m1medicinering:0/dos\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023.1/time/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/origin/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/events/at0002/data/at0003/items/at0028/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": {
+                  "block": {
+                    "type": "logic_compare",
+                    "fields": { "OP": "EQ" },
+                    "inputs": {
+                      "A": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/tidblodtrans\"]" } } },
+                      "B": { "block": { "type": "math_number", "fields": { "NUM": 1 } } }
+                    }
+                  }
+                },
+                "THEN": { "block": { "type": "text", "fields": { "TEXT": "Yes" } } },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "No" } } }
+              }
+            }
+          },
+          "VAL1": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": {
+                  "block": {
+                    "type": "logic_compare",
+                    "fields": { "OP": "EQ" },
+                    "inputs": {
+                      "A": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/tidblodtrans\"]" } } },
+                      "B": { "block": { "type": "math_number", "fields": { "NUM": 1 } } }
+                    }
+                  }
+                },
+                "THEN": { "block": { "type": "text", "fields": { "TEXT": "at0031" } } },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "at0032" } } }
+              }
+            }
+          },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/events/at0002/time/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0022.1/items/at0004.1/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/tidblodtranstext\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0022.1/items/at0037.1/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/tidblodtransdatum\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/events/at0002.1/time/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/origin/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.1/data/at0001/items/at0029/items/at0064.1/items/at0096.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/tobakforegravtext\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_2" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.1/data/at0001/items/at0029/items/at0064.2/items/at0096.2/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/tobakinskrtext\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_3" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0098.1/value/value/value",
+      "block": {
+        "type": "text",
+        "fields": { "TEXT": "Snus" }
+      }
+    },
+    {
       "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0064.1/items/at0081.1/value/value/value",
       "block": {
         "type": "source_query",
-        "fields": {
-          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/snusforegravtext\"]"
-        }
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/snusforegravtext\"]" }
       },
       "note": "Placed on the snus-summary text whose Swedish name is before pregnancy. English path labels on this template are not clinical.",
       "confidence": 70
     },
     {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0064.1/items/at0100.2/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/snusforegravtext\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_3" } } }
+        }
+      }
+    },
+    {
       "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0064.2/items/at0081.2/value/value/value",
       "block": {
         "type": "source_query",
-        "fields": {
-          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/snusinskrtext\"]"
-        }
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/snusinskrtext\"]" }
       },
       "note": "Placed on the snus-summary text whose Swedish name is at enrolment. English path labels on this template are not clinical.",
       "confidence": 70
     },
     {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0064.2/items/at0100.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/snusinskrtext\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_4" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.3/data/at0001/items/at0064.1/items/at0052.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/alkoholforegravtext\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_2" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.3/data/at0001/items/at0064.2/items/at0052.2/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/alkoholinskrtext\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_3" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.4/data/at0001/items/at0002.1/value/value/value",
+      "block": {
+        "type": "text",
+        "fields": { "TEXT": "Droger" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.4/data/at0001/items/at0012.1/items/at0017.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/drogerforegravtext\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_3" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.4/data/at0001/items/at0012.2/items/at0017.2/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/drogerinskrtext\"]" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_2" } } }
+        }
+      }
+    },
+    {
       "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.37/items/at0.2/data/at0001/items/at0002.1/value/value/value",
       "block": {
         "type": "source_query",
-        "fields": {
-          "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/bedomningtext\"]"
-        }
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/bedomningtext\"]" }
       },
       "note": "Placed on the bedömning DV_TEXT. Sibling sections reuse the same node ids.",
       "confidence": 75
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/data/at0001/events/at0002/data/at0003/items/at0004/value/value/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/mhv1genericentry/anteckning\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/data/at0001/events/at0002/time/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/data/at0001/origin/value",
+      "block": {
+        "type": "source_query",
+        "fields": { "EXPRESSION": "$[\"generic-obstetrix-mhv1-v1/context/start_time\"]" }
+      }
     }
   ]
 }

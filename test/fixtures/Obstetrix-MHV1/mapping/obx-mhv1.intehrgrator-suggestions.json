@@ -5,6 +5,289 @@
     "format": "openehr-template",
     "targetId": "MHV1- Prenatal visit.encounter.v1"
   },
+  "notes": [
+    "Rescaffolded (#405) comprehensive OBX MHV1 JSON-to-openEHR mapping covering encounter context/metadata, anthropometrics, social summary, involuntary childlessness, menstrual/EDD/IUD pregnancy history, heredity & prior diagnoses, repeating previous-pregnancy and medication loops, blood transfusion, clinical assessment & notes, and coded lifestyle summaries."
+  ],
+  "loops": [
+    {
+      "attachSlotId": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6",
+      "block": {
+        "type": "for_each_list",
+        "fields": { "VAR": "preg" },
+        "inputs": {
+          "LIST": {
+            "block": {
+              "type": "source_query_node",
+              "fields": { "EXPRESSION": "$[1].M1TidigareGraviditeter" }
+            }
+          }
+        }
+      },
+      "note": "One Pregnancy summary section/evaluation per prior pregnancy entry."
+    },
+    {
+      "attachSlotId": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023.1/data/at0001/items/at0026",
+      "block": {
+        "type": "for_each_list",
+        "fields": { "VAR": "med" },
+        "inputs": {
+          "LIST": {
+            "block": {
+              "type": "source_query_node",
+              "fields": { "EXPRESSION": "$[1].M1Medicinering" }
+            }
+          }
+        }
+      },
+      "note": "One Specific medication cluster per M1Medicinering entry."
+    }
+  ],
+  "includes": [
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": { "EXPRESSION": "$[1].Langd" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": { "EXPRESSION": "$[1].LokReg" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.2",
+      "when": {
+        "type": "logic_operation",
+        "fields": { "OP": "OR" },
+        "inputs": {
+          "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].FamSitSammanb" } } },
+          "B": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].FamSitEnsams" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.8",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": { "EXPRESSION": "$[1].Bost_eller_arb_Miljoproblem" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0022.1",
+      "when": {
+        "type": "logic_compare",
+        "fields": { "OP": "EQ" },
+        "inputs": {
+          "A": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].OfrivBarnlosIngen" } } },
+          "B": { "block": { "type": "math_number", "fields": { "NUM": 0 } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0022.1/items/at0039.1",
+      "when": {
+        "type": "logic_compare",
+        "fields": { "OP": "EQ" },
+        "inputs": {
+          "A": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].OfrivBarnlosIVF" } } },
+          "B": { "block": { "type": "math_number", "fields": { "NUM": 1 } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.2",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": { "EXPRESSION": "$[1].SenastMens" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.6",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": { "EXPRESSION": "$[1].RegelbMens_Text" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.4/items/at0.2",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": { "EXPRESSION": "$[1].GravPos" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.6",
+      "when": {
+        "type": "logic_operation",
+        "fields": { "OP": "AND" },
+        "inputs": {
+          "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].SpiralKvar_Text" } } },
+          "B": {
+            "block": {
+              "type": "logic_compare",
+              "fields": { "OP": "NEQ" },
+              "inputs": {
+                "A": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].SpiralKvar_Text" } } },
+                "B": { "block": { "type": "text", "fields": { "TEXT": "Ej angivet" } } }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0006.1",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": { "EXPRESSION": "$[1].BerakForUL" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.28",
+      "when": {
+        "type": "logic_operation",
+        "fields": { "OP": "OR" },
+        "inputs": {
+          "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Hereditet" } } },
+          "B": {
+            "block": {
+              "type": "logic_operation",
+              "fields": { "OP": "OR" },
+              "inputs": {
+                "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Psyk" } } },
+                "B": {
+                  "block": {
+                    "type": "logic_operation",
+                    "fields": { "OP": "OR" },
+                    "inputs": {
+                      "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Gynekolog" } } },
+                      "B": {
+                        "block": {
+                          "type": "logic_operation",
+                          "fields": { "OP": "OR" },
+                          "inputs": {
+                            "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Endokrina" } } },
+                            "B": {
+                              "block": {
+                                "type": "logic_operation",
+                                "fields": { "OP": "OR" },
+                                "inputs": {
+                                  "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Urinvagsinf" } } },
+                                  "B": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Lung" } } }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.2",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": { "EXPRESSION": "$[1].Hereditet" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.4",
+      "when": {
+        "type": "logic_operation",
+        "fields": { "OP": "OR" },
+        "inputs": {
+          "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Psyk" } } },
+          "B": {
+            "block": {
+              "type": "logic_operation",
+              "fields": { "OP": "OR" },
+              "inputs": {
+                "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Gynekolog" } } },
+                "B": {
+                  "block": {
+                    "type": "logic_operation",
+                    "fields": { "OP": "OR" },
+                    "inputs": {
+                      "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Endokrina" } } },
+                      "B": {
+                        "block": {
+                          "type": "logic_operation",
+                          "fields": { "OP": "OR" },
+                          "inputs": {
+                            "A": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Urinvagsinf" } } },
+                            "B": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Lung" } } }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.48",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": { "EXPRESSION": "$[1].M1TidigareGraviditeter[1]" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8/data/at0001/items/at0028",
+      "when": {
+        "type": "logic_compare",
+        "fields": { "OP": "GT" },
+        "inputs": {
+          "A": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "Vikt" } } },
+          "B": { "block": { "type": "math_number", "fields": { "NUM": 0 } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8/data/at0001/items/at0161.1",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": { "EXPRESSION": "Sectio" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0022.1",
+      "when": {
+        "type": "logic_compare",
+        "fields": { "OP": "EQ" },
+        "inputs": {
+          "A": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].TidBlodTrans" } } },
+          "B": { "block": { "type": "math_number", "fields": { "NUM": 1 } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.37",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": { "EXPRESSION": "$[1].Bedomning_Test" }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.40",
+      "when": {
+        "type": "source_query_boolean",
+        "fields": { "EXPRESSION": "$[1].Anteckning" }
+      }
+    }
+  ],
   "suggestions": [
     {
       "slotId": "MHV1- Prenatal visit.encounter.v1//category/DV_CODED_TEXT/value",
@@ -13,10 +296,7 @@
     },
     {
       "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/start_time/value",
-      "block": {
-        "type": "source_query",
-        "fields": { "EXPRESSION": "$[1].RegTid" }
-      },
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].RegTid" } },
       "note": "Enrolment visit timestamp (source over defaults). Date-only InskrDatum is $[1].InskrDatum."
     },
     {
@@ -47,6 +327,52 @@
       "note": "MVC unit name plus midwife staff id from the MHV1 row."
     },
     {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/health_care_facility",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "name", "KEY1": "id", "KEY2": "type" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Klinik" } } },
+          "VAL1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Avd_id" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.3/items/at0001.1/value/DV_TEXT/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Klinik" } },
+      "note": "Mandatory Care unit Name; MVC clinic from the row."
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.3/items/at0003.1/value/DV_IDENTIFIER/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "id", "KEY1": "type" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Avd_id" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0001/value/DV_DATE/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].InskrDatum" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0002.2/items/at0003/value/DV_IDENTIFIER/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "id", "KEY1": "type" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Barnmorska" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
+        }
+      }
+    },
+    {
       "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.2/items/at0004.1/items/at0001/value/DV_IDENTIFIER/value",
       "block": {
         "type": "maps_create_with",
@@ -60,36 +386,68 @@
       "note": "Swedish personnummer. Source tree path is $[1].Personnummer (1-based array row)."
     },
     {
-      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.3/items/at0001.1/value/DV_TEXT/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.4/items/at0012/value/DV_IDENTIFIER/value",
       "block": {
-        "type": "source_query",
-        "fields": { "EXPRESSION": "$[1].Klinik" }
-      },
-      "note": "Mandatory Care unit Name; MVC clinic from the row."
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "id", "KEY1": "type" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Mhv1_id" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "Mhv1_id" } } }
+        }
+      }
     },
     {
-      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.2/data/at0001/items/at0002.1/value/DV_DATE/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.4/items/at0013/value/DV_IDENTIFIER/value",
       "block": {
-        "type": "source_query",
-        "fields": { "EXPRESSION": "$[1].SenastMens" }
-      },
-      "note": "LMP (SenastMens). Slot is DV_DATE."
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "id", "KEY1": "type" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Vma_id" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "Vma_id" } } }
+        }
+      }
     },
     {
-      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0003.1/value/DV_DATE_TIME/value",
-      "block": {
-        "type": "source_query",
-        "fields": { "EXPRESSION": "$[1].BerakForSM" }
-      },
-      "note": "EDD by LMP/cycle (BerakForSM)."
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.4/items/at0005/value/DV_TEXT/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Vma_typ" } }
     },
     {
-      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0004.1/value/DV_DATE_TIME/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.4/items/at0004/value/DV_TEXT/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Vma_typ_Namn" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.4/items/at0011/value/DV_TEXT/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Avdelning" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.4/items/at0016/value/DV_IDENTIFIER/value",
       "block": {
-        "type": "source_query",
-        "fields": { "EXPRESSION": "$[1].BerakForSM" }
-      },
-      "note": "EDD by cycle as DV_DATE_TIME."
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "id", "KEY1": "type" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Avd_id" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "Avd_id" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.4/items/at0017/value/DV_TEXT/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Signering" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//context/EVENT_CONTEXT/other_context/at0001/items/at0002.4/items/at0020/value/DV_IDENTIFIER/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "id", "KEY1": "type" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].BedomningSign" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
+        }
+      }
     },
     {
       "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/data/at0001.1/items/at0004.1/value/DV_QUANTITY/value",
@@ -105,84 +463,689 @@
     },
     {
       "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002/events/at0003.1/time/value",
-      "block": {
-        "type": "source_query",
-        "fields": { "EXPRESSION": "$[1].InskrDatum" }
-      },
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].InskrDatum" } },
       "note": "Weight observation time from enrolment date."
     },
     {
-      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.1/data/at0001/items/at0029/items/at0064.1/items/at0081.1/value/DV_TEXT/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.2/data/at0002/origin/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].InskrDatum" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4/data/at0001/events/at0002.1/data/at0003.1/items/at0004/value/value/value",
       "block": {
-        "type": "logic_ternary",
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "magnitude", "KEY1": "units" },
         "inputs": {
-          "IF": {
+          "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].Langd" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "cm" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4/data/at0001/events/at0002.1/time/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].InskrDatum" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.4/data/at0001/origin/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].InskrDatum" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8/data/at0001/events/at0002.1/data/at0003/items/at0004.1/items/at0001/value/DV_TEXT/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].LokReg" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8/data/at0001/events/at0002.1/time/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].RegTid" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.6/items/at0.8/data/at0001/origin/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].RegTid" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.2/data/at0001/items/at0004.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": {
             "block": {
-              "type": "logic_compare",
-              "fields": { "OP": "NEQ" },
+              "type": "logic_ternary",
               "inputs": {
-                "A": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Tobak_3_man_fore_grav" } } },
-                "B": { "block": { "type": "text", "fields": { "TEXT": "" } } }
-              }
-            }
-          },
-          "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Tobak_3_man_fore_grav" } } },
-          "ELSE": {
-            "block": {
-              "type": "decision_table",
-              "fields": { "NAME": "lifestyle_code", "OUTPUT": "tobacco" },
-              "inputs": {
-                "INPUTS": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].FamSitSammanb" } } },
+                "THEN": { "block": { "type": "text", "fields": { "TEXT": "Sammanboende med barnafadern" } } },
+                "ELSE": {
                   "block": {
-                    "type": "maps_create_with",
-                    "extraState": { "itemCount": 1 },
-                    "fields": { "KEY0": "code" },
+                    "type": "logic_ternary",
                     "inputs": {
-                      "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].TobakForegrav" } } }
+                      "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].FamSitEnsams" } } },
+                      "THEN": { "block": { "type": "text", "fields": { "TEXT": "Ensamstående" } } },
+                      "ELSE": { "block": { "type": "text", "fields": { "TEXT": "Annan familjesituation" } } }
                     }
                   }
                 }
               }
             }
+          },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.20/items/at0.8/data/at0001/items/at0004.1/items/at0001.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Bost_eller_arb_Miljoproblem" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0028/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": {
+                  "block": {
+                    "type": "logic_compare",
+                    "fields": { "OP": "EQ" },
+                    "inputs": {
+                      "A": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].OfrivBarnlosIngen" } } },
+                      "B": { "block": { "type": "math_number", "fields": { "NUM": 1 } } }
+                    }
+                  }
+                },
+                "THEN": { "block": { "type": "text", "fields": { "TEXT": "No" } } },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "Yes" } } }
+              }
+            }
+          },
+          "VAL1": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": {
+                  "block": {
+                    "type": "logic_compare",
+                    "fields": { "OP": "EQ" },
+                    "inputs": {
+                      "A": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].OfrivBarnlosIngen" } } },
+                      "B": { "block": { "type": "math_number", "fields": { "NUM": 1 } } }
+                    }
+                  }
+                },
+                "THEN": { "block": { "type": "text", "fields": { "TEXT": "at0032" } } },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "at0031" } } }
+              }
+            }
+          },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0022.1/items/at0004.1/value/DV_TEXT/value",
+      "block": { "type": "text", "fields": { "TEXT": "Ofrivillig barnlöshet" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0022.1/items/at0040.1/value/DV_TEXT/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].OfrivBarnlosAr" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0022.1/items/at0039.1/items/at0003/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "text", "fields": { "TEXT": "IVF" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "at0004" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/events/at0002.1/time/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].RegTid" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.8/items/at0.2/data/at0001/origin/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].RegTid" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.2/data/at0001/items/at0002.1/value/DV_DATE/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].SenastMens" } },
+      "note": "LMP (SenastMens). Slot is DV_DATE."
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.2/items/at0.6/data/at0001/items/at0010.1/items/at0014.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].RegelbMens_Text" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.4/items/at0.2/data/at0001/items/at0158.1/value/DV_DATE_TIME/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].GravPos" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.6/items/at0.2/data/at0001/items/at0029.1/items/at0144.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].SpiralKvar_Text" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_2" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0004.1/value/DV_DATE_TIME/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].BerakForSM" } },
+      "note": "EDD by cycle (BerakForSM -> at0004.1)."
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.21/items/at0.8/items/at0.2/data/at0002/items/at0006.1/items/at0008.1/value/DV_DATE_TIME/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].BerakForUL" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.2/items/at0007.1/data/at0001/items/at0002.1/value/DV_TEXT/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Hereditet" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.4/items/at0001.1/data/at0001/items/at0002.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Endokrina" } } },
+                "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Endokrina" } } },
+                "ELSE": {
+                  "block": {
+                    "type": "logic_ternary",
+                    "inputs": {
+                      "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Psyk" } } },
+                      "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Psyk" } } },
+                      "ELSE": {
+                        "block": {
+                          "type": "logic_ternary",
+                          "inputs": {
+                            "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Gynekolog" } } },
+                            "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Gynekolog" } } },
+                            "ELSE": {
+                              "block": {
+                                "type": "logic_ternary",
+                                "inputs": {
+                                  "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Urinvagsinf" } } },
+                                  "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Urinvagsinf" } } },
+                                  "ELSE": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Lung" } } }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.28/items/at0.4/items/at0001.1/protocol/at0032/items/at0071.2/items/at0001.1/value/DV_TEXT/value",
+      "block": {
+        "type": "text_join",
+        "extraState": { "itemCount": 5 },
+        "inputs": {
+          "ADD0": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Psyk" } } },
+                "THEN": {
+                  "block": {
+                    "type": "text_join",
+                    "extraState": { "itemCount": 3 },
+                    "inputs": {
+                      "ADD0": { "block": { "type": "text", "fields": { "TEXT": "Psyk: " } } },
+                      "ADD1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Psyk" } } },
+                      "ADD2": { "block": { "type": "text", "fields": { "TEXT": "; " } } }
+                    }
+                  }
+                },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "" } } }
+              }
+            }
+          },
+          "ADD1": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Gynekolog" } } },
+                "THEN": {
+                  "block": {
+                    "type": "text_join",
+                    "extraState": { "itemCount": 3 },
+                    "inputs": {
+                      "ADD0": { "block": { "type": "text", "fields": { "TEXT": "Gyn: " } } },
+                      "ADD1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Gynekolog" } } },
+                      "ADD2": { "block": { "type": "text", "fields": { "TEXT": "; " } } }
+                    }
+                  }
+                },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "" } } }
+              }
+            }
+          },
+          "ADD2": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Endokrina" } } },
+                "THEN": {
+                  "block": {
+                    "type": "text_join",
+                    "extraState": { "itemCount": 3 },
+                    "inputs": {
+                      "ADD0": { "block": { "type": "text", "fields": { "TEXT": "Endo: " } } },
+                      "ADD1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Endokrina" } } },
+                      "ADD2": { "block": { "type": "text", "fields": { "TEXT": "; " } } }
+                    }
+                  }
+                },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "" } } }
+              }
+            }
+          },
+          "ADD3": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Urinvagsinf" } } },
+                "THEN": {
+                  "block": {
+                    "type": "text_join",
+                    "extraState": { "itemCount": 3 },
+                    "inputs": {
+                      "ADD0": { "block": { "type": "text", "fields": { "TEXT": "UVI: " } } },
+                      "ADD1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Urinvagsinf" } } },
+                      "ADD2": { "block": { "type": "text", "fields": { "TEXT": "; " } } }
+                    }
+                  }
+                },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "" } } }
+              }
+            }
+          },
+          "ADD4": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].Lung" } } },
+                "THEN": {
+                  "block": {
+                    "type": "text_join",
+                    "extraState": { "itemCount": 2 },
+                    "inputs": {
+                      "ADD0": { "block": { "type": "text", "fields": { "TEXT": "Lung: " } } },
+                      "ADD1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Lung" } } }
+                    }
+                  }
+                },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "" } } }
+              }
+            }
           }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8/data/at0001/items/at0146.1/value/DV_CODED_TEXT/value",
+      "loopVar": "preg",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "Typ_Text" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_3" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8/data/at0001/items/at0083.1/value/DV_TEXT/value",
+      "loopVar": "preg",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "Forlopp" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8/data/at0001/items/at0159.1/value/DV_DURATION/value",
+      "loopVar": "preg",
+      "block": {
+        "type": "text_join",
+        "extraState": { "itemCount": 3 },
+        "inputs": {
+          "ADD0": { "block": { "type": "text", "fields": { "TEXT": "P" } } },
+          "ADD1": { "block": { "type": "source_query", "fields": { "EXPRESSION": "Gravveckor" } } },
+          "ADD2": { "block": { "type": "text", "fields": { "TEXT": "W" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8/data/at0001/items/at0174.1/value/DV_DATE_TIME/value",
+      "loopVar": "preg",
+      "block": {
+        "type": "text_join",
+        "extraState": { "itemCount": 4 },
+        "inputs": {
+          "ADD0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "Ar" } } },
+          "ADD1": { "block": { "type": "text", "fields": { "TEXT": "-" } } },
+          "ADD2": { "block": { "type": "source_query", "fields": { "EXPRESSION": "Man" } } },
+          "ADD3": { "block": { "type": "text", "fields": { "TEXT": "-01" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8/data/at0001/items/at0175.1/value/DV_TEXT/value",
+      "loopVar": "preg",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "Sjukhus" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8/data/at0001/items/at0028/items/at0163.1/value/DV_CODED_TEXT/value",
+      "loopVar": "preg",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "Tillstand_barnets_text" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_2" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8/data/at0001/items/at0028/items/at0038/value/value/value",
+      "loopVar": "preg",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 2 },
+        "fields": { "KEY0": "magnitude", "KEY1": "units" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "Vikt" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "g" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.48/items/at0.6/items/at0.8/data/at0001/items/at0161.1/items/at0005.1/value/DV_CODED_TEXT/value",
+      "loopVar": "preg",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "text", "fields": { "TEXT": "Caesarean - lower uterine segment" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "at0015" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023.1/data/at0001/items/at0027/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].IngenMedicinering" } } },
+                "THEN": { "block": { "type": "text", "fields": { "TEXT": "No" } } },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "Yes" } } }
+              }
+            }
+          },
+          "VAL1": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": { "block": { "type": "source_query_boolean", "fields": { "EXPRESSION": "$[1].IngenMedicinering" } } },
+                "THEN": { "block": { "type": "text", "fields": { "TEXT": "at0029" } } },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "at0028" } } }
+              }
+            }
+          },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023.1/time/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].RegTid" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/origin/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].RegTid" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023.1/data/at0001/items/at0026/items/at0021/value/DV_TEXT/value",
+      "loopVar": "med",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "Preperat" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023.1/data/at0001/items/at0026/items/at0041.1/items/at0132/value/DV_TEXT/value",
+      "loopVar": "med",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "Preperat" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.31/items/at0.2/items/at0.4/data/at0022/events/at0023.1/data/at0001/items/at0026/items/at0041.2/items/at0178/value/DV_TEXT/value",
+      "loopVar": "med",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "Dos" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0028/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": {
+                  "block": {
+                    "type": "logic_compare",
+                    "fields": { "OP": "EQ" },
+                    "inputs": {
+                      "A": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].TidBlodTrans" } } },
+                      "B": { "block": { "type": "math_number", "fields": { "NUM": 1 } } }
+                    }
+                  }
+                },
+                "THEN": { "block": { "type": "text", "fields": { "TEXT": "Yes" } } },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "No" } } }
+              }
+            }
+          },
+          "VAL1": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": {
+                  "block": {
+                    "type": "logic_compare",
+                    "fields": { "OP": "EQ" },
+                    "inputs": {
+                      "A": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].TidBlodTrans" } } },
+                      "B": { "block": { "type": "math_number", "fields": { "NUM": 1 } } }
+                    }
+                  }
+                },
+                "THEN": { "block": { "type": "text", "fields": { "TEXT": "at0031" } } },
+                "ELSE": { "block": { "type": "text", "fields": { "TEXT": "at0032" } } }
+              }
+            }
+          },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0022.1/items/at0004.1/value/DV_TEXT/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Tidigare_blodtransfusion" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/events/at0002.1/time/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].RegTid" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.34/items/at0.2/data/at0001/origin/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].RegTid" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.37/items/at0.2/data/at0001/items/at0002.1/value/DV_TEXT/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Bedomning_Test" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/data/at0001/events/at0002.1/data/at0003/items/at0004.1/value/DV_TEXT/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Anteckning" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/data/at0001/events/at0002.1/time/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].RegTid" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.40/items/at0.2/data/at0001/origin/value",
+      "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].RegTid" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.1/data/at0001/items/at0029/items/at0064.1/items/at0096.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": {
+                  "block": {
+                    "type": "logic_compare",
+                    "fields": { "OP": "NEQ" },
+                    "inputs": {
+                      "A": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Tobak_3_man_fore_grav" } } },
+                      "B": { "block": { "type": "text", "fields": { "TEXT": "" } } }
+                    }
+                  }
+                },
+                "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Tobak_3_man_fore_grav" } } },
+                "ELSE": {
+                  "block": {
+                    "type": "decision_table",
+                    "fields": { "NAME": "lifestyle_code", "OUTPUT": "tobacco" },
+                    "inputs": {
+                      "INPUTS": {
+                        "block": {
+                          "type": "maps_create_with",
+                          "extraState": { "itemCount": 1 },
+                          "fields": { "KEY0": "code" },
+                          "inputs": {
+                            "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].TobakForegrav" } } }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_2" } } }
         }
       },
       "note": "Tobacco 3 months before: prefer *_Text, Decision table 1/2/3 as fallback."
     },
     {
-      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.1/data/at0001/items/at0029/items/at0064.2/items/at0081.2/value/DV_TEXT/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.1/data/at0001/items/at0029/items/at0064.2/items/at0096.2/value/DV_CODED_TEXT/value",
       "block": {
-        "type": "logic_ternary",
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
         "inputs": {
-          "IF": {
+          "VAL0": {
             "block": {
-              "type": "logic_compare",
-              "fields": { "OP": "NEQ" },
+              "type": "logic_ternary",
               "inputs": {
-                "A": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Tobak_vid_inskr" } } },
-                "B": { "block": { "type": "text", "fields": { "TEXT": "" } } }
-              }
-            }
-          },
-          "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Tobak_vid_inskr" } } },
-          "ELSE": {
-            "block": {
-              "type": "decision_table",
-              "fields": { "NAME": "lifestyle_code", "OUTPUT": "tobacco" },
-              "inputs": {
-                "INPUTS": {
+                "IF": {
                   "block": {
-                    "type": "maps_create_with",
-                    "extraState": { "itemCount": 1 },
-                    "fields": { "KEY0": "code" },
+                    "type": "logic_compare",
+                    "fields": { "OP": "NEQ" },
                     "inputs": {
-                      "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].TobakInskr" } } }
+                      "A": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Tobak_vid_inskr" } } },
+                      "B": { "block": { "type": "text", "fields": { "TEXT": "" } } }
+                    }
+                  }
+                },
+                "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Tobak_vid_inskr" } } },
+                "ELSE": {
+                  "block": {
+                    "type": "decision_table",
+                    "fields": { "NAME": "lifestyle_code", "OUTPUT": "tobacco" },
+                    "inputs": {
+                      "INPUTS": {
+                        "block": {
+                          "type": "maps_create_with",
+                          "extraState": { "itemCount": 1 },
+                          "fields": { "KEY0": "code" },
+                          "inputs": {
+                            "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].TobakInskr" } } }
+                          }
+                        }
+                      }
                     }
                   }
                 }
               }
             }
-          }
+          },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_3" } } }
         }
       },
       "note": "Tobacco at enrolment: prefer Tobak_vid_inskr."
@@ -192,64 +1155,47 @@
       "block": { "type": "text", "fields": { "TEXT": "Snus" } }
     },
     {
-      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0064.1/items/at0081.1/value/DV_TEXT/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0064.1/items/at0100.2/value/DV_CODED_TEXT/value",
       "block": {
-        "type": "decision_table",
-        "fields": { "NAME": "lifestyle_code", "OUTPUT": "snus" },
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
         "inputs": {
-          "INPUTS": {
+          "VAL0": {
             "block": {
-              "type": "maps_create_with",
-              "extraState": { "itemCount": 1 },
-              "fields": { "KEY0": "code" },
+              "type": "decision_table",
+              "fields": { "NAME": "lifestyle_code", "OUTPUT": "snus" },
               "inputs": {
-                "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].SnusForeGrav" } } }
+                "INPUTS": {
+                  "block": {
+                    "type": "maps_create_with",
+                    "extraState": { "itemCount": 1 },
+                    "fields": { "KEY0": "code" },
+                    "inputs": {
+                      "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].SnusForeGrav" } } }
+                    }
+                  }
+                }
               }
             }
-          }
+          },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_3" } } }
         }
       },
       "note": "No Snus *_Text field in the export; Decision table only."
     },
     {
-      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0064.2/items/at0081.2/value/DV_TEXT/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.2/data/at0001/items/at0029.1/items/at0064.2/items/at0100.1/value/DV_CODED_TEXT/value",
       "block": {
-        "type": "decision_table",
-        "fields": { "NAME": "lifestyle_code", "OUTPUT": "snus" },
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
         "inputs": {
-          "INPUTS": {
-            "block": {
-              "type": "maps_create_with",
-              "extraState": { "itemCount": 1 },
-              "fields": { "KEY0": "code" },
-              "inputs": {
-                "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].SnusInskr" } } }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.3/data/at0001/items/at0064.1/items/at0081.1/value/DV_TEXT/value",
-      "block": {
-        "type": "logic_ternary",
-        "inputs": {
-          "IF": {
-            "block": {
-              "type": "logic_compare",
-              "fields": { "OP": "NEQ" },
-              "inputs": {
-                "A": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Alkohol_3_man_fore_grav" } } },
-                "B": { "block": { "type": "text", "fields": { "TEXT": "" } } }
-              }
-            }
-          },
-          "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Alkohol_3_man_fore_grav" } } },
-          "ELSE": {
+          "VAL0": {
             "block": {
               "type": "decision_table",
-              "fields": { "NAME": "lifestyle_code", "OUTPUT": "alcohol" },
+              "fields": { "NAME": "lifestyle_code", "OUTPUT": "snus" },
               "inputs": {
                 "INPUTS": {
                   "block": {
@@ -257,54 +1203,145 @@
                     "extraState": { "itemCount": 1 },
                     "fields": { "KEY0": "code" },
                     "inputs": {
-                      "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].AlkoholForeGrav" } } }
+                      "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].SnusInskr" } } }
                     }
                   }
                 }
               }
             }
-          }
+          },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_4" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.3/data/at0001/items/at0064.1/items/at0052.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": {
+            "block": {
+              "type": "logic_ternary",
+              "inputs": {
+                "IF": {
+                  "block": {
+                    "type": "logic_compare",
+                    "fields": { "OP": "NEQ" },
+                    "inputs": {
+                      "A": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Alkohol_3_man_fore_grav" } } },
+                      "B": { "block": { "type": "text", "fields": { "TEXT": "" } } }
+                    }
+                  }
+                },
+                "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Alkohol_3_man_fore_grav" } } },
+                "ELSE": {
+                  "block": {
+                    "type": "decision_table",
+                    "fields": { "NAME": "lifestyle_code", "OUTPUT": "alcohol" },
+                    "inputs": {
+                      "INPUTS": {
+                        "block": {
+                          "type": "maps_create_with",
+                          "extraState": { "itemCount": 1 },
+                          "fields": { "KEY0": "code" },
+                          "inputs": {
+                            "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].AlkoholForeGrav" } } }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_2" } } }
         }
       },
       "note": "Alcohol 3 months before: prefer Alkohol_3_man_fore_grav."
     },
     {
-      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.3/data/at0001/items/at0064.2/items/at0081.2/value/DV_TEXT/value",
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.3/data/at0001/items/at0064.2/items/at0052.2/value/DV_CODED_TEXT/value",
       "block": {
-        "type": "logic_ternary",
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
         "inputs": {
-          "IF": {
+          "VAL0": {
             "block": {
-              "type": "logic_compare",
-              "fields": { "OP": "NEQ" },
+              "type": "logic_ternary",
               "inputs": {
-                "A": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Alkohol_vid_inskr" } } },
-                "B": { "block": { "type": "text", "fields": { "TEXT": "" } } }
-              }
-            }
-          },
-          "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Alkohol_vid_inskr" } } },
-          "ELSE": {
-            "block": {
-              "type": "decision_table",
-              "fields": { "NAME": "lifestyle_code", "OUTPUT": "alcohol" },
-              "inputs": {
-                "INPUTS": {
+                "IF": {
                   "block": {
-                    "type": "maps_create_with",
-                    "extraState": { "itemCount": 1 },
-                    "fields": { "KEY0": "code" },
+                    "type": "logic_compare",
+                    "fields": { "OP": "NEQ" },
                     "inputs": {
-                      "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].AlkoholInskr" } } }
+                      "A": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Alkohol_vid_inskr" } } },
+                      "B": { "block": { "type": "text", "fields": { "TEXT": "" } } }
+                    }
+                  }
+                },
+                "THEN": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Alkohol_vid_inskr" } } },
+                "ELSE": {
+                  "block": {
+                    "type": "decision_table",
+                    "fields": { "NAME": "lifestyle_code", "OUTPUT": "alcohol" },
+                    "inputs": {
+                      "INPUTS": {
+                        "block": {
+                          "type": "maps_create_with",
+                          "extraState": { "itemCount": 1 },
+                          "fields": { "KEY0": "code" },
+                          "inputs": {
+                            "VAL0": { "block": { "type": "source_query_number", "fields": { "EXPRESSION": "$[1].AlkoholInskr" } } }
+                          }
+                        }
+                      }
                     }
                   }
                 }
               }
             }
-          }
+          },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_3" } } }
         }
       },
       "note": "Alcohol at enrolment: prefer Alkohol_vid_inskr."
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.4/data/at0001/items/at0002.1/value/DV_TEXT/value",
+      "block": { "type": "text", "fields": { "TEXT": "Droger" } }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.4/data/at0001/items/at0012.1/items/at0017.1/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Droger_3_man_fore_grav" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_3" } } }
+        }
+      }
+    },
+    {
+      "slotId": "MHV1- Prenatal visit.encounter.v1//content/at0.10/items/at0005.4/data/at0001/items/at0012.2/items/at0017.2/value/DV_CODED_TEXT/value",
+      "block": {
+        "type": "maps_create_with",
+        "extraState": { "itemCount": 3 },
+        "fields": { "KEY0": "value", "KEY1": "code_string", "KEY2": "terminology_id" },
+        "inputs": {
+          "VAL0": { "block": { "type": "source_query", "fields": { "EXPRESSION": "$[1].Droger_vid_inskr" } } },
+          "VAL1": { "block": { "type": "text", "fields": { "TEXT": "0" } } },
+          "VAL2": { "block": { "type": "text", "fields": { "TEXT": "local_terms_2" } } }
+        }
+      }
     }
   ]
 }

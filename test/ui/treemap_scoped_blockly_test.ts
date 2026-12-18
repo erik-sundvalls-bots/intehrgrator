@@ -33,7 +33,7 @@ Deno.test("UI: MHV1 loads instantaneously into Treemap Overview (<300ms), filter
 
     assertEquals(loadResult.mode, "treemap", "MHV1 must default to Treemap Overview");
     assertEquals(loadResult.mountedBlocks, 0, "must NOT mount full template into WorkspaceSvg");
-    assertEquals(loadResult.canonicalBlocks, 1296, "canonical document must preserve all 1296 blocks");
+    assertEquals(loadResult.canonicalBlocks, 1801, "canonical document must preserve all 1801 blocks");
     assert(
       loadResult.elapsedMs < 1000,
       `MHV1 Treemap load took ${loadResult.elapsedMs.toFixed(1)}ms (expected < 1000ms)`,
@@ -66,10 +66,10 @@ Deno.test("UI: MHV1 loads instantaneously into Treemap Overview (<300ms), filter
     assertEquals(scopedState.mode, "scoped-blockly");
     assert(scopedState.mountedBlocks > 0, "expected scoped slice blocks mounted");
     assert(
-      scopedState.mountedBlocks <= 85,
-      `expected adaptive slice <=85 blocks, got ${scopedState.mountedBlocks}`,
+      scopedState.mountedBlocks <= 200,
+      `expected scoped container slice <=200 blocks, got ${scopedState.mountedBlocks}`,
     );
-    assertEquals(scopedState.canonicalBlocks, 1296);
+    assertEquals(scopedState.canonicalBlocks, 1801);
 
     // Breadcrumb back button must be visible.
     const backBtn = page.locator("#treemap-breadcrumb .tm-back-btn");
@@ -102,7 +102,7 @@ Deno.test("UI: MHV1 loads instantaneously into Treemap Overview (<300ms), filter
       };
     });
     assertEquals(afterReturn.mode, "treemap");
-    assertEquals(afterReturn.canonicalBlocks, 1296, "untouched siblings must be preserved after graft");
+    assertEquals(afterReturn.canonicalBlocks, 1801, "untouched siblings must be preserved after graft");
     assert(
       afterReturn.canonicalJson.includes("ScopedEditedLabel"),
       "canonical JSON must contain the grafted edit",
@@ -350,8 +350,8 @@ Deno.test("UI: MHV1 loads instantaneously into Treemap Overview (<300ms), filter
     assert(zoomOutCheck.pulsingCrumbs >= 1, "expected root breadcrumb to pulse on zoom-out");
 
     // 6. Feature 2: switching from Treemap to Full Blockly Canvas shows spinner counting up percentage.
-    //    Use a 4-section (~434-block) subset of MHV1 (> TREEMAP_AUTO_THRESHOLD = 400) so we exercise
-    //    the exact chunked progress-overlay path in ~6s instead of waiting >60s for 1,296 headless SVG blocks.
+    //    Use a 2-section (~473-block) subset of MHV1 (> TREEMAP_AUTO_THRESHOLD = 400) so we exercise
+    //    the exact chunked progress-overlay path in ~6s instead of waiting >60s for 1,801 headless SVG blocks.
     const subsetCount = await page.evaluate((rawJson) => {
       const doc = JSON.parse(rawJson);
       let comp: Record<string, unknown> | null = null;
@@ -368,7 +368,7 @@ Deno.test("UI: MHV1 loads instantaneously into Treemap Overview (<300ms), filter
       }
       let cur = (comp?.inputs as { ATTR_content?: { block?: { next?: { block?: unknown } } } } | undefined)
         ?.ATTR_content?.block;
-      for (let i = 1; i < 4 && cur?.next?.block; i++) {
+      for (let i = 1; i < 2 && cur?.next?.block; i++) {
         cur = cur.next.block as typeof cur;
       }
       if (cur?.next) delete cur.next;
@@ -391,10 +391,10 @@ Deno.test("UI: MHV1 loads instantaneously into Treemap Overview (<300ms), filter
       }
       return { mode: api.getEditorMode(), canonical: api.getCanonicalBlockCount() };
     }, mhv1Text);
-    assertEquals(subsetCount.mode, "treemap", "4-section MHV1 subset (>400 blocks) must open in Treemap");
+    assertEquals(subsetCount.mode, "treemap", "2-section MHV1 subset (>400 blocks) must open in Treemap");
     assert(
       subsetCount.canonical > 400 && subsetCount.canonical < 700,
-      `expected ~434 blocks in 4-section subset, got ${subsetCount.canonical}`,
+      `expected ~473 blocks in 2-section subset, got ${subsetCount.canonical}`,
     );
 
     await page.click("#btn-mode-full");
@@ -435,10 +435,12 @@ Deno.test("UI: MHV1 loads instantaneously into Treemap Overview (<300ms), filter
       "Reset to default must restore Always on",
     );
 
-    // 8. Obsolete top-bar #openehr-instance-shape dropdown is removed (ADR 0010),
-    //    and loading a small model whose OPT exceeds 400 nodes (OBX MHV1 — 800-node
-    //    OPT + 385-block mapping) must immediately render a non-zero Blockly SVG
-    //    without requiring a Treemap -> Total Blockly toggle.
+    // 8. Obsolete top-bar #openehr-instance-shape dropdown is removed (ADR 0010);
+    //    the rescaffolded OBX MHV1 mapping (1,443 blocks > TREEMAP_AUTO_THRESHOLD = 400) opens
+    //    in Treemap Overview, and switching to a smaller model (Karda ordinationsdata — 337 OPT
+    //    nodes, 312 canonical blocks <= 400 mounting as 299 live Blockly blocks + 13 occluded
+    //    shadows) immediately renders a non-zero Blockly SVG without requiring a Treemap ->
+    //    Total Blockly toggle.
     assertEquals(
       await page.locator("#openehr-instance-shape").count(),
       0,
@@ -450,10 +452,23 @@ Deno.test("UI: MHV1 loads instantaneously into Treemap Overview (<300ms), filter
     await page.click('[data-example-set-id="obx-mhv1-mapped-json-to-openehr"]');
     await page.waitForFunction(() => {
       const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi }).intehrgratorTestApi;
+      const snap = api.getSnapshot();
+      return api.getEditorMode() === "treemap" &&
+        api.getCanonicalBlockCount() > 1000 &&
+        api.getCanonicalBlockCount() < 1700 &&
+        api.getMountedBlockCount() === 0 &&
+        snap.taskProgress == null;
+    }, undefined, { timeout: 30_000 });
+
+    await page.click("#btn-example-sets");
+    await page.click('[data-example-set-id="karda-ordinationsdata-to-openehr-flat"]');
+    await page.waitForFunction(() => {
+      const api = (globalThis as unknown as { intehrgratorTestApi: IntehrgratorTestApi }).intehrgratorTestApi;
       const svg = document.querySelector("#blockly-mount > .injectionDiv > svg.blocklySvg") as SVGSVGElement | null;
       const rect = svg?.getBoundingClientRect();
       return api.getEditorMode() === "full-blockly" &&
-        api.getMountedBlockCount() > 300 &&
+        api.getCanonicalBlockCount() > 300 &&
+        api.getMountedBlockCount() > 250 &&
         Boolean(rect && rect.width > 300 && rect.height > 200);
     }, undefined, { timeout: 30_000 });
   } finally {

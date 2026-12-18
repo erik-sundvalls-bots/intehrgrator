@@ -1216,177 +1216,57 @@
                                               },
                                               "next": {
                                                 "block": {
-                                                  "type": "cluster",
-                                                  "id": "/v(2+9+hAvBlxp:{Qiw]",
+                                                  "type": "element",
+                                                  "id": "QZr?UsV;K5BD`N=Wm9{W",
                                                   "extraState": {
                                                     "extras": [],
-                                                    "attrs": [
-                                                      "items"
-                                                    ],
-                                                    "rmType": "CLUSTER",
+                                                    "attrs": [],
+                                                    "rmType": "ELEMENT",
                                                     "prohibited": [],
-                                                    "slotCards": {
-                                                      "items": {
-                                                        "min": 1,
-                                                        "max": null
-                                                      }
-                                                    },
-                                                    "rmCards": {
-                                                      "items": {
-                                                        "min": 1,
-                                                        "max": null
-                                                      }
-                                                    }
+                                                    "slotCards": {},
+                                                    "rmCards": {}
                                                   },
                                                   "fields": {
-                                                    "NAME": "Constituent",
-                                                    "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/description/at0017/items/at0000/items/at0138",
-                                                    "RM_TYPE": "CLUSTER",
+                                                    "NAME": "Administered dose",
+                                                    "RM_TYPE": "ELEMENT",
+                                                    "VALUE_RM_TYPE": "DV_QUANTITY",
+                                                    "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/description/at0017/items/at0000/items/at0139",
                                                     "MANDATORY": "1",
-                                                    "ARCHETYPE_NODE_ID": "at0138",
+                                                    "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/description/at0017/items/at0000/items/at0139/value/value/value",
+                                                    "ARCHETYPE_NODE_ID": "at0139",
                                                     "ARCHETYPE_CTX": "medication"
                                                   },
                                                   "inputs": {
-                                                    "ATTR_items": {
+                                                    "VALUE": {
                                                       "block": {
-                                                        "type": "element",
-                                                        "id": "u#(js1)-0{h=~/~8TqYk",
+                                                        "type": "dv_quantity",
+                                                        "id": "5:3m68G1OjR|xH7!?~MW",
                                                         "extraState": {
-                                                          "extras": [],
-                                                          "attrs": [],
-                                                          "rmType": "ELEMENT",
-                                                          "prohibited": [],
-                                                          "slotCards": {},
-                                                          "rmCards": {}
+                                                          "fields": []
                                                         },
                                                         "fields": {
-                                                          "NAME": "items",
-                                                          "RM_TYPE": "ELEMENT",
-                                                          "VALUE_RM_TYPE": "DATA_VALUE",
-                                                          "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/description/at0017/items/at0000/items/at0138/items",
-                                                          "MANDATORY": "",
-                                                          "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/description/at0017/items/at0000/items/at0138/items",
-                                                          "ARCHETYPE_NODE_ID": "",
-                                                          "ARCHETYPE_CTX": "medication"
-                                                        }
-                                                      }
-                                                    }
-                                                  },
-                                                  "next": {
-                                                    "block": {
-                                                      "type": "element",
-                                                      "id": "QZr?UsV;K5BD`N=Wm9{W",
-                                                      "extraState": {
-                                                        "extras": [],
-                                                        "attrs": [],
-                                                        "rmType": "ELEMENT",
-                                                        "prohibited": [],
-                                                        "slotCards": {},
-                                                        "rmCards": {}
-                                                      },
-                                                      "fields": {
-                                                        "NAME": "Administered dose",
-                                                        "RM_TYPE": "ELEMENT",
-                                                        "VALUE_RM_TYPE": "DV_QUANTITY",
-                                                        "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/description/at0017/items/at0000/items/at0139",
-                                                        "MANDATORY": "1",
-                                                        "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/description/at0017/items/at0000/items/at0139/value/value/value",
-                                                        "ARCHETYPE_NODE_ID": "at0139",
-                                                        "ARCHETYPE_CTX": "medication"
-                                                      },
-                                                      "inputs": {
-                                                        "VALUE": {
-                                                          "block": {
-                                                            "type": "dv_quantity",
-                                                            "id": "5:3m68G1OjR|xH7!?~MW",
-                                                            "extraState": {
-                                                              "fields": []
-                                                            },
-                                                            "fields": {
-                                                              "NAME": "Quantity",
-                                                              "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/description/at0017/items/at0000/items/at0139/value/value/value",
-                                                              "RM_TYPE": "DV_QUANTITY",
-                                                              "MANDATORY": ""
-                                                            },
-                                                            "inputs": {
-                                                              "FLD_magnitude": {
-                                                                "block": {
-                                                                  "type": "source_query_number",
-                                                                  "id": "I(dObl$f^h+yzhME7u}$",
-                                                                  "fields": {
-                                                                    "EXPRESSION": "Dose"
-                                                                  }
-                                                                }
-                                                              },
-                                                              "FLD_units": {
-                                                                "block": {
-                                                                  "type": "source_query",
-                                                                  "id": "2;M4s74?_LTM-#OgMTb]",
-                                                                  "fields": {
-                                                                    "EXPRESSION": "UnitCode",
-                                                                    "RETURN_TYPE": "string"
-                                                                  }
-                                                                }
-                                                              }
-                                                            }
-                                                          }
-                                                        }
-                                                      },
-                                                      "next": {
-                                                        "block": {
-                                                          "type": "cluster",
-                                                          "id": "Zm)+I$uTm0?+ilXs$c*n",
-                                                          "extraState": {
-                                                            "extras": [],
-                                                            "attrs": [
-                                                              "items"
-                                                            ],
-                                                            "rmType": "CLUSTER",
-                                                            "prohibited": [],
-                                                            "slotCards": {
-                                                              "items": {
-                                                                "min": 1,
-                                                                "max": null
-                                                              }
-                                                            },
-                                                            "rmCards": {
-                                                              "items": {
-                                                                "min": 1,
-                                                                "max": null
+                                                          "NAME": "Quantity",
+                                                          "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/description/at0017/items/at0000/items/at0139/value/value/value",
+                                                          "RM_TYPE": "DV_QUANTITY",
+                                                          "MANDATORY": ""
+                                                        },
+                                                        "inputs": {
+                                                          "FLD_magnitude": {
+                                                            "block": {
+                                                              "type": "source_query_number",
+                                                              "id": "I(dObl$f^h+yzhME7u}$",
+                                                              "fields": {
+                                                                "EXPRESSION": "Dose"
                                                               }
                                                             }
                                                           },
-                                                          "fields": {
-                                                            "NAME": "Structured details",
-                                                            "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/description/at0017/items/at0000/items/at0141",
-                                                            "RM_TYPE": "CLUSTER",
-                                                            "MANDATORY": "1",
-                                                            "ARCHETYPE_NODE_ID": "at0141",
-                                                            "ARCHETYPE_CTX": "medication"
-                                                          },
-                                                          "inputs": {
-                                                            "ATTR_items": {
-                                                              "block": {
-                                                                "type": "element",
-                                                                "id": "ei*.]Afg+-;58N(TAc!l",
-                                                                "extraState": {
-                                                                  "extras": [],
-                                                                  "attrs": [],
-                                                                  "rmType": "ELEMENT",
-                                                                  "prohibited": [],
-                                                                  "slotCards": {},
-                                                                  "rmCards": {}
-                                                                },
-                                                                "fields": {
-                                                                  "NAME": "items",
-                                                                  "RM_TYPE": "ELEMENT",
-                                                                  "VALUE_RM_TYPE": "DATA_VALUE",
-                                                                  "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/description/at0017/items/at0000/items/at0141/items",
-                                                                  "MANDATORY": "",
-                                                                  "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/description/at0017/items/at0000/items/at0141/items",
-                                                                  "ARCHETYPE_NODE_ID": "",
-                                                                  "ARCHETYPE_CTX": "medication"
-                                                                }
+                                                          "FLD_units": {
+                                                            "block": {
+                                                              "type": "source_query",
+                                                              "id": "2;M4s74?_LTM-#OgMTb]",
+                                                              "fields": {
+                                                                "EXPRESSION": "UnitCode",
+                                                                "RETURN_TYPE": "string"
                                                               }
                                                             }
                                                           }
@@ -1651,66 +1531,6 @@
                                                       "EXPRESSION": "$.RekvisisjonId",
                                                       "RETURN_TYPE": "string"
                                                     }
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          }
-                                        },
-                                        "next": {
-                                          "block": {
-                                            "type": "cluster",
-                                            "id": "j9PI,;FB!/f{n;.1tyj}",
-                                            "extraState": {
-                                              "extras": [],
-                                              "attrs": [
-                                                "items"
-                                              ],
-                                              "rmType": "CLUSTER",
-                                              "prohibited": [],
-                                              "slotCards": {
-                                                "items": {
-                                                  "min": 1,
-                                                  "max": null
-                                                }
-                                              },
-                                              "rmCards": {
-                                                "items": {
-                                                  "min": 1,
-                                                  "max": null
-                                                }
-                                              }
-                                            },
-                                            "fields": {
-                                              "NAME": "Extension",
-                                              "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/protocol/at0030/items/at0085",
-                                              "RM_TYPE": "CLUSTER",
-                                              "MANDATORY": "1",
-                                              "ARCHETYPE_NODE_ID": "at0085",
-                                              "ARCHETYPE_CTX": "medication"
-                                            },
-                                            "inputs": {
-                                              "ATTR_items": {
-                                                "block": {
-                                                  "type": "element",
-                                                  "id": "[n^@,2suuT0XyM[X{aZ}",
-                                                  "extraState": {
-                                                    "extras": [],
-                                                    "attrs": [],
-                                                    "rmType": "ELEMENT",
-                                                    "prohibited": [],
-                                                    "slotCards": {},
-                                                    "rmCards": {}
-                                                  },
-                                                  "fields": {
-                                                    "NAME": "items",
-                                                    "RM_TYPE": "ELEMENT",
-                                                    "VALUE_RM_TYPE": "DATA_VALUE",
-                                                    "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/protocol/at0030/items/at0085/items",
-                                                    "MANDATORY": "",
-                                                    "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//content[openEHR-EHR-ACTION.medication.v1]/protocol/at0030/items/at0085/items",
-                                                    "ARCHETYPE_NODE_ID": "",
-                                                    "ARCHETYPE_CTX": "medication"
                                                   }
                                                 }
                                               }
@@ -2309,10 +2129,11 @@
                                             "next": {
                                               "block": {
                                                 "type": "cluster",
-                                                "id": "x$kzyv+{hQ`e;r29.Cie",
+                                                "id": "h{tEtq)o=Dw:W8E2o$9c",
                                                 "extraState": {
                                                   "extras": [],
                                                   "attrs": [
+                                                    "name",
                                                     "items"
                                                   ],
                                                   "rmType": "CLUSTER",
@@ -2321,28 +2142,51 @@
                                                     "items": {
                                                       "min": 1,
                                                       "max": null
+                                                    },
+                                                    "name": {
+                                                      "min": 1,
+                                                      "max": 1
                                                     }
                                                   },
                                                   "rmCards": {
                                                     "items": {
                                                       "min": 1,
                                                       "max": null
+                                                    },
+                                                    "name": {
+                                                      "min": 1,
+                                                      "max": 1
                                                     }
                                                   }
                                                 },
                                                 "fields": {
-                                                  "NAME": "Address",
-                                                  "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0005",
+                                                  "NAME": "Care unit",
+                                                  "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000",
                                                   "RM_TYPE": "CLUSTER",
                                                   "MANDATORY": "1",
-                                                  "ARCHETYPE_NODE_ID": "at0005",
+                                                  "ARCHETYPE_NODE_ID": "at0000",
                                                   "ARCHETYPE_CTX": "organisation"
                                                 },
                                                 "inputs": {
+                                                  "ATTR_name": {
+                                                    "block": {
+                                                      "type": "dv_text",
+                                                      "id": "FCKuMsv!!+/*B-XW+Bl`",
+                                                      "extraState": {
+                                                        "fields": []
+                                                      },
+                                                      "fields": {
+                                                        "NAME": "Text",
+                                                        "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/name/DV_TEXT/value",
+                                                        "RM_TYPE": "DV_TEXT",
+                                                        "MANDATORY": "1"
+                                                      }
+                                                    }
+                                                  },
                                                   "ATTR_items": {
                                                     "block": {
                                                       "type": "element",
-                                                      "id": "rgI7]V`dx!U2V3k~A`^%",
+                                                      "id": "]n5iPpaeAh3hqSf(U1M%",
                                                       "extraState": {
                                                         "extras": [],
                                                         "attrs": [],
@@ -2352,55 +2196,48 @@
                                                         "rmCards": {}
                                                       },
                                                       "fields": {
-                                                        "NAME": "items",
+                                                        "NAME": "Name",
                                                         "RM_TYPE": "ELEMENT",
-                                                        "VALUE_RM_TYPE": "DATA_VALUE",
-                                                        "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0005/items",
-                                                        "MANDATORY": "",
-                                                        "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0005/items",
-                                                        "ARCHETYPE_NODE_ID": "",
+                                                        "VALUE_RM_TYPE": "DV_TEXT",
+                                                        "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0001",
+                                                        "MANDATORY": "1",
+                                                        "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0001/value/DV_TEXT/value",
+                                                        "ARCHETYPE_NODE_ID": "at0001",
                                                         "ARCHETYPE_CTX": "organisation"
-                                                      }
-                                                    }
-                                                  }
-                                                },
-                                                "next": {
-                                                  "block": {
-                                                    "type": "cluster",
-                                                    "id": "!$OI7J5%i9XubC$*.0s-",
-                                                    "extraState": {
-                                                      "extras": [],
-                                                      "attrs": [
-                                                        "items"
-                                                      ],
-                                                      "rmType": "CLUSTER",
-                                                      "prohibited": [],
-                                                      "slotCards": {
-                                                        "items": {
-                                                          "min": 1,
-                                                          "max": null
+                                                      },
+                                                      "inputs": {
+                                                        "VALUE": {
+                                                          "block": {
+                                                            "type": "dv_text",
+                                                            "id": "ND|]nU1md_N*aTzYu((e",
+                                                            "extraState": {
+                                                              "fields": []
+                                                            },
+                                                            "fields": {
+                                                              "NAME": "Text",
+                                                              "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0001/value/DV_TEXT/value",
+                                                              "RM_TYPE": "DV_TEXT",
+                                                              "MANDATORY": ""
+                                                            },
+                                                            "inputs": {
+                                                              "FLD_value": {
+                                                                "block": {
+                                                                  "type": "source_query",
+                                                                  "id": "sU4LX2bo.+cZ!U]{5iG|",
+                                                                  "fields": {
+                                                                    "EXPRESSION": "$.PDL_vardgivare_Namn",
+                                                                    "RETURN_TYPE": "string"
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
                                                         }
                                                       },
-                                                      "rmCards": {
-                                                        "items": {
-                                                          "min": 1,
-                                                          "max": null
-                                                        }
-                                                      }
-                                                    },
-                                                    "fields": {
-                                                      "NAME": "Electronic communication",
-                                                      "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0022",
-                                                      "RM_TYPE": "CLUSTER",
-                                                      "MANDATORY": "1",
-                                                      "ARCHETYPE_NODE_ID": "at0022",
-                                                      "ARCHETYPE_CTX": "organisation"
-                                                    },
-                                                    "inputs": {
-                                                      "ATTR_items": {
+                                                      "next": {
                                                         "block": {
                                                           "type": "element",
-                                                          "id": "#v7C5xy,qB0@{p`YqQ,}",
+                                                          "id": "vmelg|YgY#$x*1.iU}{U",
                                                           "extraState": {
                                                             "extras": [],
                                                             "attrs": [],
@@ -2410,55 +2247,59 @@
                                                             "rmCards": {}
                                                           },
                                                           "fields": {
-                                                            "NAME": "items",
+                                                            "NAME": "Identifier",
                                                             "RM_TYPE": "ELEMENT",
-                                                            "VALUE_RM_TYPE": "DATA_VALUE",
-                                                            "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0022/items",
-                                                            "MANDATORY": "",
-                                                            "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0022/items",
-                                                            "ARCHETYPE_NODE_ID": "",
+                                                            "VALUE_RM_TYPE": "DV_IDENTIFIER",
+                                                            "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items[at0003, 'Identifierare']",
+                                                            "MANDATORY": "1",
+                                                            "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items[at0003, 'Identifierare']/value/DV_IDENTIFIER/value",
+                                                            "ARCHETYPE_NODE_ID": "at0003",
                                                             "ARCHETYPE_CTX": "organisation"
-                                                          }
-                                                        }
-                                                      }
-                                                    },
-                                                    "next": {
-                                                      "block": {
-                                                        "type": "cluster",
-                                                        "id": "b#5xu*%w$nqQ^L[$]+$m",
-                                                        "extraState": {
-                                                          "extras": [],
-                                                          "attrs": [
-                                                            "items"
-                                                          ],
-                                                          "rmType": "CLUSTER",
-                                                          "prohibited": [],
-                                                          "slotCards": {
-                                                            "items": {
-                                                              "min": 1,
-                                                              "max": null
+                                                          },
+                                                          "inputs": {
+                                                            "VALUE": {
+                                                              "block": {
+                                                                "type": "dv_identifier",
+                                                                "id": "VkxugL$s8[oHY3i@pw3!",
+                                                                "extraState": {
+                                                                  "fields": [
+                                                                    "type"
+                                                                  ]
+                                                                },
+                                                                "fields": {
+                                                                  "NAME": "Identifier",
+                                                                  "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items[at0003, 'Identifierare']/value/DV_IDENTIFIER/value",
+                                                                  "RM_TYPE": "DV_IDENTIFIER",
+                                                                  "MANDATORY": ""
+                                                                },
+                                                                "inputs": {
+                                                                  "FLD_id": {
+                                                                    "block": {
+                                                                      "type": "source_query",
+                                                                      "id": "-H=Pr.|5?Cx;O]@O8v8e",
+                                                                      "fields": {
+                                                                        "EXPRESSION": "$.PDL_vardgivare_HSAID",
+                                                                        "RETURN_TYPE": "string"
+                                                                      }
+                                                                    }
+                                                                  },
+                                                                  "OPTFLD_type": {
+                                                                    "block": {
+                                                                      "type": "text",
+                                                                      "id": "lVNZ_=;O!t+{B3W]62eS",
+                                                                      "fields": {
+                                                                        "TEXT": "urn:oid:1.2.752.29.4.19"
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
                                                             }
                                                           },
-                                                          "rmCards": {
-                                                            "items": {
-                                                              "min": 1,
-                                                              "max": null
-                                                            }
-                                                          }
-                                                        },
-                                                        "fields": {
-                                                          "NAME": "Contact person",
-                                                          "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0002",
-                                                          "RM_TYPE": "CLUSTER",
-                                                          "MANDATORY": "1",
-                                                          "ARCHETYPE_NODE_ID": "at0002",
-                                                          "ARCHETYPE_CTX": "organisation"
-                                                        },
-                                                        "inputs": {
-                                                          "ATTR_items": {
+                                                          "next": {
                                                             "block": {
                                                               "type": "element",
-                                                              "id": "eqhcS#Dm8vQX9gj(*wTC",
+                                                              "id": "pAO-t$+#ZhcryJmGr:aw",
                                                               "extraState": {
                                                                 "extras": [],
                                                                 "attrs": [],
@@ -2468,79 +2309,67 @@
                                                                 "rmCards": {}
                                                               },
                                                               "fields": {
-                                                                "NAME": "items",
+                                                                "NAME": "Identifier",
                                                                 "RM_TYPE": "ELEMENT",
-                                                                "VALUE_RM_TYPE": "DATA_VALUE",
-                                                                "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0002/items",
-                                                                "MANDATORY": "",
-                                                                "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0002/items",
-                                                                "ARCHETYPE_NODE_ID": "",
+                                                                "VALUE_RM_TYPE": "DV_IDENTIFIER",
+                                                                "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items[at0003, 'Organisationsnummer']",
+                                                                "MANDATORY": "1",
+                                                                "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items[at0003, 'Organisationsnummer']/value/DV_IDENTIFIER/value",
+                                                                "ARCHETYPE_NODE_ID": "at0003",
                                                                 "ARCHETYPE_CTX": "organisation"
-                                                              }
-                                                            }
-                                                          }
-                                                        },
-                                                        "next": {
-                                                          "block": {
-                                                            "type": "cluster",
-                                                            "id": "h{tEtq)o=Dw:W8E2o$9c",
-                                                            "extraState": {
-                                                              "extras": [],
-                                                              "attrs": [
-                                                                "name",
-                                                                "items"
-                                                              ],
-                                                              "rmType": "CLUSTER",
-                                                              "prohibited": [],
-                                                              "slotCards": {
-                                                                "items": {
-                                                                  "min": 1,
-                                                                  "max": null
-                                                                },
-                                                                "name": {
-                                                                  "min": 1,
-                                                                  "max": 1
-                                                                }
                                                               },
-                                                              "rmCards": {
-                                                                "items": {
-                                                                  "min": 1,
-                                                                  "max": null
-                                                                },
-                                                                "name": {
-                                                                  "min": 1,
-                                                                  "max": 1
-                                                                }
-                                                              }
-                                                            },
-                                                            "fields": {
-                                                              "NAME": "Care unit",
-                                                              "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000",
-                                                              "RM_TYPE": "CLUSTER",
-                                                              "MANDATORY": "1",
-                                                              "ARCHETYPE_NODE_ID": "at0000",
-                                                              "ARCHETYPE_CTX": "organisation"
-                                                            },
-                                                            "inputs": {
-                                                              "ATTR_name": {
-                                                                "block": {
-                                                                  "type": "dv_text",
-                                                                  "id": "FCKuMsv!!+/*B-XW+Bl`",
-                                                                  "extraState": {
-                                                                    "fields": []
-                                                                  },
-                                                                  "fields": {
-                                                                    "NAME": "Text",
-                                                                    "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/name/DV_TEXT/value",
-                                                                    "RM_TYPE": "DV_TEXT",
-                                                                    "MANDATORY": "1"
+                                                              "inputs": {
+                                                                "VALUE": {
+                                                                  "block": {
+                                                                    "type": "dv_identifier",
+                                                                    "id": "*YwEtl%!G{22ezlw~d~G",
+                                                                    "extraState": {
+                                                                      "fields": [
+                                                                        "type"
+                                                                      ]
+                                                                    },
+                                                                    "fields": {
+                                                                      "NAME": "Identifier",
+                                                                      "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items[at0003, 'Organisationsnummer']/value/DV_IDENTIFIER/value",
+                                                                      "RM_TYPE": "DV_IDENTIFIER",
+                                                                      "MANDATORY": ""
+                                                                    },
+                                                                    "inputs": {
+                                                                      "FLD_id": {
+                                                                        "block": {
+                                                                          "type": "text",
+                                                                          "id": ":3rxFBx#UkUqMjO%r;2X",
+                                                                          "data": "{\"aiReview\":{\"note\":\"Region Stockholm organisation number (constant)\"}}",
+                                                                          "icons": {
+                                                                            "comment": {
+                                                                              "text": "AI suggestion — Region Stockholm organisation number (constant)\nEdit the block or right-click → Mark as reviewed to clear.",
+                                                                              "pinned": false,
+                                                                              "height": 80,
+                                                                              "width": 160
+                                                                            }
+                                                                          },
+                                                                          "fields": {
+                                                                            "TEXT": "2321000016"
+                                                                          }
+                                                                        }
+                                                                      },
+                                                                      "OPTFLD_type": {
+                                                                        "block": {
+                                                                          "type": "text",
+                                                                          "id": "94$={w82HW?O(K5oNn-@",
+                                                                          "fields": {
+                                                                            "TEXT": "urn:oid:2.5.4.97"
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    }
                                                                   }
                                                                 }
                                                               },
-                                                              "ATTR_items": {
+                                                              "next": {
                                                                 "block": {
                                                                   "type": "element",
-                                                                  "id": "]n5iPpaeAh3hqSf(U1M%",
+                                                                  "id": "e+)kVXXkXA[s!r.[%!VY",
                                                                   "extraState": {
                                                                     "extras": [],
                                                                     "attrs": [],
@@ -2550,652 +2379,103 @@
                                                                     "rmCards": {}
                                                                   },
                                                                   "fields": {
-                                                                    "NAME": "Name",
+                                                                    "NAME": "Role",
                                                                     "RM_TYPE": "ELEMENT",
-                                                                    "VALUE_RM_TYPE": "DV_TEXT",
-                                                                    "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0001",
+                                                                    "VALUE_RM_TYPE": "DV_CODED_TEXT",
+                                                                    "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0004",
                                                                     "MANDATORY": "1",
-                                                                    "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0001/value/DV_TEXT/value",
-                                                                    "ARCHETYPE_NODE_ID": "at0001",
+                                                                    "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0004/value/DV_CODED_TEXT/value",
+                                                                    "ARCHETYPE_NODE_ID": "at0004",
                                                                     "ARCHETYPE_CTX": "organisation"
                                                                   },
                                                                   "inputs": {
                                                                     "VALUE": {
                                                                       "block": {
-                                                                        "type": "dv_text",
-                                                                        "id": "ND|]nU1md_N*aTzYu((e",
+                                                                        "type": "dv_coded_text",
+                                                                        "id": "ch0P{t~eOyXax$]1T9%K",
                                                                         "extraState": {
                                                                           "fields": []
                                                                         },
                                                                         "fields": {
-                                                                          "NAME": "Text",
-                                                                          "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0001/value/DV_TEXT/value",
-                                                                          "RM_TYPE": "DV_TEXT",
+                                                                          "NAME": "Coded Text",
+                                                                          "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0004/value/DV_CODED_TEXT/value",
+                                                                          "RM_TYPE": "DV_CODED_TEXT",
                                                                           "MANDATORY": ""
                                                                         },
                                                                         "inputs": {
                                                                           "FLD_value": {
                                                                             "block": {
-                                                                              "type": "source_query",
-                                                                              "id": "sU4LX2bo.+cZ!U]{5iG|",
-                                                                              "fields": {
-                                                                                "EXPRESSION": "$.PDL_vardgivare_Namn",
-                                                                                "RETURN_TYPE": "string"
-                                                                              }
-                                                                            }
-                                                                          }
-                                                                        }
-                                                                      }
-                                                                    }
-                                                                  },
-                                                                  "next": {
-                                                                    "block": {
-                                                                      "type": "element",
-                                                                      "id": "vmelg|YgY#$x*1.iU}{U",
-                                                                      "extraState": {
-                                                                        "extras": [],
-                                                                        "attrs": [],
-                                                                        "rmType": "ELEMENT",
-                                                                        "prohibited": [],
-                                                                        "slotCards": {},
-                                                                        "rmCards": {}
-                                                                      },
-                                                                      "fields": {
-                                                                        "NAME": "Identifier",
-                                                                        "RM_TYPE": "ELEMENT",
-                                                                        "VALUE_RM_TYPE": "DV_IDENTIFIER",
-                                                                        "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items[at0003, 'Identifierare']",
-                                                                        "MANDATORY": "1",
-                                                                        "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items[at0003, 'Identifierare']/value/DV_IDENTIFIER/value",
-                                                                        "ARCHETYPE_NODE_ID": "at0003",
-                                                                        "ARCHETYPE_CTX": "organisation"
-                                                                      },
-                                                                      "inputs": {
-                                                                        "VALUE": {
-                                                                          "block": {
-                                                                            "type": "dv_identifier",
-                                                                            "id": "VkxugL$s8[oHY3i@pw3!",
-                                                                            "extraState": {
-                                                                              "fields": [
-                                                                                "type"
-                                                                              ]
-                                                                            },
-                                                                            "fields": {
-                                                                              "NAME": "Identifier",
-                                                                              "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items[at0003, 'Identifierare']/value/DV_IDENTIFIER/value",
-                                                                              "RM_TYPE": "DV_IDENTIFIER",
-                                                                              "MANDATORY": ""
-                                                                            },
-                                                                            "inputs": {
-                                                                              "FLD_id": {
-                                                                                "block": {
-                                                                                  "type": "source_query",
-                                                                                  "id": "-H=Pr.|5?Cx;O]@O8v8e",
-                                                                                  "fields": {
-                                                                                    "EXPRESSION": "$.PDL_vardgivare_HSAID",
-                                                                                    "RETURN_TYPE": "string"
-                                                                                  }
-                                                                                }
-                                                                              },
-                                                                              "OPTFLD_type": {
-                                                                                "block": {
-                                                                                  "type": "text",
-                                                                                  "id": "lVNZ_=;O!t+{B3W]62eS",
-                                                                                  "fields": {
-                                                                                    "TEXT": "urn:oid:1.2.752.29.4.19"
-                                                                                  }
-                                                                                }
-                                                                              }
-                                                                            }
-                                                                          }
-                                                                        }
-                                                                      },
-                                                                      "next": {
-                                                                        "block": {
-                                                                          "type": "element",
-                                                                          "id": "pAO-t$+#ZhcryJmGr:aw",
-                                                                          "extraState": {
-                                                                            "extras": [],
-                                                                            "attrs": [],
-                                                                            "rmType": "ELEMENT",
-                                                                            "prohibited": [],
-                                                                            "slotCards": {},
-                                                                            "rmCards": {}
-                                                                          },
-                                                                          "fields": {
-                                                                            "NAME": "Identifier",
-                                                                            "RM_TYPE": "ELEMENT",
-                                                                            "VALUE_RM_TYPE": "DV_IDENTIFIER",
-                                                                            "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items[at0003, 'Organisationsnummer']",
-                                                                            "MANDATORY": "1",
-                                                                            "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items[at0003, 'Organisationsnummer']/value/DV_IDENTIFIER/value",
-                                                                            "ARCHETYPE_NODE_ID": "at0003",
-                                                                            "ARCHETYPE_CTX": "organisation"
-                                                                          },
-                                                                          "inputs": {
-                                                                            "VALUE": {
-                                                                              "block": {
-                                                                                "type": "dv_identifier",
-                                                                                "id": "*YwEtl%!G{22ezlw~d~G",
-                                                                                "extraState": {
-                                                                                  "fields": [
-                                                                                    "type"
-                                                                                  ]
-                                                                                },
-                                                                                "fields": {
-                                                                                  "NAME": "Identifier",
-                                                                                  "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items[at0003, 'Organisationsnummer']/value/DV_IDENTIFIER/value",
-                                                                                  "RM_TYPE": "DV_IDENTIFIER",
-                                                                                  "MANDATORY": ""
-                                                                                },
-                                                                                "inputs": {
-                                                                                  "FLD_id": {
-                                                                                    "block": {
-                                                                                      "type": "text",
-                                                                                      "id": ":3rxFBx#UkUqMjO%r;2X",
-                                                                                      "data": "{\"aiReview\":{\"note\":\"Region Stockholm organisation number (constant)\"}}",
-                                                                                      "icons": {
-                                                                                        "comment": {
-                                                                                          "text": "AI suggestion — Region Stockholm organisation number (constant)\nEdit the block or right-click → Mark as reviewed to clear.",
-                                                                                          "pinned": false,
-                                                                                          "height": 80,
-                                                                                          "width": 160
-                                                                                        }
-                                                                                      },
-                                                                                      "fields": {
-                                                                                        "TEXT": "2321000016"
-                                                                                      }
-                                                                                    }
-                                                                                  },
-                                                                                  "OPTFLD_type": {
-                                                                                    "block": {
-                                                                                      "type": "text",
-                                                                                      "id": "94$={w82HW?O(K5oNn-@",
-                                                                                      "fields": {
-                                                                                        "TEXT": "urn:oid:2.5.4.97"
-                                                                                      }
-                                                                                    }
-                                                                                  }
-                                                                                }
-                                                                              }
-                                                                            }
-                                                                          },
-                                                                          "next": {
-                                                                            "block": {
-                                                                              "type": "element",
-                                                                              "id": "e+)kVXXkXA[s!r.[%!VY",
+                                                                              "type": "procedures_callreturn",
                                                                               "extraState": {
-                                                                                "extras": [],
-                                                                                "attrs": [],
-                                                                                "rmType": "ELEMENT",
-                                                                                "prohibited": [],
-                                                                                "slotCards": {},
-                                                                                "rmCards": {}
-                                                                              },
-                                                                              "fields": {
-                                                                                "NAME": "Role",
-                                                                                "RM_TYPE": "ELEMENT",
-                                                                                "VALUE_RM_TYPE": "DV_CODED_TEXT",
-                                                                                "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0004",
-                                                                                "MANDATORY": "1",
-                                                                                "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0004/value/DV_CODED_TEXT/value",
-                                                                                "ARCHETYPE_NODE_ID": "at0004",
-                                                                                "ARCHETYPE_CTX": "organisation"
+                                                                                "name": "coded_text_from_sheet",
+                                                                                "params": [
+                                                                                  "sheet_name",
+                                                                                  "key_column",
+                                                                                  "key",
+                                                                                  "value_column",
+                                                                                  "code_column",
+                                                                                  "primary_terminology",
+                                                                                  "mapping_columns"
+                                                                                ]
                                                                               },
                                                                               "inputs": {
-                                                                                "VALUE": {
+                                                                                "ARG0": {
                                                                                   "block": {
-                                                                                    "type": "dv_coded_text",
-                                                                                    "id": "ch0P{t~eOyXax$]1T9%K",
-                                                                                    "extraState": {
-                                                                                      "fields": []
-                                                                                    },
+                                                                                    "type": "text",
                                                                                     "fields": {
-                                                                                      "NAME": "Coded Text",
-                                                                                      "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0004/value/DV_CODED_TEXT/value",
-                                                                                      "RM_TYPE": "DV_CODED_TEXT",
-                                                                                      "MANDATORY": ""
-                                                                                    },
-                                                                                    "inputs": {
-                                                                                      "FLD_value": {
-                                                                                        "block": {
-                                                                                          "type": "procedures_callreturn",
-                                                                                          "extraState": {
-                                                                                            "name": "coded_text_from_sheet",
-                                                                                            "params": [
-                                                                                              "sheet_name",
-                                                                                              "key_column",
-                                                                                              "key",
-                                                                                              "value_column",
-                                                                                              "code_column",
-                                                                                              "primary_terminology",
-                                                                                              "mapping_columns"
-                                                                                            ]
-                                                                                          },
-                                                                                          "inputs": {
-                                                                                            "ARG0": {
-                                                                                              "block": {
-                                                                                                "type": "text",
-                                                                                                "fields": {
-                                                                                                  "TEXT": "organisation_roles"
-                                                                                                }
-                                                                                              }
-                                                                                            },
-                                                                                            "ARG1": {
-                                                                                              "block": {
-                                                                                                "type": "text",
-                                                                                                "fields": {
-                                                                                                  "TEXT": "key"
-                                                                                                }
-                                                                                              }
-                                                                                            },
-                                                                                            "ARG2": {
-                                                                                              "block": {
-                                                                                                "type": "text",
-                                                                                                "fields": {
-                                                                                                  "TEXT": "care_provider"
-                                                                                                }
-                                                                                              }
-                                                                                            },
-                                                                                            "ARG3": {
-                                                                                              "block": {
-                                                                                                "type": "text",
-                                                                                                "fields": {
-                                                                                                  "TEXT": "text"
-                                                                                                }
-                                                                                              }
-                                                                                            },
-                                                                                            "ARG4": {
-                                                                                              "block": {
-                                                                                                "type": "text",
-                                                                                                "fields": {
-                                                                                                  "TEXT": "code"
-                                                                                                }
-                                                                                              }
-                                                                                            },
-                                                                                            "ARG5": {
-                                                                                              "block": {
-                                                                                                "type": "text",
-                                                                                                "fields": {
-                                                                                                  "TEXT": "http://snomed.info/sct/45991000052106"
-                                                                                                }
-                                                                                              }
-                                                                                            },
-                                                                                            "ARG6": {
-                                                                                              "block": {
-                                                                                                "type": "maps_create_empty"
-                                                                                              }
-                                                                                            }
-                                                                                          }
-                                                                                        }
-                                                                                      }
+                                                                                      "TEXT": "organisation_roles"
                                                                                     }
                                                                                   }
-                                                                                }
-                                                                              },
-                                                                              "next": {
-                                                                                "block": {
-                                                                                  "type": "cluster",
-                                                                                  "id": "l47|n^Jf|@h^T=l(i542",
-                                                                                  "extraState": {
-                                                                                    "extras": [],
-                                                                                    "attrs": [
-                                                                                      "items"
-                                                                                    ],
-                                                                                    "rmType": "CLUSTER",
-                                                                                    "prohibited": [],
-                                                                                    "slotCards": {
-                                                                                      "items": {
-                                                                                        "min": 1,
-                                                                                        "max": null
-                                                                                      }
-                                                                                    },
-                                                                                    "rmCards": {
-                                                                                      "items": {
-                                                                                        "min": 1,
-                                                                                        "max": null
-                                                                                      }
+                                                                                },
+                                                                                "ARG1": {
+                                                                                  "block": {
+                                                                                    "type": "text",
+                                                                                    "fields": {
+                                                                                      "TEXT": "key"
                                                                                     }
-                                                                                  },
-                                                                                  "fields": {
-                                                                                    "NAME": "Address",
-                                                                                    "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0005",
-                                                                                    "RM_TYPE": "CLUSTER",
-                                                                                    "MANDATORY": "1",
-                                                                                    "ARCHETYPE_NODE_ID": "at0005",
-                                                                                    "ARCHETYPE_CTX": "organisation"
-                                                                                  },
-                                                                                  "inputs": {
-                                                                                    "ATTR_items": {
-                                                                                      "block": {
-                                                                                        "type": "element",
-                                                                                        "id": "lzaT%DBO2)F,VA:g@*ew",
-                                                                                        "extraState": {
-                                                                                          "extras": [],
-                                                                                          "attrs": [],
-                                                                                          "rmType": "ELEMENT",
-                                                                                          "prohibited": [],
-                                                                                          "slotCards": {},
-                                                                                          "rmCards": {}
-                                                                                        },
-                                                                                        "fields": {
-                                                                                          "NAME": "items",
-                                                                                          "RM_TYPE": "ELEMENT",
-                                                                                          "VALUE_RM_TYPE": "DATA_VALUE",
-                                                                                          "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0005/items",
-                                                                                          "MANDATORY": "",
-                                                                                          "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0005/items",
-                                                                                          "ARCHETYPE_NODE_ID": "",
-                                                                                          "ARCHETYPE_CTX": "organisation"
-                                                                                        }
-                                                                                      }
+                                                                                  }
+                                                                                },
+                                                                                "ARG2": {
+                                                                                  "block": {
+                                                                                    "type": "text",
+                                                                                    "fields": {
+                                                                                      "TEXT": "care_provider"
                                                                                     }
-                                                                                  },
-                                                                                  "next": {
-                                                                                    "block": {
-                                                                                      "type": "cluster",
-                                                                                      "id": "lC@(a4?}z4nCKH+7P7tp",
-                                                                                      "extraState": {
-                                                                                        "extras": [],
-                                                                                        "attrs": [
-                                                                                          "items"
-                                                                                        ],
-                                                                                        "rmType": "CLUSTER",
-                                                                                        "prohibited": [],
-                                                                                        "slotCards": {
-                                                                                          "items": {
-                                                                                            "min": 1,
-                                                                                            "max": null
-                                                                                          }
-                                                                                        },
-                                                                                        "rmCards": {
-                                                                                          "items": {
-                                                                                            "min": 1,
-                                                                                            "max": null
-                                                                                          }
-                                                                                        }
-                                                                                      },
-                                                                                      "fields": {
-                                                                                        "NAME": "Electronic communication",
-                                                                                        "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0022",
-                                                                                        "RM_TYPE": "CLUSTER",
-                                                                                        "MANDATORY": "1",
-                                                                                        "ARCHETYPE_NODE_ID": "at0022",
-                                                                                        "ARCHETYPE_CTX": "organisation"
-                                                                                      },
-                                                                                      "inputs": {
-                                                                                        "ATTR_items": {
-                                                                                          "block": {
-                                                                                            "type": "element",
-                                                                                            "id": "H6/Qs{uwsGem8iaT@lNa",
-                                                                                            "extraState": {
-                                                                                              "extras": [],
-                                                                                              "attrs": [],
-                                                                                              "rmType": "ELEMENT",
-                                                                                              "prohibited": [],
-                                                                                              "slotCards": {},
-                                                                                              "rmCards": {}
-                                                                                            },
-                                                                                            "fields": {
-                                                                                              "NAME": "items",
-                                                                                              "RM_TYPE": "ELEMENT",
-                                                                                              "VALUE_RM_TYPE": "DATA_VALUE",
-                                                                                              "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0022/items",
-                                                                                              "MANDATORY": "",
-                                                                                              "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0022/items",
-                                                                                              "ARCHETYPE_NODE_ID": "",
-                                                                                              "ARCHETYPE_CTX": "organisation"
-                                                                                            }
-                                                                                          }
-                                                                                        }
-                                                                                      },
-                                                                                      "next": {
-                                                                                        "block": {
-                                                                                          "type": "cluster",
-                                                                                          "id": "kQPp^U0Ufv}t`Bfe^a=j",
-                                                                                          "extraState": {
-                                                                                            "extras": [],
-                                                                                            "attrs": [
-                                                                                              "items"
-                                                                                            ],
-                                                                                            "rmType": "CLUSTER",
-                                                                                            "prohibited": [],
-                                                                                            "slotCards": {
-                                                                                              "items": {
-                                                                                                "min": 1,
-                                                                                                "max": null
-                                                                                              }
-                                                                                            },
-                                                                                            "rmCards": {
-                                                                                              "items": {
-                                                                                                "min": 1,
-                                                                                                "max": null
-                                                                                              }
-                                                                                            }
-                                                                                          },
-                                                                                          "fields": {
-                                                                                            "NAME": "Contact person",
-                                                                                            "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0002",
-                                                                                            "RM_TYPE": "CLUSTER",
-                                                                                            "MANDATORY": "1",
-                                                                                            "ARCHETYPE_NODE_ID": "at0002",
-                                                                                            "ARCHETYPE_CTX": "organisation"
-                                                                                          },
-                                                                                          "inputs": {
-                                                                                            "ATTR_items": {
-                                                                                              "block": {
-                                                                                                "type": "element",
-                                                                                                "id": "jqAw15*?h`eC~:}?3K@P",
-                                                                                                "extraState": {
-                                                                                                  "extras": [],
-                                                                                                  "attrs": [],
-                                                                                                  "rmType": "ELEMENT",
-                                                                                                  "prohibited": [],
-                                                                                                  "slotCards": {},
-                                                                                                  "rmCards": {}
-                                                                                                },
-                                                                                                "fields": {
-                                                                                                  "NAME": "items",
-                                                                                                  "RM_TYPE": "ELEMENT",
-                                                                                                  "VALUE_RM_TYPE": "DATA_VALUE",
-                                                                                                  "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0002/items",
-                                                                                                  "MANDATORY": "",
-                                                                                                  "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0002/items",
-                                                                                                  "ARCHETYPE_NODE_ID": "",
-                                                                                                  "ARCHETYPE_CTX": "organisation"
-                                                                                                }
-                                                                                              }
-                                                                                            }
-                                                                                          },
-                                                                                          "next": {
-                                                                                            "block": {
-                                                                                              "type": "cluster",
-                                                                                              "id": "X{`t@_]jZV5vgMa2r-bI",
-                                                                                              "extraState": {
-                                                                                                "extras": [],
-                                                                                                "attrs": [
-                                                                                                  "items"
-                                                                                                ],
-                                                                                                "rmType": "CLUSTER",
-                                                                                                "prohibited": [],
-                                                                                                "slotCards": {
-                                                                                                  "items": {
-                                                                                                    "min": 1,
-                                                                                                    "max": null
-                                                                                                  }
-                                                                                                },
-                                                                                                "rmCards": {
-                                                                                                  "items": {
-                                                                                                    "min": 1,
-                                                                                                    "max": null
-                                                                                                  }
-                                                                                                }
-                                                                                              },
-                                                                                              "fields": {
-                                                                                                "NAME": "Parent organisation",
-                                                                                                "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0021",
-                                                                                                "RM_TYPE": "CLUSTER",
-                                                                                                "MANDATORY": "1",
-                                                                                                "ARCHETYPE_NODE_ID": "at0021",
-                                                                                                "ARCHETYPE_CTX": "organisation"
-                                                                                              },
-                                                                                              "inputs": {
-                                                                                                "ATTR_items": {
-                                                                                                  "block": {
-                                                                                                    "type": "element",
-                                                                                                    "id": "z-c?%wQ)GA}?Uj]Yvqz$",
-                                                                                                    "extraState": {
-                                                                                                      "extras": [],
-                                                                                                      "attrs": [],
-                                                                                                      "rmType": "ELEMENT",
-                                                                                                      "prohibited": [],
-                                                                                                      "slotCards": {},
-                                                                                                      "rmCards": {}
-                                                                                                    },
-                                                                                                    "fields": {
-                                                                                                      "NAME": "items",
-                                                                                                      "RM_TYPE": "ELEMENT",
-                                                                                                      "VALUE_RM_TYPE": "DATA_VALUE",
-                                                                                                      "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0021/items",
-                                                                                                      "MANDATORY": "",
-                                                                                                      "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0021/items",
-                                                                                                      "ARCHETYPE_NODE_ID": "",
-                                                                                                      "ARCHETYPE_CTX": "organisation"
-                                                                                                    }
-                                                                                                  }
-                                                                                                }
-                                                                                              },
-                                                                                              "next": {
-                                                                                                "block": {
-                                                                                                  "type": "cluster",
-                                                                                                  "id": "jvQr4lZqThJd#6PwCy,~",
-                                                                                                  "extraState": {
-                                                                                                    "extras": [],
-                                                                                                    "attrs": [
-                                                                                                      "items"
-                                                                                                    ],
-                                                                                                    "rmType": "CLUSTER",
-                                                                                                    "prohibited": [],
-                                                                                                    "slotCards": {
-                                                                                                      "items": {
-                                                                                                        "min": 1,
-                                                                                                        "max": null
-                                                                                                      }
-                                                                                                    },
-                                                                                                    "rmCards": {
-                                                                                                      "items": {
-                                                                                                        "min": 1,
-                                                                                                        "max": null
-                                                                                                      }
-                                                                                                    }
-                                                                                                  },
-                                                                                                  "fields": {
-                                                                                                    "NAME": "Additional details",
-                                                                                                    "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0017",
-                                                                                                    "RM_TYPE": "CLUSTER",
-                                                                                                    "MANDATORY": "1",
-                                                                                                    "ARCHETYPE_NODE_ID": "at0017",
-                                                                                                    "ARCHETYPE_CTX": "organisation"
-                                                                                                  },
-                                                                                                  "inputs": {
-                                                                                                    "ATTR_items": {
-                                                                                                      "block": {
-                                                                                                        "type": "element",
-                                                                                                        "id": "uYj1h9Nvnx^%ylb=3FhN",
-                                                                                                        "extraState": {
-                                                                                                          "extras": [],
-                                                                                                          "attrs": [],
-                                                                                                          "rmType": "ELEMENT",
-                                                                                                          "prohibited": [],
-                                                                                                          "slotCards": {},
-                                                                                                          "rmCards": {}
-                                                                                                        },
-                                                                                                        "fields": {
-                                                                                                          "NAME": "items",
-                                                                                                          "RM_TYPE": "ELEMENT",
-                                                                                                          "VALUE_RM_TYPE": "DATA_VALUE",
-                                                                                                          "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0017/items",
-                                                                                                          "MANDATORY": "",
-                                                                                                          "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0000/items/at0017/items",
-                                                                                                          "ARCHETYPE_NODE_ID": "",
-                                                                                                          "ARCHETYPE_CTX": "organisation"
-                                                                                                        }
-                                                                                                      }
-                                                                                                    }
-                                                                                                  }
-                                                                                                }
-                                                                                              }
-                                                                                            }
-                                                                                          }
-                                                                                        }
-                                                                                      }
+                                                                                  }
+                                                                                },
+                                                                                "ARG3": {
+                                                                                  "block": {
+                                                                                    "type": "text",
+                                                                                    "fields": {
+                                                                                      "TEXT": "text"
                                                                                     }
+                                                                                  }
+                                                                                },
+                                                                                "ARG4": {
+                                                                                  "block": {
+                                                                                    "type": "text",
+                                                                                    "fields": {
+                                                                                      "TEXT": "code"
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "ARG5": {
+                                                                                  "block": {
+                                                                                    "type": "text",
+                                                                                    "fields": {
+                                                                                      "TEXT": "http://snomed.info/sct/45991000052106"
+                                                                                    }
+                                                                                  }
+                                                                                },
+                                                                                "ARG6": {
+                                                                                  "block": {
+                                                                                    "type": "maps_create_empty"
                                                                                   }
                                                                                 }
                                                                               }
                                                                             }
                                                                           }
                                                                         }
-                                                                      }
-                                                                    }
-                                                                  }
-                                                                }
-                                                              }
-                                                            },
-                                                            "next": {
-                                                              "block": {
-                                                                "type": "cluster",
-                                                                "id": "iN3p/~wPpTkFi1!4N*zJ",
-                                                                "extraState": {
-                                                                  "extras": [],
-                                                                  "attrs": [
-                                                                    "items"
-                                                                  ],
-                                                                  "rmType": "CLUSTER",
-                                                                  "prohibited": [],
-                                                                  "slotCards": {
-                                                                    "items": {
-                                                                      "min": 1,
-                                                                      "max": null
-                                                                    }
-                                                                  },
-                                                                  "rmCards": {
-                                                                    "items": {
-                                                                      "min": 1,
-                                                                      "max": null
-                                                                    }
-                                                                  }
-                                                                },
-                                                                "fields": {
-                                                                  "NAME": "Additional details",
-                                                                  "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0017",
-                                                                  "RM_TYPE": "CLUSTER",
-                                                                  "MANDATORY": "1",
-                                                                  "ARCHETYPE_NODE_ID": "at0017",
-                                                                  "ARCHETYPE_CTX": "organisation"
-                                                                },
-                                                                "inputs": {
-                                                                  "ATTR_items": {
-                                                                    "block": {
-                                                                      "type": "element",
-                                                                      "id": "AEywl7P%uFKwW.}nev6-",
-                                                                      "extraState": {
-                                                                        "extras": [],
-                                                                        "attrs": [],
-                                                                        "rmType": "ELEMENT",
-                                                                        "prohibited": [],
-                                                                        "slotCards": {},
-                                                                        "rmCards": {}
-                                                                      },
-                                                                      "fields": {
-                                                                        "NAME": "items",
-                                                                        "RM_TYPE": "ELEMENT",
-                                                                        "VALUE_RM_TYPE": "DATA_VALUE",
-                                                                        "ELEMENT_SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0017/items",
-                                                                        "MANDATORY": "",
-                                                                        "SLOT_ID": "AdministreradMedicinskOnkologiskBehandlingPerSubstans//context/EVENT_CONTEXT/other_context/at0001/items/at0000/items/at0017/items",
-                                                                        "ARCHETYPE_NODE_ID": "",
-                                                                        "ARCHETYPE_CTX": "organisation"
                                                                       }
                                                                     }
                                                                   }

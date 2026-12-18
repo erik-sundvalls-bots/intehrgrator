@@ -564,6 +564,7 @@ function emitHbsLoopedNode(
   isRoot: boolean,
   parentArchetypeRef?: string,
   tagOverride?: string,
+  leadingComma = false,
 ): string {
   const tag = tagOverride ?? (isRoot ? "composition" : (node.rmAttribute ?? node.rmType.toLowerCase()));
   const loop = ctx.loops.find((l) => l.attachSlotId === node.slotId);
@@ -589,15 +590,38 @@ function emitHbsLoopedNode(
     const innerHasLoop = nodeHasLoop(node, innerCtx.loops);
     if (innerHasLoop) {
       const body = emitHbsLoopedNode(node, innerCtx, isXml, false, parentArchetypeRef, tag);
-      return isXml
-        ? `{{#eachLen ${colExpr}}}${body}{{/eachLen}}`
+      if (isXml) return `{{#eachLen ${colExpr}}}${body}{{/eachLen}}`;
+      return leadingComma
+        ? `{{#eachLen ${colExpr}}},${body}{{/eachLen}}`
         : `{{#eachLen ${colExpr}}}{{#if @index}},{{/if}}${body}{{/eachLen}}`;
     }
     const pure = emitHbsPureNode(node, innerCtx, parentArchetypeRef);
     if (!pure) return "";
-    return isXml
-      ? `{{#eachLen ${colExpr}}}{{rmToXmlFrag ${hbsStr(tag)} ${pure}}}{{/eachLen}}`
+    if (isXml) return `{{#eachLen ${colExpr}}}{{rmToXmlFrag ${hbsStr(tag)} ${pure}}}{{/eachLen}}`;
+    return leadingComma
+      ? `{{#eachLen ${colExpr}}}{{#if (nonEmpty ${pure})}},{{toJson ${pure}}}{{/if}}{{/eachLen}}`
       : `{{#eachLen ${colExpr}}}{{#if (nonEmpty ${pure})}}{{#if @index}},{{/if}}{{toJson ${pure}}}{{/if}}{{/eachLen}}`;
+  }
+
+  const inc = ctx.includes?.find((item) => item.slotId === node.slotId);
+  if (inc?.when && !inc.elseEmits) {
+    const cond = emitHbsAstExpr(parseExpression(inc.when), ctx);
+    const unwrappedCtx: HbsSkelCtx = {
+      ...ctx,
+      includes: ctx.includes?.filter((item) => item !== inc),
+    };
+    const body = emitHbsLoopedNode(
+      node,
+      unwrappedCtx,
+      isXml,
+      isRoot,
+      parentArchetypeRef,
+      tagOverride,
+      false,
+    );
+    if (!body) return "";
+    const prefix = !isXml && leadingComma ? "," : "";
+    return `{{#if (whenVal ${cond} true)}}${prefix}${body}{{/if}}`;
   }
 
   const locatableName = rmLocatableName(node);
@@ -650,10 +674,46 @@ function emitHbsLoopedNode(
   if (node.rmType === "ACTIVITY") {
     fields.push(`"action_archetype_id": ${hbsStr(node.fixedFields?.action_archetype_id ?? "/.*/")}`);
   }
+  const childHasInclude = (c: SkeletonNode) =>
+    Boolean(ctx.includes?.some((i) => i.slotId === c.slotId && i.when && !i.elseEmits));
+  const isDirectLoop = (c: SkeletonNode) =>
+    ctx.loops.some((l) => l.attachSlotId === c.slotId);
   for (const [attr, children] of grouped) {
     const listAttr = isListAttribute(node.rmType, attr);
     const hasChildLoop = children.some((c) => nodeHasLoop(c, ctx.loops));
-    if (hasChildLoop) {
+    if (hasChildLoop && listAttr) {
+      let hasGuaranteedPrev = false;
+      const out: string[] = [];
+      for (const c of children) {
+        if (nodeHasLoop(c, ctx.loops)) {
+          const dynamic = isDirectLoop(c) || childHasInclude(c);
+          if (dynamic) {
+            const chunk = emitHbsLoopedNode(c, ctx, false, false, childRef, attr, hasGuaranteedPrev);
+            if (!chunk) continue;
+            out.push(!hasGuaranteedPrev && out.length > 0 ? `,${chunk}` : chunk);
+          } else {
+            const chunk = emitHbsLoopedNode(c, ctx, false, false, childRef, attr, false);
+            if (!chunk) continue;
+            out.push(out.length > 0 ? `,${chunk}` : chunk);
+            hasGuaranteedPrev = true;
+          }
+        } else {
+          const pure = emitHbsPureNode(c, ctx, childRef);
+          if (!pure) continue;
+          if (hasGuaranteedPrev) {
+            out.push(`{{#if (nonEmpty ${pure})}},{{toJson ${pure}}}{{/if}}`);
+          } else if (childHasInclude(c)) {
+            const chunk = `{{#if (nonEmpty ${pure})}}{{toJson ${pure}}}{{/if}}`;
+            out.push(out.length > 0 ? `,${chunk}` : chunk);
+          } else {
+            out.push(`${out.length > 0 ? "," : ""}{{toJson ${pure}}}`);
+            hasGuaranteedPrev = true;
+          }
+        }
+      }
+      if (!out.length) continue;
+      fields.push(`${hbsStr(attr)}: [${out.join("")}]`);
+    } else if (hasChildLoop) {
       const rendered = children.map((c) => {
         if (nodeHasLoop(c, ctx.loops)) {
           return emitHbsLoopedNode(c, ctx, false, false, childRef, attr);
@@ -662,7 +722,7 @@ function emitHbsLoopedNode(
         return pure ? `{{toJson ${pure}}}` : "";
       }).filter(Boolean);
       if (!rendered.length) continue;
-      fields.push(listAttr ? `${hbsStr(attr)}: [${rendered.join(",")}]` : `${hbsStr(attr)}: ${rendered[0]!}`);
+      fields.push(`${hbsStr(attr)}: ${rendered[0]!}`);
     } else if (listAttr) {
       const pureItems = children
         .map((c) => emitHbsPureNode(c, ctx, childRef))

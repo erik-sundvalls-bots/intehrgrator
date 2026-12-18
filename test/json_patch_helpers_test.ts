@@ -161,7 +161,7 @@ Deno.test("json_patch_helpers: acceptAiSuggestion and rejectAiSuggestion work on
   const afterBulkAccept = acceptAiSuggestion(afterOneAccept, compId, { recursive: true });
   const idxBulk = indexDocument(afterBulkAccept);
   assertEquals(idxBulk.nodes.get(compId)?.counts.aiDraftLeaves, 0);
-  assertEquals(idxBulk.nodes.get(compId)?.counts.mappedLeaves, 13);
+  assertEquals(idxBulk.nodes.get(compId)?.counts.mappedLeaves, 59);
 
   // Reject one AI-draft leaf from original doc.
   const afterReject = rejectAiSuggestion(doc, aiLeaf.id);
