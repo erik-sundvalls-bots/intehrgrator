@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from "@std/assert";
 import { join } from "@std/path";
 import {
   HostEmbeddingGemmaProvider,
@@ -285,4 +290,86 @@ Deno.test("PWA service worker precaches semantic_worker.js and exempts SEMANTIC_
   assertStringIncludes(sw, '"./semantic_worker.js"');
   assertStringIncludes(sw, "key !== SEMANTIC_RUNTIME_CACHE");
   assertStringIncludes(sw, "https://cdn.jsdelivr.net/npm/@huggingface/transformers@");
+});
+
+Deno.test("EmbeddingGemma worker configures blob wasmPaths without wasmBinary suppression and forwards unhandled rejections", async () => {
+  const workerSrc = await Deno.readTextFile(
+    new URL("../src/core/semantic/embeddinggemma_worker.ts", import.meta.url),
+  );
+  const codeLines = workerSrc
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("//") && !line.trimStart().startsWith("*"));
+  assertEquals(
+    codeLines.some((line) => /\.wasmBinary\s*=/.test(line)),
+    false,
+    "must not set wasm.wasmBinary alongside wasmPaths (causes Transformers.js to skip locateFile on blob: module URLs)",
+  );
+  assertStringIncludes(workerSrc, "wasm.wasmPaths =");
+  assertStringIncludes(workerSrc, "wasm.initTimeout =");
+  assertStringIncludes(workerSrc, "progressPct: 45");
+  assertStringIncludes(workerSrc, "progressPct: 65");
+  assertStringIncludes(workerSrc, '"unhandledrejection"');
+  assertStringIncludes(workerSrc, "failAllInflight");
+});
+
+Deno.test("SemanticVectorIndex.preloadModel resets loading state on failure and succeeds on retry", async () => {
+  let loaded = false;
+  let shouldFail = true;
+  const listeners = new Set<(loaded: boolean) => void>();
+  const setLoaded = (next: boolean) => {
+    loaded = next;
+    for (const fn of listeners) fn(next);
+  };
+
+  const provider: EmbeddingProvider = {
+    modelId: "test/preload-error-retry",
+    dims: 4,
+    isLoaded: () => loaded,
+    onStateChange: (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    async preload(onProgress) {
+      onProgress?.({
+        phase: "loading_model",
+        progressPct: 20,
+        message: "Loading cached weights…",
+      });
+      await Promise.resolve();
+      if (shouldFail) {
+        throw new Error("Simulated worker WASM init failure");
+      }
+      setLoaded(true);
+      onProgress?.({
+        phase: "done",
+        progressPct: 100,
+        message: "Model ready",
+      });
+    },
+    embed(texts) {
+      return Promise.resolve(texts.map(() => Float32Array.from([1, 0, 0, 0])));
+    },
+    unload() {
+      setLoaded(false);
+    },
+  };
+
+  const index = new SemanticVectorIndex(provider, new MemoryEmbeddingCache(), 8);
+  const events: EmbeddingProgress[] = [];
+
+  await assertRejects(
+    () => index.preloadModel((p) => events.push(p)),
+    Error,
+    "Simulated worker WASM init failure",
+  );
+  assertEquals(index.getModelStatus(), "unloaded");
+  assertEquals(index.isModelLoading(), false);
+  assertEquals(index.isModelLoaded(), false);
+
+  shouldFail = false;
+  await index.preloadModel((p) => events.push(p));
+  assertEquals(index.getModelStatus(), "loaded");
+  assertEquals(index.isModelLoading(), false);
+  assertEquals(index.isModelLoaded(), true);
+  assert(events.some((e) => e.phase === "done" && e.progressPct === 100));
 });

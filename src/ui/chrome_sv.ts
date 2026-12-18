@@ -11,6 +11,7 @@ export const sv: ChromeMessages = {
   localSearchModelLoaded: "Laddad",
   localSearchModelLoadedStatus: "Lokal sökmodell laddad (EmbeddingGemma redo)",
   localSearchModelLoadFailed: "Kunde inte ladda lokal sökmodell: {error}",
+  localSearchModelError: "Misslyckades",
   menuAiUnloadLocalModel: "Ladda ur lokal sökmodell (frigör minne)",
   menuAiUnloadLocalModelTitle:
     "Ladda ur den lokala EmbeddingGemma-sökmodellen från RAM/VRAM (cachade filer finns kvar på disk)",

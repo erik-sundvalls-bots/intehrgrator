@@ -17,6 +17,7 @@ export const en = {
   localSearchModelLoaded: "Loaded",
   localSearchModelLoadedStatus: "Local search model loaded (EmbeddingGemma ready)",
   localSearchModelLoadFailed: "Could not load local search model: {error}",
+  localSearchModelError: "Failed",
   menuAiUnloadLocalModel: "Unload local search model (free memory)",
   menuAiUnloadLocalModelTitle:
     "Unload the local EmbeddingGemma search model from RAM/VRAM (cached files stay on disk)",

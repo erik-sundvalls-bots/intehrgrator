@@ -20,6 +20,7 @@ export const ca: ChromeMessages = {
   localSearchModelLoaded: "Carregat",
   localSearchModelLoadedStatus: "Model de cerca local carregat (EmbeddingGemma llest)",
   localSearchModelLoadFailed: "No s'ha pogut carregar el model de cerca local: {error}",
+  localSearchModelError: "Error",
   menuAiUnloadLocalModel: "Descarrega el model de cerca local (allibera memòria)",
   menuAiUnloadLocalModelTitle:
     "Descarrega el model local EmbeddingGemma de la RAM/VRAM (els fitxers en memòria cau es mantenen)",
