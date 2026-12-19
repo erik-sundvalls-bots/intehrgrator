@@ -36,6 +36,7 @@ import {
 import {
   createReadonlyEditor,
   detectEditorLanguage,
+  type EditorLanguage,
   languageForExportTarget,
   scrollEditorToLine,
   setEditorDoc,
@@ -644,7 +645,20 @@ const testDownloadBtn = wireEditorActionToolbar({
   toolbar: document.getElementById("test-output-toolbar")!,
   view: testOutputEditor,
   copyText: copyAllToClipboard,
-  onDownload: () => controller.exportTestOutput(),
+  onDownload: () => {
+    if (testCodeFormat === "raw") {
+      controller.exportTestOutput();
+      return;
+    }
+    if (!lastZipehrRender?.applicable || !lastZipehrRender.available) return;
+    const s = controller.getState();
+    const baseName = (s.templateId || "composition").replace(/[^A-Za-z0-9_.-]+/g, "_");
+    void host.downloadText(
+      `${baseName}.${lastZipehrRender.extension}`,
+      lastZipehrRender.code,
+      lastZipehrRender.mime,
+    );
+  },
   locale: detectLocale,
   i18n: {
     searchTitle: "searchTestTitle",
@@ -658,159 +672,190 @@ const testDownloadBtn = wireEditorActionToolbar({
 
 const testOutputEl = document.getElementById("test-output")!;
 const testOutputViewSwitchEl = document.getElementById("test-output-view-switch");
-const btnTestViewRaw = document.getElementById("btn-test-view-raw") as HTMLButtonElement | null;
-const btnTestViewZipehr = document.getElementById("btn-test-view-zipehr") as HTMLButtonElement | null;
+const btnTestViewCode = document.getElementById("btn-test-view-code") as HTMLButtonElement | null;
+const btnTestViewDocument = document.getElementById("btn-test-view-document") as HTMLButtonElement | null;
+const testOutputFormatBarEl = document.getElementById("test-output-format-bar");
+const testCodeFormatEl = document.getElementById("test-code-format") as HTMLSelectElement | null;
 const testOutputZipehrEl = document.getElementById("test-output-zipehr");
 const testZipehrVariantEl = document.getElementById("test-zipehr-variant") as HTMLSelectElement | null;
 const testZipehrCssEl = document.getElementById("test-zipehr-css") as HTMLSelectElement | null;
-const btnZipehrDoc = document.getElementById("btn-zipehr-doc") as HTMLButtonElement | null;
-const btnZipehrCode = document.getElementById("btn-zipehr-code") as HTMLButtonElement | null;
-const btnCopyZipehr = document.getElementById("btn-copy-zipehr") as HTMLButtonElement | null;
-const btnDownloadZipehr = document.getElementById("btn-download-zipehr") as HTMLButtonElement | null;
 const testZipehrStatsEl = document.getElementById("test-zipehr-stats");
 const testZipehrDocEl = document.getElementById("test-zipehr-document") as HTMLIFrameElement | null;
-const testZipehrCodeEl = document.getElementById("test-zipehr-code");
 const testZipehrEmptyEl = document.getElementById("test-zipehr-empty");
 
-let testOutputView: "raw" | "zipehr" = "raw";
-let zipehrVariant: ZipehrVariant = ZIP_DEFAULT_VARIANT;
+let testOutputView: "code" | "document" = "code";
+let testCodeFormat: "raw" | ZipehrVariant = "raw";
+let zipehrDocVariant: ZipehrVariant = ZIP_DEFAULT_VARIANT;
 let zipehrCss: ZipehrStylesheetChoice = ZIP_QUIET_CSS;
-let zipehrSubView: "document" | "code" = "document";
+let lastRawTestOutputText = "// Test Run output";
 let lastZipehrRender: ZipehrTestRunRender | null = null;
 let zipehrRenderSeq = 0;
 
-function syncZipehrSubViewButtons(): void {
-  const docEnabled = lastZipehrRender?.applicable && lastZipehrRender.available
-    ? lastZipehrRender.isMarkup
-    : true;
-  if (btnZipehrDoc) {
-    btnZipehrDoc.disabled = !docEnabled;
-    const active = docEnabled && zipehrSubView === "document";
-    btnZipehrDoc.classList.toggle("active", active);
-    btnZipehrDoc.setAttribute("aria-pressed", active ? "true" : "false");
+function isMarkupZipehrVariant(variant: ZipehrVariant): boolean {
+  return variant.startsWith("zipehr.html5.") || variant === "zipehr.xhtml";
+}
+
+function editorLanguageForZipehrVariant(variant: ZipehrVariant): EditorLanguage {
+  if (variant.startsWith("zipehr.html5.")) return "html";
+  if (variant === "zipehr.xhtml") return "xml";
+  if (variant === "zipehr.json") return "json";
+  return "none";
+}
+
+function syncTestOutputChrome(): void {
+  const isDoc = testOutputView === "document";
+  if (btnTestViewCode) {
+    btnTestViewCode.classList.toggle("active", !isDoc);
+    btnTestViewCode.setAttribute("aria-pressed", !isDoc ? "true" : "false");
   }
-  if (btnZipehrCode) {
-    const active = !docEnabled || zipehrSubView === "code";
-    btnZipehrCode.classList.toggle("active", active);
-    btnZipehrCode.setAttribute("aria-pressed", active ? "true" : "false");
+  if (btnTestViewDocument) {
+    btnTestViewDocument.classList.toggle("active", isDoc);
+    btnTestViewDocument.setAttribute("aria-pressed", isDoc ? "true" : "false");
+  }
+  if (testCodeFormatEl) {
+    testCodeFormatEl.hidden = isDoc;
+    testCodeFormatEl.value = testCodeFormat;
+  }
+  if (testZipehrVariantEl) {
+    testZipehrVariantEl.hidden = !isDoc;
+    testZipehrVariantEl.value = zipehrDocVariant;
   }
   if (testZipehrCssEl) {
-    const isHtml5 = zipehrVariant.startsWith("zipehr.html5.") || zipehrVariant === "zipehr.xhtml";
-    testZipehrCssEl.disabled = !isHtml5;
+    testZipehrCssEl.hidden = !isDoc;
+    testZipehrCssEl.disabled = !isMarkupZipehrVariant(zipehrDocVariant);
   }
 }
 
-function setTestOutputView(view: "raw" | "zipehr"): void {
-  testOutputView = view;
-  if (btnTestViewRaw) {
-    btnTestViewRaw.classList.toggle("active", view === "raw");
-    btnTestViewRaw.setAttribute("aria-pressed", view === "raw" ? "true" : "false");
+function showRawCodeInTestOutput(s: ReturnType<WorkbenchController["getState"]>): void {
+  zipehrRenderSeq++;
+  lastZipehrRender = null;
+  if (testOutputZipehrEl) testOutputZipehrEl.hidden = true;
+  if (testZipehrEmptyEl) testZipehrEmptyEl.hidden = true;
+  if (testZipehrDocEl) {
+    testZipehrDocEl.hidden = true;
+    testZipehrDocEl.removeAttribute("srcdoc");
   }
-  if (btnTestViewZipehr) {
-    btnTestViewZipehr.classList.toggle("active", view === "zipehr");
-    btnTestViewZipehr.setAttribute("aria-pressed", view === "zipehr" ? "true" : "false");
+  if (testZipehrStatsEl) testZipehrStatsEl.textContent = "";
+  testOutputEl.hidden = false;
+  setEditorDoc(
+    testOutputEditor,
+    lastRawTestOutputText,
+    detectEditorLanguage(lastRawTestOutputText),
+  );
+  if (testDownloadBtn) {
+    testDownloadBtn.disabled = s.testResult?.output === undefined && !s.testResult?.error;
   }
-  testOutputEl.hidden = view !== "raw";
-  if (testOutputZipehrEl) testOutputZipehrEl.hidden = view !== "zipehr";
-  if (view === "raw") {
-    testOutputEditor.requestMeasure();
-  } else {
-    void refreshZipehrTestOutput(controller.getState());
-  }
+  testOutputEditor.requestMeasure();
 }
 
-async function refreshZipehrTestOutput(
+function showZipehrEmpty(message: string, hideCodeEditor: boolean): void {
+  if (hideCodeEditor) testOutputEl.hidden = true;
+  if (testOutputZipehrEl) testOutputZipehrEl.hidden = false;
+  if (testZipehrDocEl) {
+    testZipehrDocEl.hidden = true;
+    testZipehrDocEl.removeAttribute("srcdoc");
+  }
+  if (testZipehrEmptyEl) {
+    testZipehrEmptyEl.hidden = false;
+    testZipehrEmptyEl.textContent = message;
+  }
+  if (testZipehrStatsEl) testZipehrStatsEl.textContent = "";
+}
+
+function refreshTestOutputDisplay(
+  s: ReturnType<WorkbenchController["getState"]>,
+): void {
+  syncTestOutputChrome();
+  if (testOutputView === "code" && testCodeFormat === "raw") {
+    showRawCodeInTestOutput(s);
+    return;
+  }
+  void renderZipehrIntoTestOutput(s);
+}
+
+async function renderZipehrIntoTestOutput(
   s: ReturnType<WorkbenchController["getState"]>,
 ): Promise<void> {
-  if (!testOutputZipehrEl || testOutputView !== "zipehr") return;
+  const isDoc = testOutputView === "document";
+  const variant = isDoc ? zipehrDocVariant : testCodeFormat;
+  if (variant === "raw") return;
   const seq = ++zipehrRenderSeq;
+  if (isDoc) {
+    testOutputEl.hidden = true;
+    if (testOutputZipehrEl) testOutputZipehrEl.hidden = false;
+  }
   const rendered = await renderTestOutputAsZipehr(s.testResult?.output, s.target, {
-    variant: zipehrVariant,
+    variant,
     stylesheet: zipehrCss,
     flatDialect: s.settings.openEhrFlatDialect,
   });
   if (seq !== zipehrRenderSeq) return;
   lastZipehrRender = rendered;
-  syncZipehrSubViewButtons();
 
   if (!rendered.applicable || !rendered.available) {
-    if (testZipehrDocEl) {
-      testZipehrDocEl.hidden = true;
-      testZipehrDocEl.removeAttribute("srcdoc");
-    }
-    if (testZipehrCodeEl) testZipehrCodeEl.hidden = true;
-    if (testZipehrEmptyEl) {
-      testZipehrEmptyEl.hidden = false;
-      testZipehrEmptyEl.textContent = rendered.applicable
-        ? (rendered.reason || uiChrome().zipehrUnavailable)
-        : uiChrome().zipehrUnavailable;
-    }
-    if (testZipehrStatsEl) testZipehrStatsEl.textContent = "";
-    if (btnCopyZipehr) btnCopyZipehr.disabled = true;
-    if (btnDownloadZipehr) btnDownloadZipehr.disabled = true;
+    const reason = rendered.applicable
+      ? (rendered.reason || uiChrome().zipehrUnavailable)
+      : uiChrome().zipehrUnavailable;
+    showZipehrEmpty(reason, true);
+    if (!isDoc && testDownloadBtn) testDownloadBtn.disabled = true;
     return;
   }
 
   if (testZipehrEmptyEl) testZipehrEmptyEl.hidden = true;
-  if (btnCopyZipehr) btnCopyZipehr.disabled = false;
-  if (btnDownloadZipehr) btnDownloadZipehr.disabled = false;
   if (testZipehrStatsEl) {
     const pct = Math.round((rendered.charCount / Math.max(1, rendered.rawCharCount)) * 100);
     testZipehrStatsEl.textContent = `${rendered.charCount.toLocaleString()} chars (${pct}%)`;
   }
 
-  if (rendered.isMarkup && zipehrSubView === "document") {
-    if (testZipehrCodeEl) testZipehrCodeEl.hidden = true;
+  if (isDoc) {
+    testOutputEl.hidden = true;
+    if (testOutputZipehrEl) testOutputZipehrEl.hidden = false;
     if (testZipehrDocEl) {
       // Modern Web Guidance security: never combine allow-scripts + allow-same-origin.
       testZipehrDocEl.setAttribute("sandbox", rendered.usesQuietScript ? "allow-scripts" : "");
       testZipehrDocEl.srcdoc = rendered.previewHtml;
       testZipehrDocEl.hidden = false;
     }
-  } else {
-    if (testZipehrDocEl) testZipehrDocEl.hidden = true;
-    if (testZipehrCodeEl) {
-      testZipehrCodeEl.textContent = rendered.code;
-      testZipehrCodeEl.hidden = false;
-    }
+    return;
   }
+
+  if (testOutputZipehrEl) testOutputZipehrEl.hidden = true;
+  if (testZipehrDocEl) {
+    testZipehrDocEl.hidden = true;
+    testZipehrDocEl.removeAttribute("srcdoc");
+  }
+  testOutputEl.hidden = false;
+  setEditorDoc(
+    testOutputEditor,
+    rendered.code,
+    editorLanguageForZipehrVariant(rendered.variant),
+  );
+  if (testDownloadBtn) testDownloadBtn.disabled = false;
+  testOutputEditor.requestMeasure();
 }
 
-btnTestViewRaw?.addEventListener("click", () => setTestOutputView("raw"));
-btnTestViewZipehr?.addEventListener("click", () => setTestOutputView("zipehr"));
+function setTestOutputView(view: "code" | "document"): void {
+  testOutputView = view;
+  refreshTestOutputDisplay(controller.getState());
+}
+
+btnTestViewCode?.addEventListener("click", () => setTestOutputView("code"));
+btnTestViewDocument?.addEventListener("click", () => setTestOutputView("document"));
+testCodeFormatEl?.addEventListener("change", () => {
+  const next = testCodeFormatEl.value as "raw" | ZipehrVariant;
+  testCodeFormat = next;
+  if (next !== "raw" && isMarkupZipehrVariant(next)) {
+    zipehrDocVariant = next;
+  }
+  refreshTestOutputDisplay(controller.getState());
+});
 testZipehrVariantEl?.addEventListener("change", () => {
-  zipehrVariant = testZipehrVariantEl.value as ZipehrVariant;
-  syncZipehrSubViewButtons();
-  void refreshZipehrTestOutput(controller.getState());
+  zipehrDocVariant = testZipehrVariantEl.value as ZipehrVariant;
+  refreshTestOutputDisplay(controller.getState());
 });
 testZipehrCssEl?.addEventListener("change", () => {
   zipehrCss = testZipehrCssEl.value as ZipehrStylesheetChoice;
-  void refreshZipehrTestOutput(controller.getState());
-});
-btnZipehrDoc?.addEventListener("click", () => {
-  zipehrSubView = "document";
-  syncZipehrSubViewButtons();
-  void refreshZipehrTestOutput(controller.getState());
-});
-btnZipehrCode?.addEventListener("click", () => {
-  zipehrSubView = "code";
-  syncZipehrSubViewButtons();
-  void refreshZipehrTestOutput(controller.getState());
-});
-btnCopyZipehr?.addEventListener("click", () => {
-  if (lastZipehrRender?.applicable && lastZipehrRender.available) {
-    void copyAllToClipboard(lastZipehrRender.code);
-  }
-});
-btnDownloadZipehr?.addEventListener("click", () => {
-  if (!lastZipehrRender?.applicable || !lastZipehrRender.available) return;
-  const s = controller.getState();
-  const baseName = (s.templateId || "composition").replace(/[^A-Za-z0-9_.-]+/g, "_");
-  const isDocDownload = lastZipehrRender.isMarkup && zipehrSubView === "document";
-  const content = isDocDownload ? lastZipehrRender.previewHtml : lastZipehrRender.code;
-  const ext = isDocDownload ? "html" : lastZipehrRender.extension;
-  const mime = isDocDownload ? "text/html" : lastZipehrRender.mime;
-  void host.downloadText(`${baseName}.${ext}`, content, mime);
+  refreshTestOutputDisplay(controller.getState());
 });
 
 wireEditorActionToolbar({
@@ -5721,7 +5766,7 @@ function initOutputTabs(): void {
     const name = (event as CustomEvent<{ name?: string }>).detail?.name;
     if (isOutputTabId(name)) writeStoredOutputTab(name);
     if (name === "script") exportEditor.requestMeasure();
-    if (name === "test") testOutputEditor.requestMeasure();
+    if (name === "test" && testOutputView === "code") testOutputEditor.requestMeasure();
   });
 }
 
@@ -7592,25 +7637,24 @@ function finishCanvas(s: ReturnType<WorkbenchController["getState"]>): void {
   const generated = afterCanvas.generatedCode || "// Generated Export";
   setEditorDoc(exportEditor, generated, languageForExportTarget(s.settings.exportTarget, generated));
   const testOutput = afterCanvas.testResult?.output;
-  const testOutputText = testOutput !== undefined
+  lastRawTestOutputText = testOutput !== undefined
     ? formatTestOutput(testOutput)
     : "// Test Run output";
-  setEditorDoc(testOutputEditor, testOutputText, detectEditorLanguage(testOutputText));
 
   const isOpenEhrTarget = (afterCanvas.target?.format ?? afterCanvas.model.targetFormat) === "openehr-template";
   if (testOutputViewSwitchEl) testOutputViewSwitchEl.hidden = !isOpenEhrTarget;
-  if (!isOpenEhrTarget && testOutputView !== "raw") {
-    setTestOutputView("raw");
-  } else if (isOpenEhrTarget && testOutputView === "zipehr") {
-    void refreshZipehrTestOutput(afterCanvas);
+  if (testOutputFormatBarEl) testOutputFormatBarEl.hidden = !isOpenEhrTarget;
+  if (!isOpenEhrTarget) {
+    testOutputView = "code";
+    testCodeFormat = "raw";
   }
+  refreshTestOutputDisplay(afterCanvas);
 
   exportTargetSelect.value = s.settings.exportTarget;
   const exportBtn = exportDownloadBtn;
   if (exportBtn) exportBtn.disabled = s.settings.exportTarget === "preview";
-  const testDownload = testDownloadBtn;
-  if (testDownload) {
-    testDownload.disabled = afterCanvas.testResult?.output === undefined &&
+  if (testDownloadBtn && testCodeFormat === "raw") {
+    testDownloadBtn.disabled = afterCanvas.testResult?.output === undefined &&
       !afterCanvas.testResult?.error;
   }
   const autoplayBtn = document.getElementById("btn-autoplay") as HTMLButtonElement;
@@ -7759,7 +7803,10 @@ function renderTestOutputValidation(s: ReturnType<WorkbenchController["getState"
       item.classList.add("example-validation-item--clickable");
       item.dataset.line = String(entry.line);
       item.addEventListener("click", () => {
-        if (testOutputView !== "raw") setTestOutputView("raw");
+        if (testOutputView !== "code" || testCodeFormat !== "raw") {
+          testCodeFormat = "raw";
+          setTestOutputView("code");
+        }
         scrollEditorToLine(testOutputEditor, entry.line!);
       });
     }
