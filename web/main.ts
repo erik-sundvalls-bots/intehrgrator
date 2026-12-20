@@ -310,6 +310,7 @@ import {
   SLICE_NODE_THRESHOLD,
   type SliceHandle,
   TREEMAP_AUTO_THRESHOLD,
+  parseSyntheticFieldId,
 } from "../src/core/slice_engine.ts";
 import {
   buildBreadcrumbTrail,
@@ -3085,7 +3086,7 @@ function openNodeInScopedBlockly(
     relabelWorkspaceFromSkeleton(workspace, s.skeleton);
     // Ensure the clicked target block (e.g. an empty `state`/`protocol` container
     // collapsed by `collapseUnmappedOptionalClusters`) and its ancestors are visible.
-    const panIdInit = nodeId.includes("::") ? nodeId.slice(0, nodeId.indexOf("::")) : nodeId;
+    const panIdInit = workspace.getBlockById(nodeId) ? nodeId : parseSyntheticFieldId(nodeId)?.parentId ?? nodeId;
     const initTarget = workspace.getBlockById(panIdInit) ?? workspace.getBlockById(targetId);
     for (let b = initTarget; b; b = b.getParent()) {
       if (b.isCollapsed()) b.setCollapsed(false);
@@ -3093,7 +3094,7 @@ function openNodeInScopedBlockly(
   });
   refreshAiReviewMarkers(workspace);
   Blockly.svgResize(workspace);
-  const panId = nodeId.includes("::") ? nodeId.slice(0, nodeId.indexOf("::")) : nodeId;
+  const panId = workspace.getBlockById(nodeId) ? nodeId : parseSyntheticFieldId(nodeId)?.parentId ?? nodeId;
   const targetBlock = workspace.getBlockById(panId) ?? workspace.getBlockById(targetId);
   if (targetBlock) {
     selectedBlockId = targetBlock.id;
@@ -3473,7 +3474,7 @@ function initTreemapUi(): void {
       treemapPopover?.close();
       treemapSelectedBlockId = datum.id;
       const items: TreemapContextMenuItem[] = [];
-      const isSynthetic = datum.id.includes("::");
+      const isSynthetic = Boolean(parseSyntheticFieldId(datum.id, canonicalBlocklyState));
       const rootId = canonicalDocIndex?.primaryRootId ?? canonicalDocIndex?.compositionId;
       const isRoot = datum.id === rootId || datum.rmType === "COMPOSITION";
       const isValueLeaf = datum.isLeaf && !datum.isEmptyContainer && !datum.isControlFlow;
