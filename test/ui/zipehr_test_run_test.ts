@@ -1,5 +1,6 @@
 /**
- * Browser UI test (#372): Raw | Compact (ZipEHR) view switch for openEHR Conversion Test Runs.
+ * Browser UI test (#372): unified Code | Document view switch with GitHub Octicons,
+ * CodeMirror format selector (Raw + ZipEHR) with corner overlay, and clean Document iframe.
  */
 import { assert, assertEquals, assertFalse, assertStringIncludes } from "@std/assert";
 import { chromium } from "npm:playwright@1.51.0";
@@ -16,7 +17,7 @@ import {
 } from "./helpers.ts";
 
 Deno.test({
-  name: "UI (#372): openEHR Conversion Test Run supports Raw | Compact (ZipEHR) view switch",
+  name: "UI (#372): openEHR Conversion Test Run supports unified Code | Document view switch",
   sanitizeResources: false,
   sanitizeOps: false,
   async fn() {
@@ -41,27 +42,80 @@ Deno.test({
 
       await runTestAndWait(page);
 
-      // Default view must stay Raw so existing workflows and tests remain unchanged.
+      // Default view must stay Code (Raw) with GitHub-style SVG icons and standard corner overlay.
       const viewSwitch = page.locator("#test-output-view-switch");
       await viewSwitch.waitFor({ state: "visible", timeout: 5_000 });
-      assertEquals(await page.locator("#btn-test-view-raw").getAttribute("aria-pressed"), "true");
-      assertEquals(await page.locator("#btn-test-view-zipehr").getAttribute("aria-pressed"), "false");
+      const codeBtn = page.locator("#btn-test-view-code");
+      const docBtn = page.locator("#btn-test-view-document");
+      assertEquals(await codeBtn.getAttribute("aria-pressed"), "true");
+      assertEquals(await docBtn.getAttribute("aria-pressed"), "false");
+      assertEquals((await codeBtn.innerText()).trim(), "Code");
+      assertEquals((await docBtn.innerText()).trim(), "Document");
+      assertEquals(await codeBtn.locator("svg").count(), 1);
+      assertEquals(await docBtn.locator("svg").count(), 1);
+
+      // Removed inner sub-switch and chrome clipboard/download buttons must not exist.
+      assertEquals(await page.locator("#btn-copy-zipehr").count(), 0);
+      assertEquals(await page.locator("#btn-download-zipehr").count(), 0);
+      assertEquals(await page.locator("#btn-zipehr-doc").count(), 0);
+      assertEquals(await page.locator("#btn-zipehr-code").count(), 0);
+      assertEquals(await page.locator("#test-zipehr-code").count(), 0);
+
+      await page.locator("#test-output-format-bar").waitFor({ state: "visible", timeout: 5_000 });
+      assertEquals(await page.locator("#test-code-format").isVisible(), true);
+      assertEquals(await page.locator("#test-code-format").inputValue(), "raw");
+      assertEquals(await page.locator("#test-zipehr-variant").isVisible(), false);
+      assertEquals(await page.locator("#test-zipehr-css").isVisible(), false);
       assertEquals(await page.locator("#test-output").isVisible(), true);
       assertEquals(await page.locator("#test-output-zipehr").isVisible(), false);
+      assertEquals(
+        await page.locator("#test-output .cm-editor > #test-output-toolbar").count(),
+        1,
+      );
 
-      // Switch to Compact (ZipEHR) view: defaults to zipehr.html5.short + Quiet (structure in tooltip) + Document.
-      await page.click("#btn-test-view-zipehr");
+      // Select zipehr.html5.short in Code view: renders inside CodeMirror with the corner overlay.
+      await page.selectOption("#test-code-format", "zipehr.html5.short");
+      await page.waitForFunction(() => {
+        const text = document.querySelector("#test-output .cm-content")?.textContent ?? "";
+        return text.includes("<o-");
+      }, undefined, { timeout: 10_000 });
+      assertEquals(await page.locator("#test-output").isVisible(), true);
+      assertEquals(await page.locator("#test-output-zipehr").isVisible(), false);
+      assertEquals(
+        await page.locator("#test-output .cm-editor > #test-output-toolbar").isVisible(),
+        true,
+      );
+      const htmlShortCode = await page.locator("#test-output .cm-content").innerText();
+      assertStringIncludes(htmlShortCode, "<o-");
+
+      // Select zipehr.json in Code view: renders valid ZipEHR JSON inside CodeMirror.
+      await page.selectOption("#test-code-format", "zipehr.json");
+      await page.waitForFunction(() => {
+        const text = document.querySelector("#test-output .cm-content")?.textContent?.trim() ?? "";
+        return text.startsWith("{") && !text.includes("archetype_node_id");
+      }, undefined, { timeout: 10_000 });
+      const jsonCode = await page.locator("#test-output .cm-content").innerText();
+      const parsedZipJson = JSON.parse(jsonCode) as Record<string, unknown>;
+      assert(parsedZipJson && typeof parsedZipJson === "object");
+
+      // Switch to Document view: defaults to zipehr.html5.short + Quiet (structure in tooltip), no overlay.
+      await page.click("#btn-test-view-document");
       await page.locator("#test-output-zipehr").waitFor({ state: "visible", timeout: 10_000 });
       assertEquals(await page.locator("#test-output").isVisible(), false);
-      assertEquals(await page.locator("#btn-test-view-zipehr").getAttribute("aria-pressed"), "true");
-      assertEquals(await page.locator("#btn-test-view-raw").getAttribute("aria-pressed"), "false");
-
+      assertEquals(await docBtn.getAttribute("aria-pressed"), "true");
+      assertEquals(await codeBtn.getAttribute("aria-pressed"), "false");
+      assertEquals(await page.locator("#test-code-format").isVisible(), false);
+      assertEquals(await page.locator("#test-zipehr-variant").isVisible(), true);
+      assertEquals(await page.locator("#test-zipehr-css").isVisible(), true);
       assertEquals(await page.locator("#test-zipehr-variant").inputValue(), "zipehr.html5.short");
       assertEquals(
         await page.locator("#test-zipehr-css").inputValue(),
         "zipehr-html5-quiet-structure.css",
       );
-      assertEquals(await page.locator("#btn-zipehr-doc").getAttribute("aria-pressed"), "true");
+      assertEquals(
+        await page.locator("#test-output-zipehr .editor-action-toolbar").count(),
+        0,
+      );
 
       const docFrame = page.locator("#test-zipehr-document");
       await docFrame.waitFor({ state: "visible", timeout: 10_000 });
@@ -73,42 +127,24 @@ Deno.test({
       assertStringIncludes(quietSrcdoc, "<o-");
       assertStringIncludes(quietSrcdoc, "<script");
 
-      // Switch to Code view and verify custom elements in serialized source.
-      await page.click("#btn-zipehr-code");
-      await page.locator("#test-zipehr-code").waitFor({ state: "visible", timeout: 5_000 });
-      assertEquals(await page.locator("#btn-zipehr-code").getAttribute("aria-pressed"), "true");
-      assertEquals(await docFrame.isVisible(), false);
-      const htmlShortCode = await page.locator("#test-zipehr-code").innerText();
-      assertStringIncludes(htmlShortCode, "<o-");
-
-      // Switch variant to zipehr.json and verify JSON output renders cleanly.
-      await page.selectOption("#test-zipehr-variant", "zipehr.json");
-      await page.waitForFunction(() => {
-        const pre = document.getElementById("test-zipehr-code");
-        return Boolean(pre && !pre.hasAttribute("hidden") && pre.textContent?.trim().startsWith("{"));
-      }, undefined, { timeout: 5_000 });
-      const jsonCode = await page.locator("#test-zipehr-code").innerText();
-      const parsedZipJson = JSON.parse(jsonCode) as Record<string, unknown>;
-      assert(parsedZipJson && typeof parsedZipJson === "object");
-
-      // Switch back to zipehr.html5.short with "default" stylesheet and Document preview:
-      // sandbox must drop allow-scripts when quiet tooltips script is off.
-      await page.selectOption("#test-zipehr-variant", "zipehr.html5.short");
+      // Switch stylesheet to "default": sandbox must drop allow-scripts when quiet tooltips script is off.
       await page.selectOption("#test-zipehr-css", "default");
-      await page.click("#btn-zipehr-doc");
-      await docFrame.waitFor({ state: "visible", timeout: 5_000 });
       await page.waitForFunction(() => {
         const iframe = document.getElementById("test-zipehr-document");
         return iframe?.getAttribute("sandbox") === "";
       }, undefined, { timeout: 5_000 });
-      const defaultSandbox = await docFrame.getAttribute("sandbox");
-      assertEquals(defaultSandbox, "");
+      assertEquals(await docFrame.getAttribute("sandbox"), "");
 
-      // Switch back to Raw view.
-      await page.click("#btn-test-view-raw");
+      // Switch back to Code view and choose Raw format.
+      await page.click("#btn-test-view-code");
       await page.locator("#test-output").waitFor({ state: "visible", timeout: 5_000 });
       assertEquals(await page.locator("#test-output-zipehr").isVisible(), false);
-      assertEquals(await page.locator("#btn-test-view-raw").getAttribute("aria-pressed"), "true");
+      assertEquals(await codeBtn.getAttribute("aria-pressed"), "true");
+      await page.selectOption("#test-code-format", "raw");
+      await page.waitForFunction(() => {
+        const text = document.querySelector("#test-output .cm-content")?.textContent?.trim() ?? "";
+        return text.startsWith("{") && text.includes("archetype_node_id");
+      }, undefined, { timeout: 10_000 });
     } finally {
       await browser.close();
     }
