@@ -213,7 +213,7 @@ function resolveWritableSlot(
   inputName: string;
   returnType: "string" | "number" | "boolean";
 } {
-  const synth = parseSyntheticFieldId(targetBlockId);
+  const synth = parseSyntheticFieldId(targetBlockId, docJson);
   if (synth) {
     const { doc, block } = cloneAndFind(docJson, synth.parentId);
     if (!block.inputs) block.inputs = {};
@@ -277,7 +277,7 @@ export function isComplexMapping(
   docJson: BlocklyWorkspaceJson,
   targetBlockId: string,
 ): { complex: boolean; reason?: string } {
-  const synth = parseSyntheticFieldId(targetBlockId);
+  const synth = parseSyntheticFieldId(targetBlockId, docJson);
   const found = findBlockPathById(docJson, synth ? synth.parentId : targetBlockId);
   if (!found) return { complex: false };
   const root = found.block;
@@ -351,7 +351,7 @@ export function canHaveNullFlavour(
   docJson: BlocklyWorkspaceJson,
   targetBlockId: string,
 ): boolean {
-  if (parseSyntheticFieldId(targetBlockId)) return false;
+  if (parseSyntheticFieldId(targetBlockId, docJson)) return false;
   const found = findBlockPathById(docJson, targetBlockId);
   if (!found || found.block.type !== "element") return false;
   return !isOptionalRmAttrProhibited(found.block, "null_flavour");
@@ -457,7 +457,7 @@ export function readLeafMappingFromJson(
   docJson: BlocklyWorkspaceJson,
   targetBlockId: string,
 ): LeafMappingState {
-  const synth = parseSyntheticFieldId(targetBlockId);
+  const synth = parseSyntheticFieldId(targetBlockId, docJson);
   const found = findBlockPathById(docJson, synth ? synth.parentId : targetBlockId);
   if (!found) return { kind: "empty" };
   const root = found.block;
@@ -1066,7 +1066,7 @@ export function clearMapping(
   docJson: BlocklyWorkspaceJson,
   targetBlockId: string,
 ): BlocklyWorkspaceJson {
-  const synth = parseSyntheticFieldId(targetBlockId);
+  const synth = parseSyntheticFieldId(targetBlockId, docJson);
   if (synth) {
     const { doc, block } = cloneAndFind(docJson, synth.parentId);
     if (block.inputs && synth.inputName in block.inputs) {
@@ -1149,7 +1149,7 @@ export function acceptAiSuggestion(
   targetBlockId: string,
   options?: { recursive?: boolean },
 ): BlocklyWorkspaceJson {
-  const synth = parseSyntheticFieldId(targetBlockId);
+  const synth = parseSyntheticFieldId(targetBlockId, docJson);
   const nowIso = new Date().toISOString();
 
   function walk(b: BlocklyBlockJson | undefined, followNext: boolean, recursive: boolean): void {
@@ -1212,7 +1212,7 @@ export function rejectAiSuggestion(
     clearAiInputsInsideShell(el.inputs?.VALUE?.block);
   }
 
-  const synth = parseSyntheticFieldId(targetBlockId);
+  const synth = parseSyntheticFieldId(targetBlockId, docJson);
   if (synth) {
     const { doc, block } = cloneAndFind(docJson, synth.parentId);
     const connected = block.inputs?.[synth.inputName]?.block;
@@ -1279,7 +1279,7 @@ export function switchTextSlotRmTypeInJson(
   targetBlockId: string,
   nextRmType: "DV_TEXT" | "DV_CODED_TEXT",
 ): BlocklyWorkspaceJson {
-  if (parseSyntheticFieldId(targetBlockId)) {
+  if (parseSyntheticFieldId(targetBlockId, docJson)) {
     throw new Error(`json_patch_helpers: cannot switch text type on synthetic node "${targetBlockId}"`);
   }
   const { doc, block } = cloneAndFind(docJson, targetBlockId);
@@ -1408,7 +1408,7 @@ export function deleteBlockInJson(
   docJson: BlocklyWorkspaceJson,
   targetBlockId: string,
 ): BlocklyWorkspaceJson {
-  if (parseSyntheticFieldId(targetBlockId)) {
+  if (parseSyntheticFieldId(targetBlockId, docJson)) {
     throw new Error(`json_patch_helpers: cannot delete synthetic RM attribute "${targetBlockId}"`);
   }
   const doc = structuredClone(docJson);
@@ -1493,7 +1493,7 @@ export function duplicateBlockInJson(
   docJson: BlocklyWorkspaceJson,
   targetBlockId: string,
 ): { doc: BlocklyWorkspaceJson; duplicatedId: string } {
-  if (parseSyntheticFieldId(targetBlockId)) {
+  if (parseSyntheticFieldId(targetBlockId, docJson)) {
     throw new Error(`json_patch_helpers: cannot duplicate synthetic RM attribute "${targetBlockId}"`);
   }
   const { doc, block } = cloneAndFind(docJson, targetBlockId);

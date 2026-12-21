@@ -118,12 +118,21 @@ export interface DocumentIndex {
 
 export const SYNTHETIC_FIELD_SEP = "::";
 
-/** Parse a synthetic inlined schema-field id (`${parentBlockId}::${inputName}`). */
+/**
+ * Parse a synthetic inlined schema-field id (`${parentBlockId}::${inputName}`).
+ *
+ * Blockly's random block ids may themselves contain `::` (its id alphabet
+ * includes `:`), so a bare `::` test misclassifies real blocks as synthetic.
+ * Input names never contain `:`, so split on the *last* separator, and when the
+ * workspace JSON is available, treat any id that names a real block as non-synthetic.
+ */
 export function parseSyntheticFieldId(
   id: string,
+  docJson?: BlocklyWorkspaceJson | null,
 ): { parentId: string; inputName: string } | null {
-  const sep = id.indexOf(SYNTHETIC_FIELD_SEP);
+  const sep = id.lastIndexOf(SYNTHETIC_FIELD_SEP);
   if (sep <= 0 || sep + SYNTHETIC_FIELD_SEP.length >= id.length) return null;
+  if (docJson && findBlockPathById(docJson, id)) return null;
   return {
     parentId: id.slice(0, sep),
     inputName: id.slice(sep + SYNTHETIC_FIELD_SEP.length),
@@ -1622,8 +1631,12 @@ export function computeAdaptiveSliceTarget(
   threshold = SLICE_NODE_THRESHOLD,
 ): string {
   // Synthetic inlined schema fields (`parentId::inputName`) belong to their owning block.
-  const synth = parseSyntheticFieldId(nodeId);
-  const resolvedId = synth ? synth.parentId : nodeId;
+  const direct = index.nodes.get(nodeId);
+  const resolvedId = direct
+    ? (direct.type === "rm_attribute" || direct.type === "schema_field") && direct.parentId
+      ? direct.parentId
+      : nodeId
+    : parseSyntheticFieldId(nodeId)?.parentId ?? nodeId;
   const start = index.nodes.get(resolvedId);
   if (!start) return resolvedId;
 

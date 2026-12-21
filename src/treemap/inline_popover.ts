@@ -15,7 +15,7 @@
  * - 1-click template Value-set hint chips (allowed codes, ordinals, strings, units).
  * - Complex-logic overwrite guardrails & one-click escalation to Scoped Blockly.
  */
-import type { BlocklyWorkspaceJson } from "../core/slice_engine.ts";
+import { type BlocklyWorkspaceJson, parseSyntheticFieldId } from "../core/slice_engine.ts";
 import type { ValueSetHint } from "../core/hints/value_set_hint.ts";
 import {
   acceptAiSuggestion,
@@ -333,7 +333,7 @@ export function createTreemapInlinePopover(
     const rmType = datum.valueRmType || "DV_TEXT";
     const upper = rmType.toUpperCase();
     const templateUpper = (datum.templateValueRmType || "").toUpperCase();
-    const canSwitchTextType = !datum.id.includes("::") &&
+    const canSwitchTextType = !parseSyntheticFieldId(datum.id, doc) &&
       (templateUpper === "DV_TEXT" || upper === "DV_TEXT");
     const blocked = guard.complex && !confirmOverwrite;
     const candidates = collectCandidates(datum, existing.sourcePath);

@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 // deno-lint-ignore no-import-prefix
-import { chromium } from "npm:playwright@1.51.0";
+import { chromium, type Locator, type Page } from "npm:playwright@1.51.0";
 import { baseUrl, fixtureText, waitForTestApi } from "./helpers.ts";
 import type { IntehrgratorTestApi } from "../../src/ui_test/test_api.ts";
 
@@ -309,12 +309,16 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
     // 5. Inline DV_TEXT ▾ / DV_CODED_TEXT ▾ switcher on a DV_TEXT leaf ("Comment") in Treemap popover.
     await page.fill("#treemap-search", "");
     await page.click('#treemap-search-mode .tm-search-mode-btn[data-tm-search-mode="lexical"]');
+    // Let the Treemap settle in plain lexical mode (empty query) before clicking a tile.
+    await page.waitForFunction(() => {
+      const lex = document.querySelector('#treemap-search-mode [data-tm-search-mode="lexical"]');
+      const q = (document.getElementById("treemap-search") as HTMLInputElement | null)?.value ?? "";
+      return lex?.getAttribute("aria-pressed") === "true" && q === "";
+    });
     const commentTile = page.locator('#treemap-host .tm-tile--leaf[aria-label*="Comment"]').first();
     await commentTile.waitFor({ state: "visible" });
-    await commentTile.click();
-    await popover.waitFor({ state: "visible" });
+    await openLeafPopoverWithRmSwitch(page, commentTile, "Comment");
     const rmSelect = popover.locator('select[data-tm-pop-rm-switch="1"]');
-    await rmSelect.waitFor({ state: "visible" });
     assertEquals(await rmSelect.inputValue(), "DV_TEXT");
     await rmSelect.selectOption("DV_CODED_TEXT");
     await popover.locator('input[name="codeSourcePath"]').waitFor({ state: "visible" });
@@ -325,8 +329,7 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
     await popover.waitFor({ state: "hidden" });
 
     // Re-opening Comment now shows DV_CODED_TEXT (Bug B fix) and preserves dynamic code fields.
-    await commentTile.click();
-    await popover.waitFor({ state: "visible" });
+    await openLeafPopoverWithRmSwitch(page, commentTile, "Comment");
     assertEquals(await popover.locator('select[data-tm-pop-rm-switch="1"]').inputValue(), "DV_CODED_TEXT");
     assertEquals(await popover.locator('input[name="codeSourcePath"]').inputValue(), "$.code");
     await popover.locator(".tm-pop-close").click();
@@ -541,3 +544,32 @@ Deno.test({
     }
   },
 });
+
+/**
+ * Click a Treemap leaf and wait until the inline popover is open *for that leaf*
+ * with its DV_TEXT/DV_CODED_TEXT switch rendered. On failure, report what the
+ * popover showed instead (title + RM meta) so CI logs explain the cause; run
+ * 50341688266 only said the switch never became visible.
+ */
+async function openLeafPopoverWithRmSwitch(page: Page, tile: Locator, title: string): Promise<void> {
+  await tile.click();
+  try {
+    await page.waitForFunction((expected) => {
+      const pop = document.querySelector<HTMLElement>(".tm-inline-popover");
+      if (!pop || pop.hidden) return false;
+      const t = pop.querySelector(".tm-pop-title")?.textContent?.trim();
+      const sel = pop.querySelector<HTMLSelectElement>('select[data-tm-pop-rm-switch="1"]');
+      return t === expected && Boolean(sel && sel.offsetParent !== null);
+    }, title, { timeout: 10_000 });
+  } catch {
+    const state = await page.evaluate(() => {
+      const pop = document.querySelector<HTMLElement>(".tm-inline-popover");
+      return JSON.stringify({
+        hidden: pop?.hidden,
+        title: pop?.querySelector(".tm-pop-title")?.textContent,
+        meta: pop?.querySelector(".tm-pop-meta")?.textContent,
+      });
+    });
+    throw new Error("inline popover for " + JSON.stringify(title) + " with RM switch did not open; popover state " + state);
+  }
+}
