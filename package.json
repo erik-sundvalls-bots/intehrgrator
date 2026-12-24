@@ -52,6 +52,9 @@
   "scripts": {
     "build": "deno task build",
     "test": "deno task test"
+  },
+  "overrides": {
+    "parse5": "8.1.1"
   }
 }
 
