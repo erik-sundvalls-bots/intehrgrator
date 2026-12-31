@@ -899,6 +899,13 @@ export const en = {
   defaultEditorViewAuto: "Auto (>400 blocks)",
   defaultEditorViewFull: "Full Blockly",
   treemapDropHint: "Drop a source field onto a leaf tile to map it",
+  autoRunScopeLabel: "Auto-run scope",
+  autoRunScopeAuto: "Auto (active on large templates)",
+  autoRunScopeActive: "Active example only",
+  autoRunScopeAll: "All examples",
+  sourceFirstItemOnly: "1st item",
+  sourceFirstItemOnlyTitle: "Collapse repeating array siblings after the first item",
+  sourceArrayMoreItems: "… +{n} more items",
 } as const;
 
 export type ChromeMessages = { [K in keyof typeof en]: string };

@@ -144,6 +144,14 @@
             <option value="full-blockly" data-i18n="defaultEditorViewFull">Full Blockly</option>
           </select>
         </fieldset>
+        <fieldset class="settings-fieldset">
+          <legend data-i18n="autoRunScopeLabel">Auto-run scope</legend>
+          <select id="select-autorun-scope" class="ai-guesswork-select" aria-label="Auto-run scope">
+            <option value="auto" data-i18n="autoRunScopeAuto">Auto (active on large templates)</option>
+            <option value="active" data-i18n="autoRunScopeActive">Active example only</option>
+            <option value="all" data-i18n="autoRunScopeAll">All examples</option>
+          </select>
+        </fieldset>
       </div>
     </div>
     <div class="menubar-item">
@@ -270,6 +278,15 @@
                 data-i18n="sourceUnusedOnly"
                 data-i18n-title="sourceUnusedOnlyTitle"
               >Unused only</button>
+              <button
+                id="btn-source-first-item-only"
+                class="pane-filter-toggle"
+                type="button"
+                aria-pressed="false"
+                title="Collapse repeating array siblings after the first item"
+                data-i18n="sourceFirstItemOnly"
+                data-i18n-title="sourceFirstItemOnlyTitle"
+              >1st item</button>
               <div class="split-btn">
               <button id="btn-load-schema" class="pane-btn split-btn-main" type="button" data-i18n="loadSchema">Load Schema</button>
               <button

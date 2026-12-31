@@ -504,6 +504,8 @@ export interface ProjectSettings {
   aiContextLanguages?: "matched" | "lang1" | "all";
   /** How much inference AI may apply before asking upfront questions. Default `autonomous`. */
   aiGuessworkLevel?: AiGuessworkLevel;
+  /** Auto-run scope when examples are evaluated automatically. Default `auto`. */
+  autoRunScope?: "auto" | "active" | "all";
   /** Display languages chosen in the 💬 widgets (#279); unset = `lang.1`. */
   display?: { targetLabelLang?: string; sourceLabelLang?: string };
   /** Copy & paste AI prompt also attaches the raw target file (#277; off: slot tree only). */

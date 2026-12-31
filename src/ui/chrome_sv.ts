@@ -732,4 +732,11 @@ export const sv: ChromeMessages = {
   defaultEditorViewAuto: "Auto (>400 block)",
   defaultEditorViewFull: "Full Blockly",
   treemapDropHint: "Släpp ett källfält på en lövruta för att mappa det",
+  autoRunScopeLabel: "Omfång för autokörning",
+  autoRunScopeAuto: "Auto (aktivt på stora mallar)",
+  autoRunScopeActive: "Endast aktivt exempel",
+  autoRunScopeAll: "Alla exempel",
+  sourceFirstItemOnly: "1:a post",
+  sourceFirstItemOnlyTitle: "Fäll ihop upprepade arrayposter efter första posten",
+  sourceArrayMoreItems: "… +{n} fler poster",
 };

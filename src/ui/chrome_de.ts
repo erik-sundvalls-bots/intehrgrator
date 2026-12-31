@@ -680,4 +680,11 @@ export const de: ChromeMessages = {
   defaultEditorViewAuto: "Auto (>400 Blöcke)",
   defaultEditorViewFull: "Voll-Blockly",
   treemapDropHint: "Quellfeld auf eine Blattkachel ziehen, um es zuzuordnen",
+  autoRunScopeLabel: "Auto-Ausführungsumfang",
+  autoRunScopeAuto: "Auto (aktiv bei großen Vorlagen)",
+  autoRunScopeActive: "Nur aktives Beispiel",
+  autoRunScopeAll: "Alle Beispiele",
+  sourceFirstItemOnly: "1. Eintrag",
+  sourceFirstItemOnlyTitle: "Wiederholte Array-Einträge nach dem ersten einklappen",
+  sourceArrayMoreItems: "… +{n} weitere Einträge",
 };

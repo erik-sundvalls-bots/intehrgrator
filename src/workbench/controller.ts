@@ -2868,6 +2868,75 @@ export class WorkbenchController {
     }
   }
 
+  private autoRunGen = 0;
+  private autoRunYieldTimer: number | null = null;
+
+  setAutoRunScope(scope: "auto" | "active" | "all"): void {
+    this.settings = { ...this.settings, autoRunScope: scope };
+    this.notifyChange();
+  }
+
+  private countSkeletonLeaves(): number {
+    let count = 0;
+    const walk = (nodes: readonly SkeletonNode[]) => {
+      for (const n of nodes) {
+        if (!n.children.length) count++;
+        else walk(n.children);
+      }
+    };
+    walk(this.skeleton);
+    return count;
+  }
+
+  /**
+   * Auto-run evaluates the active example synchronously first so the UI stays
+   * responsive; remaining examples stop when `autoRunScope === "active"` (or
+   * `"auto"` on large >400-leaf templates), or yield one per macrotask.
+   */
+  runAutoTests(): void {
+    const gen = ++this.autoRunGen;
+    if (this.autoRunYieldTimer !== null) {
+      clearTimeout(this.autoRunYieldTimer);
+      this.autoRunYieldTimer = null;
+    }
+    const examples = this.examples.list();
+    if (!examples.length) {
+      this.runTestNow();
+      return;
+    }
+    const active = this.examples.getActive();
+    const first = active ?? examples[0]!;
+    const firstResult = this.executeTestForExample(first);
+    this.storeExampleTestResult(first.id, firstResult);
+    this.testResult = firstResult;
+    this.notifyChange();
+
+    const scope = this.settings.autoRunScope ?? "auto";
+    if (scope === "active") return;
+    if (scope === "auto" && this.countSkeletonLeaves() > 400) return;
+
+    const rest = examples.filter((ex) => ex.id !== first.id);
+    if (!rest.length) return;
+    let idx = 0;
+    const step = () => {
+      this.autoRunYieldTimer = null;
+      if (gen !== this.autoRunGen) return;
+      const ex = rest[idx++];
+      if (!ex) {
+        this.notifyChange();
+        return;
+      }
+      const res = this.executeTestForExample(ex);
+      this.storeExampleTestResult(ex.id, res);
+      if (idx < rest.length) {
+        this.autoRunYieldTimer = setTimeout(step, 0) as unknown as number;
+      } else {
+        this.notifyChange();
+      }
+    };
+    this.autoRunYieldTimer = setTimeout(step, 0) as unknown as number;
+  }
+
   private scheduleTestRun(): void {
     if (this.debounceTimer !== null) clearTimeout(this.debounceTimer);
     // Auto-run needs a test file; without one there is nothing to mark.
@@ -2878,7 +2947,7 @@ export class WorkbenchController {
     this.debounceTimer = setTimeout(() => {
       this.debounceTimer = null;
       if (!this.examples.hasExamples()) return;
-      this.runAllTests();
+      this.runAutoTests();
     }, 500) as unknown as number;
   }
 

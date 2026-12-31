@@ -67,6 +67,10 @@ export interface SchemaTreeRenderOptions {
   usedPaths?: ReadonlySet<string>;
   /** Hide source leaves already referenced by the mapping (#412). */
   unusedOnly?: boolean;
+  /** Collapse repeating array item siblings after the first element (Wave 8). */
+  firstArrayItemOnly?: boolean;
+  /** Localized label for the expand-more array siblings button. */
+  arrayMoreLabel?: (hiddenCount: number) => string;
   /**
    * Accessible name for the optional-RM plus on an openEHR source row (#86).
    * The button itself shows only an encircled plus or minus.
@@ -185,7 +189,21 @@ export function renderInstanceTree(
     container.textContent = "All source fields are mapped.";
     return;
   }
-  container.appendChild(buildInstanceNode(displayNode, onSelect, options, 0, format));
+  const collapsedBranches = getSetForContainer(collapsedBranchesByContainer, container);
+  const expandedArrays = getSetForContainer(expandedArraysByContainer, container);
+  const rerender = () => renderInstanceTree(container, node, onSelect, options, format);
+  container.appendChild(
+    buildInstanceNode(
+      displayNode,
+      onSelect,
+      options,
+      0,
+      format,
+      collapsedBranches,
+      expandedArrays,
+      rerender,
+    ),
+  );
 }
 
 const OMITTED_TREE_BAG_ATTRS = new Set(["content", "items", "value"]);
@@ -404,12 +422,84 @@ function rmToggleLabel(
     : `Hide optional reference-model attributes for ${nodeName}`;
 }
 
+const collapsedBranchesByContainer = new WeakMap<HTMLElement, Set<string>>();
+const expandedArraysByContainer = new WeakMap<HTMLElement, Set<string>>();
+
+function getSetForContainer(map: WeakMap<HTMLElement, Set<string>>, el: HTMLElement): Set<string> {
+  let set = map.get(el);
+  if (!set) {
+    set = new Set<string>();
+    map.set(el, set);
+  }
+  return set;
+}
+
+const ARRAY_ITEM_NAME_RE = /^\[\d+\]$/;
+const ARRAY_ITEM_PATH_RE = /\[\d+\]$/;
+
+/** Split children into visible items and hidden trailing repeating array items when enabled. */
+export function partitionArrayItemChildren(
+  children: readonly SchemaTreeNode[],
+  firstItemOnly: boolean,
+  isExpanded: boolean,
+): { visible: readonly SchemaTreeNode[]; hiddenCount: number } {
+  if (!firstItemOnly || isExpanded || children.length <= 1) {
+    return { visible: children, hiddenCount: 0 };
+  }
+  const allArrayItems = children.every((c) =>
+    ARRAY_ITEM_NAME_RE.test(c.name.trim()) || ARRAY_ITEM_PATH_RE.test(c.path.trim())
+  );
+  if (!allArrayItems) return { visible: children, hiddenCount: 0 };
+  return { visible: children.slice(0, 1), hiddenCount: children.length - 1 };
+}
+
+function makeDisclosureBtn(
+  isCollapsed: boolean,
+  onToggle: () => void,
+): HTMLButtonElement {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "tree-disclosure";
+  btn.setAttribute("aria-expanded", String(!isCollapsed));
+  btn.textContent = isCollapsed ? "▸" : "▾";
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onToggle();
+  });
+  return btn;
+}
+
+function makeArrayMoreBtn(
+  hiddenCount: number,
+  depth: number,
+  options: SchemaTreeRenderOptions,
+  onExpand: () => void,
+): HTMLButtonElement {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "tree-array-more";
+  btn.style.marginLeft = `${depth * 12}px`;
+  btn.textContent = options.arrayMoreLabel
+    ? options.arrayMoreLabel(hiddenCount)
+    : `… +${hiddenCount} more items`;
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onExpand();
+  });
+  return btn;
+}
+
 function buildInstanceNode(
   node: SchemaTreeNode,
   onSelect: SourceTreeSelectHandler,
   options: SchemaTreeRenderOptions,
   depth: number,
   format: SourceFormatId,
+  collapsedBranches: Set<string>,
+  expandedArrays: Set<string>,
+  rerender: () => void,
 ): HTMLElement {
   const syncPath = canonicalSyncPath(node.path);
   const row = createTreeRow(node.path, syncPath, depth);
@@ -417,6 +507,18 @@ function buildInstanceNode(
   if (invalidMessage) {
     row.classList.add("tree-row--invalid");
     row.title = invalidMessage;
+  }
+
+  const hasChildren = node.children.length > 0;
+  const isCollapsed = hasChildren && collapsedBranches.has(node.path);
+  if (hasChildren) {
+    row.appendChild(
+      makeDisclosureBtn(isCollapsed, () => {
+        if (collapsedBranches.has(node.path)) collapsedBranches.delete(node.path);
+        else collapsedBranches.add(node.path);
+        rerender();
+      }),
+    );
   }
 
   const label = document.createElement("span");
@@ -429,8 +531,34 @@ function buildInstanceNode(
 
   const wrap = document.createElement("div");
   wrap.appendChild(row);
-  for (const child of node.children) {
-    wrap.appendChild(buildInstanceNode(child, onSelect, options, depth + 1, format));
+  if (hasChildren && !isCollapsed) {
+    const { visible, hiddenCount } = partitionArrayItemChildren(
+      node.children,
+      Boolean(options.firstArrayItemOnly),
+      expandedArrays.has(node.path),
+    );
+    for (const child of visible) {
+      wrap.appendChild(
+        buildInstanceNode(
+          child,
+          onSelect,
+          options,
+          depth + 1,
+          format,
+          collapsedBranches,
+          expandedArrays,
+          rerender,
+        ),
+      );
+    }
+    if (hiddenCount > 0) {
+      wrap.appendChild(
+        makeArrayMoreBtn(hiddenCount, depth + 1, options, () => {
+          expandedArrays.add(node.path);
+          rerender();
+        }),
+      );
+    }
   }
   return wrap;
 }
