@@ -2,12 +2,14 @@ import { createHash } from "node:crypto";
 import * as vscode from "vscode";
 import { ZIP_QUIET_PREVIEW_SCRIPT } from "ehrtslib/serialization/zipehr/mod.ts";
 import { registerFileProjects } from "./file_project.ts";
+import { ExtensionAgentHost } from "./agent_host.ts";
 import { ExtensionSemanticHost } from "./semantic_host.ts";
 import { assertHttpUrl, filenameFromUrl, toFetchableUrl } from "../src/host/fetch_url.ts";
 import { acceptToExtensions, acceptToVscodeFilters } from "../src/host/file_picker.ts";
 
 const SAVES_KEY = "intehrgrator.saves";
 let semanticHost: ExtensionSemanticHost | null = null;
+let agentHost: ExtensionAgentHost | null = null;
 
 interface HostRequest {
   type: "intehrgrator:host-request";
@@ -26,11 +28,69 @@ interface StoredRecord {
 
 export function activate(context: vscode.ExtensionContext): void {
   semanticHost = new ExtensionSemanticHost(context);
+  agentHost = new ExtensionAgentHost();
+  const host = agentHost;
   context.subscriptions.push({ dispose: () => void semanticHost?.unload() });
-  registerFileProjects(context, webviewHtml, (webview, message) => handleHostRequest(context, webview, message as HostRequest));
+  context.subscriptions.push({ dispose: () => void host.stop() });
+  void host.start().then((baseUrl) => {
+    const lm = (vscode as unknown as {
+      lm?: {
+        registerMcpServerDefinitionProvider?: (
+          id: string,
+          provider: { provideMcpServerDefinitions: () => unknown[] },
+        ) => vscode.Disposable;
+      };
+    }).lm;
+    const McpHttp = (vscode as unknown as {
+      McpHttpServerDefinition?: new (
+        label: string,
+        uri: vscode.Uri,
+        headers?: Record<string, string>,
+      ) => unknown;
+    }).McpHttpServerDefinition;
+    if (lm?.registerMcpServerDefinitionProvider && McpHttp) {
+      context.subscriptions.push(
+        lm.registerMcpServerDefinitionProvider("intehrgrator.agent", {
+          provideMcpServerDefinitions: () => [
+            new McpHttp(
+              "intEHRgrator",
+              vscode.Uri.parse(`${baseUrl}/api/v1`),
+              { Authorization: `Bearer ${host.token}` },
+            ),
+          ],
+        }),
+      );
+    }
+  }).catch(() => {
+    // Loopback HTTP server unavailable in restricted host.
+  });
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
+      "intehrgrator.copyAgentConnection",
+      async () => {
+        const baseUrl = await host.start();
+        const snippet = JSON.stringify({
+          INTEHR_AGENT_URL: baseUrl,
+          INTEHR_AGENT_TOKEN: host.token,
+        }, null, 2);
+        await vscode.env.clipboard.writeText(snippet);
+        void vscode.window.showInformationMessage(
+          `intEHRgrator Agent API listening at ${baseUrl} (connection JSON copied to clipboard).`,
+        );
+      },
+    ),
+  );
+  registerFileProjects(
+    context,
+    webviewHtml,
+    (webview, message) => handleHostRequest(context, webview, message as HostRequest),
+    host,
+  );
 }
 
 export async function deactivate(): Promise<void> {
+  await agentHost?.stop();
+  agentHost = null;
   await semanticHost?.unload();
   semanticHost = null;
 }

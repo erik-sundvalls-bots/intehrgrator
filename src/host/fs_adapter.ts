@@ -63,7 +63,11 @@ export class FsHostAdapter implements HostAdapter {
   async fetchTextUrl(url: string): Promise<PickedTextFile> {
     if (url.startsWith("file:")) {
       const path = fromFileUrl(url);
-      return { name: basename(path), text: await Deno.readTextFile(path) };
+      if (typeof Deno !== "undefined") {
+        return { name: basename(path), text: await Deno.readTextFile(path) };
+      }
+      const { readFile } = await import("node:fs/promises");
+      return { name: basename(path), text: await readFile(path, "utf8") };
     }
     const fetchable = toFetchableUrl(url);
     assertHttpUrl(fetchable);

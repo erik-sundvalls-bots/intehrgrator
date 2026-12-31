@@ -9,11 +9,13 @@ import { parseSuggestionsPayload } from "../core/ai/mod.ts";
 import type { HostAdapter } from "../host/mod.ts";
 import { createFsHostAdapter } from "../host/fs_adapter.ts";
 import type {
+  AiGuessworkLevel,
   ConversionScriptLanguage,
   ImportSuggestionsReport,
   InstanceEncoding,
   OutputMode,
   ProjectBundle,
+  ProjectQuestion,
   SourceFormatId,
   TestResult,
 } from "../types/mod.ts";
@@ -21,6 +23,13 @@ import {
   isConversionScriptLanguage,
   isInstanceEncoding,
 } from "../types/mod.ts";
+import {
+  countOpenQuestions,
+  formatConventionLine,
+  normalizeAiGuessworkLevel,
+  type CreateQuestionInput,
+} from "../core/ai/questions.ts";
+import { computeAiReviewSummary } from "../core/ai/review_summary.ts";
 import { actorFromHeaders, actorOrigin, type HistoryActor, USER_ACTOR } from "../agent/actor.ts";
 import { changedTargetIds } from "../agent/lease_guard.ts";
 import { AgentRegistry } from "../agent/registry.ts";
@@ -223,7 +232,71 @@ export class WorkbenchService {
       exampleCount: s.examples.length,
       activeExample: s.activeExample?.filename ?? null,
       constraintWarningCount: constraintWarnings.length,
+      aiGuessworkLevel: this.controller.getAiGuessworkLevel(),
+      openQuestions: countOpenQuestions(s.questions),
+      reviewSummary: computeAiReviewSummary(s.model.slots),
     };
+  }
+
+  onConventionSaved?: (line: string) => void | Promise<void>;
+  onMutation?: (bundle: ProjectBundle) => void | Promise<void>;
+
+  setSettings(patch: { aiGuessworkLevel?: AiGuessworkLevel }): { aiGuessworkLevel: AiGuessworkLevel } {
+    if (patch.aiGuessworkLevel !== undefined) {
+      this.controller.setAiGuessworkLevel(patch.aiGuessworkLevel);
+      this.bumpRevision();
+      void this.onMutation?.(this.exportBundle());
+    }
+    return { aiGuessworkLevel: this.controller.getAiGuessworkLevel() };
+  }
+
+  listQuestions(status?: "open" | "answered" | "dismissed" | "all"): ProjectQuestion[] {
+    const all = this.controller.getQuestions();
+    if (!status || status === "all") return all;
+    return all.filter((q) => q.status === status);
+  }
+
+  askQuestion(
+    input: CreateQuestionInput,
+    expectedRevision?: string,
+    ctx?: MutationContext,
+  ): ProjectQuestion {
+    this.assertRevision(expectedRevision);
+    const actor = ctx?.actor ?? this.currentActor;
+    let created!: ProjectQuestion;
+    this.mutate(() => {
+      created = this.controller.addQuestion({
+        ...input,
+        askedBy: input.askedBy || (actor.kind === "agent" ? (actor.displayName || actor.id) : "human"),
+      });
+    }, {
+      ...ctx,
+      kind: "ask_question",
+      summary: ctx?.summary ?? `Question: ${input.question.slice(0, 60)}`,
+    });
+    return created;
+  }
+
+  answerQuestion(
+    id: string,
+    answer: string,
+    options?: { persistAsConvention?: boolean; status?: "answered" | "dismissed" },
+    expectedRevision?: string,
+    ctx?: MutationContext,
+  ): ProjectQuestion {
+    this.assertRevision(expectedRevision);
+    let updated!: ProjectQuestion;
+    this.mutate(() => {
+      updated = this.controller.answerQuestion(id, answer, options);
+    }, {
+      ...ctx,
+      kind: "answer_question",
+      summary: ctx?.summary ?? `Answer question ${id}`,
+    });
+    if (options?.persistAsConvention && updated.status === "answered") {
+      void this.onConventionSaved?.(formatConventionLine(updated));
+    }
+    return updated;
   }
 
   registerAgent(options?: { agentId?: string; displayName?: string; color?: string }) {
@@ -326,6 +399,12 @@ export class WorkbenchService {
     this.loadBundle(parseBundleBytes(bytes), ctx);
   }
 
+  /** Replace the workspace directly from a loaded file-project ProjectBundle without zip round-tripping. */
+  loadProjectBundle(bundle: ProjectBundle): void {
+    this.controller.restoreDocumentSnapshot(bundle);
+    this.resetHistoryForProject();
+  }
+
   loadTemplateContent(filename: string, content: string, ctx?: MutationContext): void {
     this.mutate(() => {
       this.controller.loadTemplateContent(filename, content);
@@ -418,11 +497,19 @@ export class WorkbenchService {
     review?: MappingSlotReview,
   ): void {
     this.assertRevision(expectedRevision);
-    const actorId = ctx?.actor?.kind === "agent" ? ctx.actor.id : this.agentIdForLeases();
+    const actor = ctx?.actor ?? this.currentActor;
+    const actorId = actor.kind === "agent" ? actor.id : this.agentIdForLeases();
     const held = this.leases.foreignHeld([slotId], actorId);
     if (held[0]) throw new AgentSlotLeasedError(held[0]);
+    const sanitizedReview: MappingSlotReview | undefined = actor.kind === "agent"
+      ? {
+        byAgent: actor.displayName || actor.id || "ai",
+        ...(review?.confidence !== undefined ? { confidence: review.confidence } : {}),
+        ...(review?.note ? { note: review.note } : {}),
+      }
+      : review;
     this.mutate(() => {
-      this.controller.mapNodeToSlot(slotId, path, format, review);
+      this.controller.mapNodeToSlot(slotId, path, format, sanitizedReview);
       this.syncBlocklyFromModel();
     }, {
       ...ctx,
@@ -1196,6 +1283,7 @@ export class WorkbenchService {
       );
     }
     this.bumpRevision();
+    void this.onMutation?.(after);
   }
 
   private assertRevision(expected: string | undefined): void {

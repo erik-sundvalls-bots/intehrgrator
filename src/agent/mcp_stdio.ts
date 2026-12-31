@@ -208,5 +208,30 @@ export async function runMcpStdio(client: AgentClient): Promise<void> {
 }
 
 if (import.meta.main) {
-  await runMcpStdio(createMcpAgentClient());
+  const args = Deno.args;
+  let projectArg: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === "--project" || a === "--load") {
+      projectArg = args[i + 1];
+      i++;
+    } else if (a.startsWith("--project=")) {
+      projectArg = a.slice("--project=".length);
+    } else if (a.startsWith("--load=")) {
+      projectArg = a.slice("--load=".length);
+    }
+  }
+  projectArg = projectArg?.trim() || Deno.env.get("INTEHR_PROJECT")?.trim() ||
+    Deno.env.get("INTEHR_LOAD")?.trim() || undefined;
+
+  if (!Deno.env.get("INTEHR_AGENT_URL") && projectArg) {
+    const { flushFileProjectWrites, loadPathIntoService } = await import(
+      "../desktop/file_project_service.ts"
+    );
+    await loadPathIntoService(getSharedWorkbenchService(), projectArg);
+    await runMcpStdio(new LocalAgentClient(getSharedWorkbenchService(), mcpIdentityFromEnv()));
+    await flushFileProjectWrites();
+  } else {
+    await runMcpStdio(createMcpAgentClient());
+  }
 }

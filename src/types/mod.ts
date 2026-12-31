@@ -178,8 +178,12 @@ export type AiReviewOutcome = "reviewed" | "edited";
 export interface MappingSlotReview {
   confidence?: AiConfidence;
   note?: string;
+  /** Agent/actor identifier when written by AI or MCP agent (marks slot unreviewed until a human confirms). */
+  byAgent?: string;
   /** Set when the user marks it reviewed or edits it; the canvas marker hides then. */
   outcome?: AiReviewOutcome;
+  /** Only a human UI action may set `"human"`; agents cannot mark their own work reviewed. */
+  reviewedBy?: "human";
   /** ISO timestamp of `outcome`. */
   outcomeAt?: string;
 }
@@ -454,6 +458,26 @@ export type OpenEhrJsonDeserializeMode =
  */
 export type OpenEhrFlatDialect = "better" | "ehrbase";
 
+/** End-user policy controlling how aggressively AI maps before asking questions (Q5). */
+export type AiGuessworkLevel = "autonomous" | "balanced" | "cautious";
+
+/** One structured question logged by an AI agent for human review (§4.8.6). */
+export interface ProjectQuestion {
+  id: string;
+  slotId?: string;
+  question: string;
+  options?: string[];
+  context?: string;
+  proposedDefault?: string;
+  confidence?: number;
+  askedBy?: string;
+  askedAt: string;
+  status: "open" | "answered" | "dismissed";
+  answer?: string;
+  answeredAt?: string;
+  persistAsConvention?: boolean;
+}
+
 export interface ProjectSettings {
   /** Session Output mode. Not restored from a Project Bundle. */
   exportTarget: OutputMode;
@@ -478,6 +502,8 @@ export interface ProjectSettings {
   sourceLanguages?: string[];
   /** Which target languages' labels go to the AI (#279); default `matched`. */
   aiContextLanguages?: "matched" | "lang1" | "all";
+  /** How much inference AI may apply before asking upfront questions. Default `autonomous`. */
+  aiGuessworkLevel?: AiGuessworkLevel;
   /** Display languages chosen in the 💬 widgets (#279); unset = `lang.1`. */
   display?: { targetLabelLang?: string; sourceLabelLang?: string };
   /** Copy & paste AI prompt also attaches the raw target file (#277; off: slot tree only). */
@@ -547,6 +573,8 @@ export interface ProjectBundle {
     /** Named 2D Sheet / Decision table documents (widget is a view). */
     sheets?: SheetDocument[];
   };
+  /** Structured AI -> Human questions log (§4.8.6). */
+  questions?: ProjectQuestion[];
   settings: ProjectSettings;
   /** Recent schema / example / target URLs (including GitHub .t.json closures). */
   urlHistory?: {
@@ -687,4 +715,6 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
   autoscroll: true,
   /** Auto-run Conversion Test Run(s) for all test files after edits (#246). Pause is opt-in. */
   autoplay: true,
+  /** End-user policy for AI guesswork before asking upfront questions (Q5). */
+  aiGuessworkLevel: "autonomous",
 };

@@ -15,5 +15,11 @@
     }
   },
   "execution": "mapping-preview",
-  "mappingIssues": []
+  "mappingIssues": [],
+  "reviewSummary": {
+    "humanReviewed": 0,
+    "lowConfidenceUnreviewed": 0,
+    "totalAiMapped": 0,
+    "unreviewed": 0
+  }
 }

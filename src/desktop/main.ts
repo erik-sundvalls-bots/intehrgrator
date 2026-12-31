@@ -22,6 +22,7 @@ import {
 } from "./cli.ts";
 import { configureLanguagePlugins, generateWithLanguagePlugin } from "./language_plugins.ts";
 import { setExternalLanguageGenerator } from "../core/codegen/language_plugin.ts";
+import { flushFileProjectWrites, loadPathIntoService } from "./file_project_service.ts";
 
 async function openBrowser(url: string): Promise<void> {
   const cmd = Deno.build.os === "windows"
@@ -134,20 +135,25 @@ if (import.meta.main) {
     // navigates the startup window after ~15 s without a server).
     hideDesktopWindow(true);
     const base = Deno.env.get("INTEHR_AGENT_URL")?.trim();
-    if (!base) {
+    if (base) {
+      await runMcpStdio(new HttpAgentClient(base.replace(/\/$/, ""), opts.token, mcpIdentityFromEnv()));
+    } else if (opts.load) {
+      const { LocalAgentClient } = await import("../agent/mcp_stdio.ts");
+      await loadPathIntoService(getSharedWorkbenchService(), opts.load);
+      await runMcpStdio(new LocalAgentClient(getSharedWorkbenchService(), mcpIdentityFromEnv()));
+      await flushFileProjectWrites();
+    } else {
       console.error(
-        "intEHRgrator --mcp requires INTEHR_AGENT_URL pointing at a running workbench",
+        "intEHRgrator --mcp requires INTEHR_AGENT_URL pointing at a running workbench, or --load <path>",
       );
       Deno.exit(1);
     }
-    await runMcpStdio(new HttpAgentClient(base.replace(/\/$/, ""), opts.token, mcpIdentityFromEnv()));
     // stdin closed (the IDE stopped the server): exit even though the desktop
     // runtime would keep the process alive.
     Deno.exit(0);
   } else {
     if (opts.load) {
-      const bytes = await Deno.readFile(opts.load);
-      getSharedWorkbenchService().loadBundleFile(bytes);
+      await loadPathIntoService(getSharedWorkbenchService(), opts.load);
     }
 
     const handler = workbenchOrErrorHandler(

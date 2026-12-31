@@ -31,6 +31,7 @@ const PROSE_EMPHASIS = new Set<string>([
   "Extensions: Install from VSIX…", // VS Code's own command
   "intEHRgrator: Create File Project", // VS Code extension commands (extension/)
   "intEHRgrator: Open File Project",
+  "intEHRgrator: Copy Agent API Connection",
   "intEHRgrator: Open Integration Workbench",
   "Headless:",
   "active tab",

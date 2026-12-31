@@ -3,6 +3,8 @@ import { lstat, realpath } from "node:fs/promises";
 import { join as joinFsPath } from "node:path";
 import { assertInsideProject } from "../src/workbench/file_project_paths.ts";
 import {
+  appendBackgroundConvention,
+  backgroundPathForMapping,
   loadFileProject,
   parseFileProject,
   projectFilePath,
@@ -10,7 +12,9 @@ import {
   projectMapping,
   projectMetadata,
   projectPath,
+  projectQuestionsJson,
   projectTargetPaths,
+  questionsPathForMapping,
   updateFileProject,
   updateProjectManifest,
   writeProjectArtifacts,
@@ -20,6 +24,7 @@ import type {
   FileProjectMetadata,
 } from "../src/workbench/file_project.ts";
 import type { ProjectEditorMessage } from "../src/workbench/file_project_editor.ts";
+import type { ExtensionAgentHost } from "./agent_host.ts";
 
 const EDITOR = "intehrgrator.fileProject";
 const RECENT_PROJECTS = "intehrgrator.fileProjectUris";
@@ -32,6 +37,7 @@ export function registerFileProjects(
   context: vscode.ExtensionContext,
   html: WebviewHtml,
   legacyRequest: (webview: vscode.Webview, message: unknown) => Promise<void>,
+  agentHost?: ExtensionAgentHost,
 ): void {
   const knownProjects = new Map<string, vscode.Uri>();
   const recentProjects = () =>
@@ -327,6 +333,73 @@ export function registerFileProjects(
               return;
             }
             metadata = projectMetadata(project.bundle);
+            agentHost?.bindProject({
+              id: manifestUri.toString(),
+              bundle: project.bundle,
+              onMutation: (bundle) =>
+                enqueue(manifestUri, async () => {
+                  if (disposed) return;
+                  const nextMapping = projectMapping(bundle);
+                  const edit = new vscode.WorkspaceEdit();
+                  edit.replace(
+                    document.uri,
+                    new vscode.Range(0, 0, document.lineCount, 0),
+                    nextMapping,
+                  );
+                  await openManifest();
+                  const nextMetadata = projectMetadata(bundle);
+                  const manifestText = updateProjectManifest(
+                    manifestDocument.getText(),
+                    nextMetadata,
+                    metadata,
+                  );
+                  if (manifestText !== manifestDocument.getText()) {
+                    edit.replace(
+                      manifestUri,
+                      new vscode.Range(0, 0, manifestDocument.lineCount, 0),
+                      manifestText,
+                    );
+                  }
+                  applying = true;
+                  try {
+                    await vscode.workspace.applyEdit(edit);
+                  } finally {
+                    applying = false;
+                  }
+                  metadata = nextMetadata;
+                  if (bundle.questions && bundle.questions.length > 0) {
+                    const qPath = questionsPathForMapping(currentManifest.mapping);
+                    await assertWritable(manifestUri, qPath);
+                    await write(resolve(manifestUri, qPath), projectQuestionsJson(bundle.questions));
+                  }
+                  await panel.webview.postMessage({
+                    type: "intehrgrator:project-load",
+                    bundle,
+                    version: document.version,
+                    manifestVersion: manifestDocument.version,
+                    generation: ++generation,
+                    reason: "document",
+                  });
+                  await postDirty();
+                }),
+              onConventionSaved: (line) =>
+                enqueue(manifestUri, async () => {
+                  const bgPath = backgroundPathForMapping(currentManifest.mapping);
+                  await assertWritable(manifestUri, bgPath);
+                  const bgUri = resolve(manifestUri, bgPath);
+                  let existing = "";
+                  try {
+                    existing = await read(bgUri);
+                  } catch (error) {
+                    if (
+                      !(error instanceof vscode.FileSystemError) ||
+                      error.code !== "FileNotFound"
+                    ) throw error;
+                  }
+                  const next = appendBackgroundConvention(existing, line);
+                  if (next !== existing) await write(bgUri, next);
+                }),
+            });
             await panel.webview.postMessage({
               type: "intehrgrator:project-load",
               bundle: project.bundle,
@@ -565,6 +638,7 @@ export function registerFileProjects(
         panel.onDidDispose(() => {
           disposed = true;
           clearTimeout(timer);
+          agentHost?.unbindProject(manifestUri.toString());
           for (const disposable of disposables) disposable.dispose();
         });
         panel.webview.html = await html(context, panel.webview);

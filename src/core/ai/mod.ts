@@ -4,6 +4,7 @@
  */
 
 import type {
+  AiGuessworkLevel,
   AiQuestionEntry,
   ImportSuggestionsReport,
   MappingLoop,
@@ -15,6 +16,7 @@ import type {
   SuggestionEnvelope,
   TargetFormatId,
 } from "../../types/mod.ts";
+import { aiGuessworkGuidance } from "./questions.ts";
 import { applyExpressionEdit } from "../mapping_model/mod.ts";
 import { validateExpressionSource } from "../expression/mod.ts";
 import { Validator, type Schema } from "@cfworker/json-schema";
@@ -103,6 +105,8 @@ export interface BuildPromptOptions {
   }>;
   /** `## Models` (#277 §7): target and source models, named once. */
   models?: ModelDescription[];
+  /** How much inference AI should apply before asking questions (default `autonomous`). */
+  aiGuessworkLevel?: AiGuessworkLevel;
   /** Copy & paste: attach the raw target file too (off by default, #277 §6). */
   attachOriginalTarget?: boolean;
   /** Descriptions, ranges, value texts per slot (#277 enrichment). */
@@ -357,6 +361,7 @@ export function buildPrompt(options: BuildPromptOptions): string {
     "",
     "## Task",
     `Map source data to ${targetLabel} conforming to the loaded target definition.`,
+    aiGuessworkGuidance(options.aiGuessworkLevel),
     "",
     "## Target",
     `- format: \`${options.targetFormat}\``,
@@ -1326,7 +1331,7 @@ export function importSuggestions(
       continue;
     }
     next = applyExpressionEdit(next, slotId, expression, meta);
-    const review = slotReviewFrom(suggestion.note, suggestion.confidence);
+    const review = slotReviewFrom(suggestion.note, suggestion.confidence, "ai");
     if (review) next = withSlotReview(next, slotId, review);
     report.applied++;
   }
@@ -1374,12 +1379,25 @@ export function applySuggestionReviewDefaults(text: string, note: unknown, confi
   return "```intehrgrator-suggestions\n" + JSON.stringify({ ...envelope, suggestions }, null, 2) + "\n```";
 }
 
-/** AI review marker for a mapped slot: only when there is a note or a confidence value. */
-export function slotReviewFrom(note: unknown, confidence: unknown): MappingSlotReview | undefined {
+/**
+ * AI review marker for a mapped slot. When `byAgent` is provided (every AI / MCP
+ * write), always returns an unreviewed marker so even high-confidence un-noted
+ * edits carry the subtle `✦ AI` badge until a human reviews them.
+ */
+export function slotReviewFrom(
+  note: unknown,
+  confidence: unknown,
+  byAgent?: string,
+): MappingSlotReview | undefined {
   const text = typeof note === "string" ? note.trim() : "";
   const pct = parseAiConfidence(confidence);
-  if (!text && pct === undefined) return undefined;
-  return { ...(pct !== undefined ? { confidence: pct } : {}), ...(text ? { note: text } : {}) };
+  const agent = byAgent?.trim() || "";
+  if (!text && pct === undefined && !agent) return undefined;
+  return {
+    ...(agent ? { byAgent: agent } : {}),
+    ...(pct !== undefined ? { confidence: pct } : {}),
+    ...(text ? { note: text } : {}),
+  };
 }
 
 export function withSlotReview(model: MappingModel, slotId: string, review: MappingSlotReview): MappingModel {

@@ -498,6 +498,62 @@ export const AGENT_TOOLS: AgentToolDef[] = [
       },
     },
   },
+  {
+    name: "set_settings",
+    description: "Update project AI settings such as aiGuessworkLevel (autonomous | balanced | cautious).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        aiGuessworkLevel: {
+          type: "string",
+          enum: ["autonomous", "balanced", "cautious"],
+          description: "How aggressively AI maps before asking upfront questions (default: autonomous).",
+        },
+      },
+    },
+  },
+  {
+    name: "ask_question",
+    description: "Log a structured question for the human reviewer without blocking autonomous mapping. Use proposedDefault to record the assumption currently applied.",
+    inputSchema: {
+      type: "object",
+      required: ["question"],
+      properties: {
+        slotId: { type: "string", description: "Optional target slotId this question relates to." },
+        question: { type: "string", description: "Concise question for the human reviewer." },
+        options: { type: "array", items: { type: "string" }, description: "Optional suggested answer choices." },
+        context: { type: "string", description: "Brief rationale or conflicting source evidence." },
+        proposedDefault: { type: "string", description: "Default mapping/assumption applied while waiting for an answer." },
+        confidence: { type: "number", description: "Optional confidence percent (0-100)." },
+        revision: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "list_questions",
+    description: "List questions in the project AI->Human questions log (open, answered, dismissed, or all).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        status: { type: "string", enum: ["open", "answered", "dismissed", "all"] },
+      },
+    },
+  },
+  {
+    name: "answer_question",
+    description: "Record an answer or dismissal for a logged question. Optionally persist as a project convention.",
+    inputSchema: {
+      type: "object",
+      required: ["id", "answer"],
+      properties: {
+        id: { type: "string" },
+        answer: { type: "string" },
+        persistAsConvention: { type: "boolean" },
+        status: { type: "string", enum: ["answered", "dismissed"] },
+        revision: { type: "string" },
+      },
+    },
+  },
 ];
 
 /** HTTP path after `/api/v1` for each MCP tool name (1:1). */
@@ -553,6 +609,10 @@ export const AGENT_TOOL_HTTP: Record<string, AgentToolHttp> = {
   revert: { method: "POST", path: "/revert", body: "json" },
   redo: { method: "POST", path: "/redo", body: "json" },
   put_blockly: { method: "PUT", path: "/blockly", body: "json" },
+  set_settings: { method: "POST", path: "/settings", body: "json" },
+  ask_question: { method: "POST", path: "/questions", body: "json" },
+  list_questions: { method: "GET", path: "/questions", body: "none" },
+  answer_question: { method: "POST", path: "/questions/answer", body: "json" },
 };
 
 export function findAgentToolForHttp(method: string, path: string): string | undefined {
@@ -795,7 +855,17 @@ export async function callAgentTool(
       } else {
         const formatRaw = String(args.format ?? "json");
         const format: SourceFormatId = isSourceFormatId(formatRaw) ? formatRaw : "json";
-        service.mapNodeToSlot(slotId, path, format, revision, ctx, slotReviewFrom(args.note, args.confidence));
+        const byAgent = ctx?.actor?.kind === "agent"
+          ? (ctx.actor.displayName || ctx.actor.id || "ai")
+          : "ai";
+        service.mapNodeToSlot(
+          slotId,
+          path,
+          format,
+          revision,
+          ctx,
+          slotReviewFrom(args.note, args.confidence, byAgent),
+        );
         const coded = codedSlotWarning(row);
         if (coded) warnings.push(coded);
       }
@@ -950,6 +1020,43 @@ export async function callAgentTool(
         ...service.restoreAt(Number(args.seq), (args.mode as "view") ?? "view"),
         revision: service.getRevision(),
       };
+    case "set_settings": {
+      const level = args.aiGuessworkLevel;
+      if (level !== undefined && level !== "autonomous" && level !== "balanced" && level !== "cautious") {
+        throw new Error(`Invalid aiGuessworkLevel: ${String(level)} (expected autonomous | balanced | cautious)`);
+      }
+      return {
+        ...service.setSettings({ aiGuessworkLevel: level }),
+        revision: service.getRevision(),
+      };
+    }
+    case "ask_question": {
+      const question = service.askQuestion({
+        slotId: typeof args.slotId === "string" ? args.slotId : undefined,
+        question: String(args.question ?? ""),
+        options: Array.isArray(args.options) ? args.options.map(String) : undefined,
+        context: typeof args.context === "string" ? args.context : undefined,
+        proposedDefault: typeof args.proposedDefault === "string" ? args.proposedDefault : undefined,
+        confidence: typeof args.confidence === "number" ? args.confidence : undefined,
+      }, revision, ctx);
+      return { question, revision: service.getRevision() };
+    }
+    case "list_questions": {
+      const st = args.status;
+      const status = st === "open" || st === "answered" || st === "dismissed" || st === "all" ? st : "all";
+      return { questions: service.listQuestions(status), revision: service.getRevision() };
+    }
+    case "answer_question": {
+      const st = args.status === "dismissed" ? "dismissed" : "answered";
+      const updated = service.answerQuestion(
+        String(args.id ?? ""),
+        String(args.answer ?? ""),
+        { persistAsConvention: args.persistAsConvention === true, status: st },
+        revision,
+        ctx,
+      );
+      return { question: updated, revision: service.getRevision() };
+    }
     default:
       throw new Error(`Unknown tool: ${name}`);
   }

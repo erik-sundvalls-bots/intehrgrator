@@ -60,14 +60,16 @@ HTTP table: [docs/AGENT_WORKFLOW.md](../../../docs/AGENT_WORKFLOW.md). HTTP and 
 
 ## Ask before guessing
 
-The user often knows background the files do not: local codes and code systems, units, which Example Instance is authoritative, default context (composer, facility, time), and what an ambiguous source field means. Guessing these costs the user more review time than a question does.
+The user controls how aggressively you should automate via `aiGuessworkLevel` in `get_snapshot` (also settable via `set_settings`):
 
-- Read `mapping/BACKGROUND.md` and `mapping/questions.md` first when they exist (in the repository folder of a VS Code file project, or wherever the user keeps the mapping). Do not ask again what is already answered there.
-- After **Inspect**, collect the open points. Map the slots you are sure of meanwhile.
-- Ask **one question at a time**, with your recommended answer and the slot(s) it affects. Use the workbench question format: a `### Questions` heading, the question as `1. …?`, up to four options as indented `- ` sub-bullets, one ending in ` (recommended)`. Accept "don't know": then map your best guess with a low `confidence` and a `note` that says what you assumed.
-- On every `map_slot` that rests on an assumption, pass `confidence` (0–100) and a short `note`. The workbench shows them as review markers.
-- Keep the questions and answers: in a repository, append them to `mapping/questions.md` (question, slots, answer, who answered). Put answers that are general conventions in `mapping/BACKGROUND.md`. In the in-app chat, that question format makes them show in the Notes / Questions box with **Answer** buttons.
-- Do not mark your own work as reviewed. Reviewing is the user's step.
+- **`autonomous` (default):** Maximize automation. Map every plausible target slot using your best inference with explicit `confidence` (0–100) and risk-focused `note`s. Do **not** pause upfront for resolvable ambiguity — log non-blocking questions via `ask_question` with your `proposedDefault` so the human can review everything in one pass afterwards.
+- **`balanced`:** Auto-map clear and moderate matches. Call `ask_question` only for genuine clinical or structural ambiguity while continuing independent slots.
+- **`cautious`:** Only auto-map high-confidence exact or near-exact matches. Log uncertain or ambiguous slots via `ask_question` with `options` and `proposedDefault` instead of committing speculative mappings.
+
+- Read `mapping/BACKGROUND.md` and call `list_questions` (stored in `mapping/questions.json` in file projects) before asking anything new. Do not ask again what is already answered there.
+- Always pass `confidence` (0–100) and a short risk-focused `note` on uncertain writes. Every agent write carries `byAgent` and stays unreviewed (subtle `✦ AI` badge when un-noted/high-confidence, dashed + `NN%` when noted or `< 80%`).
+- When a user answers a question with `persistAsConvention: true`, it is appended to `mapping/BACKGROUND.md` automatically.
+- **Never mark your own work as reviewed.** Setting `outcome: "reviewed"` or `reviewedBy: "human"` is strictly reserved for human UI actions; subsequent agent edits always reopen the slot as unreviewed.
 
 ## Mapping choices
 

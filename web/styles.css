@@ -2396,6 +2396,7 @@ span.ai-notes-option { cursor: default; }
 .ai-review-badge rect { fill: #607d8b; }
 .ai-review-badge--low rect { fill: #c62828; }
 .ai-review-badge--medium rect { fill: #d48806; }
+.ai-review-badge--subtle rect { fill: #005c53; opacity: 0.88; }
 .ai-review-badge text { fill: #fff; font: 700 9px/1 system-ui, sans-serif; pointer-events: none; }
 .ai-confidence-badge {
   display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 10px; font-weight: 700; line-height: 16px;
@@ -5371,6 +5372,126 @@ html[data-animations="off"] progress.ai-local-model-spinner.loading-spinner:inde
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* --- Wave 3: AI Guesswork Level, Review Run chip, Questions tab --- */
+.ai-guesswork-select {
+  margin-left: auto;
+  font-size: 11.5px;
+  padding: 2px 6px;
+  border: 1px solid #bfd0cc;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #003B49;
+}
+.progress-jump-chip--ai {
+  border-color: #b7a6ea;
+  color: #3d248a;
+  background: #f5f2ff;
+}
+.progress-jump-chip--ai.active {
+  background: #4b2fa6;
+  border-color: #4b2fa6;
+  color: #ffffff;
+}
+.questions-panel {
+  padding: 10px 12px;
+  overflow: auto;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.questions-empty {
+  color: #5a6c69;
+  font-style: italic;
+  padding: 8px 0;
+}
+.question-card {
+  border: 1px solid #d4dfdc;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.question-card--answered {
+  background: #f4faf8;
+  border-color: #bddad3;
+}
+.question-card--dismissed {
+  background: #f6f7f7;
+  opacity: 0.78;
+}
+.question-card-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.question-status-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.question-status-badge--open {
+  background: #fff3d6;
+  color: #8a5600;
+}
+.question-status-badge--answered {
+  background: #e1f3ee;
+  color: #005C53;
+}
+.question-status-badge--dismissed {
+  background: #e6eaeb;
+  color: #4f5e61;
+}
+.question-meta {
+  font-size: 11px;
+  color: #5a6c69;
+}
+.question-text {
+  font-weight: 600;
+  color: #003B49;
+}
+.question-context,
+.question-default,
+.question-answered-text {
+  font-size: 12px;
+  color: #36504c;
+}
+.question-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 5px;
+}
+.question-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.question-answer-input {
+  flex: 1 1 200px;
+  min-width: 140px;
+  padding: 4px 8px;
+  border: 1px solid #bfd0cc;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.question-conv-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #36504c;
+  white-space: nowrap;
+}
+
 
 
 
