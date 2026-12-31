@@ -64,6 +64,9 @@ export interface InlinePopoverLabels {
   applyNullFlavour: string;
   clear: string;
   editScoped: string;
+  applyAndNext: string;
+  acceptAndNext: string;
+  recentSourcesHeading: string;
 }
 
 const DEFAULT_POPOVER_LABELS: InlinePopoverLabels = {
@@ -83,11 +86,15 @@ const DEFAULT_POPOVER_LABELS: InlinePopoverLabels = {
   applyNullFlavour: "Apply Null Flavour",
   clear: "Clear",
   editScoped: "Edit in Scoped Blockly →",
+  applyAndNext: "Apply & Next ▸",
+  acceptAndNext: "✓ Accept & Next",
+  recentSourcesHeading: "Recent sources",
 };
 
 export interface InlinePopoverCallbacks {
   getCanonicalState: () => BlocklyWorkspaceJson;
   getSourceFields: () => SourceFieldOption[];
+  getRecentSourcePaths?: () => string[];
   getValueSetHint?: (slotId: string) => ValueSetHint | undefined;
   /** Optional parent clinical labels for better lexical/semantic matching & AI help prompts. */
   getParentLabels?: (datum: TreemapDatum) => string[];
@@ -106,6 +113,8 @@ export interface InlinePopoverCallbacks {
     datum: TreemapDatum,
     context: { existingPath?: string; candidates: CandidateSuggestion[] },
   ) => void;
+  /** Optional callback to advance to the next slot after Apply & Next / Accept & Next (#411). */
+  onAdvanceNext?: (fromDatum: TreemapDatum) => void;
   onApplyPatch: (nextDoc: BlocklyWorkspaceJson, summary: string) => void;
   onEscalateToBlockly: (nodeId: string) => void;
 }
@@ -470,6 +479,24 @@ export function createTreemapInlinePopover(
         close();
       });
 
+      btns.append(acceptBtn);
+
+      if (callbacks.onAdvanceNext) {
+        const acceptNextBtn = document.createElement("button");
+        acceptNextBtn.type = "button";
+        acceptNextBtn.className = "tm-pop-btn tm-pop-btn--accept tm-pop-btn--next";
+        acceptNextBtn.dataset.tmPopAction = "accept-ai-next";
+        acceptNextBtn.textContent = labels.acceptAndNext;
+        acceptNextBtn.addEventListener("click", () => {
+          const cur = datum;
+          const next = acceptAiSuggestion(callbacks.getCanonicalState(), cur.id);
+          callbacks.onApplyPatch(next, `Accept AI suggestion on ${cur.label}`);
+          close();
+          callbacks.onAdvanceNext?.(cur);
+        });
+        btns.append(acceptNextBtn);
+      }
+
       const rejectBtn = document.createElement("button");
       rejectBtn.type = "button";
       rejectBtn.className = "tm-pop-btn tm-pop-btn--reject";
@@ -481,7 +508,7 @@ export function createTreemapInlinePopover(
         close();
       });
 
-      btns.append(acceptBtn, rejectBtn);
+      btns.append(rejectBtn);
       aiBar.append(infoWrap, btns);
       el.append(aiBar);
     }
@@ -706,6 +733,13 @@ export function createTreemapInlinePopover(
             sub.textContent = subText;
             main.append(sub);
           }
+          const matchedField = sourceFields.find((sf) => sf.path === cand.sourcePath);
+          if (matchedField?.sampleValues && matchedField.sampleValues.length > 0) {
+            const sample = document.createElement("span");
+            sample.className = "tm-pop-cand-sample";
+            sample.textContent = `e.g. ${matchedField.sampleValues.slice(0, 2).join(", ")}`;
+            main.append(sample);
+          }
 
           row.append(badgeStack, main);
           row.addEventListener("click", () => {
@@ -820,11 +854,40 @@ export function createTreemapInlinePopover(
       const form = document.createElement("form");
       form.className = "tm-pop-form";
 
+      const cue = document.createElement("div");
       if (!blocked) {
-        const cue = document.createElement("div");
         cue.className = "tm-pop-listening";
         cue.textContent = "Click a field in Source, drag & drop, or type below";
         form.append(cue);
+      }
+
+      const recentPaths = callbacks.getRecentSourcePaths?.() ?? [];
+      if (!blocked && recentPaths.length > 0) {
+        const recentWrap = document.createElement("div");
+        recentWrap.className = "tm-pop-recent";
+        recentWrap.dataset.tmRecentSources = "1";
+        const rLabel = document.createElement("span");
+        rLabel.className = "tm-pop-recent-label";
+        rLabel.textContent = labels.recentSourcesHeading;
+        recentWrap.append(rLabel);
+        for (const rp of recentPaths.slice(0, 6)) {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "tm-pop-recent-chip";
+          chip.title = rp;
+          chip.textContent = rp.split(/[/.]/).filter(Boolean).pop() ?? rp;
+          chip.addEventListener("click", () => {
+            if (focusedCodedInput && form.contains(focusedCodedInput)) {
+              focusedCodedInput.value = rp;
+              focusedCodedInput.focus();
+            } else {
+              input.value = rp;
+              input.focus();
+            }
+          });
+          recentWrap.append(chip);
+        }
+        form.append(recentWrap);
       }
 
       const bindDropTarget = (inp: HTMLInputElement) => {
@@ -918,38 +981,59 @@ export function createTreemapInlinePopover(
         form.append(unitsRow);
       }
 
-      const submitBtn = document.createElement("button");
-      submitBtn.type = "submit";
-      submitBtn.className = "tm-pop-btn tm-pop-btn--primary";
-      submitBtn.textContent = labels.applySource;
-      submitBtn.disabled = blocked;
-
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
+      const submitSource = (advanceNext: boolean): void => {
+        const cur = datum;
         if (upper === "DV_CODED_TEXT" && codeInput && sysInput) {
           const valExpr = input.value.trim();
           const codeExpr = codeInput.value.trim();
           const sysExpr = sysInput.value.trim();
           if (!valExpr && !codeExpr && !sysExpr) return;
-          applyWithGuard(
-            (d) => setCodedTextSourceBinding(d, datum.id, {
+          const ok = applyWithGuard(
+            (d) => setCodedTextSourceBinding(d, cur.id, {
               valueExpr: valExpr,
               codeExpr,
               terminologyExpr: sysExpr,
             }),
-            `Bind coded text on ${datum.label}`,
+            `Bind coded text on ${cur.label}`,
           );
+          if (ok && advanceNext) callbacks.onAdvanceNext?.(cur);
           return;
         }
         const path = input.value.trim();
         if (!path) return;
         const unitsVal = unitsInput ? unitsInput.value : undefined;
-        applyWithGuard(
-          (d) => setSourceBinding(d, datum.id, path, rmType, unitsVal),
-          `Bind ${datum.label} to ${path}`,
+        const ok = applyWithGuard(
+          (d) => setSourceBinding(d, cur.id, path, rmType, unitsVal),
+          `Bind ${cur.label} to ${path}`,
         );
+        if (ok && advanceNext) callbacks.onAdvanceNext?.(cur);
+      };
+
+      const submitRow = document.createElement("div");
+      submitRow.className = "tm-pop-submit-row";
+      const submitBtn = document.createElement("button");
+      submitBtn.type = "submit";
+      submitBtn.className = "tm-pop-btn tm-pop-btn--primary";
+      submitBtn.textContent = labels.applySource;
+      submitBtn.disabled = blocked;
+      submitRow.append(submitBtn);
+
+      if (callbacks.onAdvanceNext) {
+        const nextBtn = document.createElement("button");
+        nextBtn.type = "button";
+        nextBtn.className = "tm-pop-btn tm-pop-btn--next";
+        nextBtn.dataset.tmPopAction = "apply-source-next";
+        nextBtn.textContent = labels.applyAndNext;
+        nextBtn.disabled = blocked;
+        nextBtn.addEventListener("click", () => submitSource(true));
+        submitRow.append(nextBtn);
+      }
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        submitSource(false);
       });
-      form.append(submitBtn);
+      form.append(submitRow);
       body.append(form);
     } else if (activeTab === "constant") {
       // Constant mode — datatype-aware (terminology for DV_CODED_TEXT, literal otherwise)
@@ -1195,6 +1279,17 @@ export function createTreemapInlinePopover(
       activeAssistMode = "none";
       lexicalResults = null;
       lexicalRan = false;
+      const openFields = callbacks.getSourceFields();
+      if (openFields.length > 0) {
+        const contextLabels = callbacks.getParentLabels?.(datum) ?? [];
+        lexicalResults = scoreLexicalCandidates(
+          { label: datum.label, contextLabels, rmType: datum.valueRmType || "DV_TEXT", slotId: datum.slotId },
+          openFields,
+          20,
+        );
+        lexicalRan = true;
+        activeAssistMode = "lexical";
+      }
       semanticHits = null;
       semanticRan = false;
       semanticBusy = false;
