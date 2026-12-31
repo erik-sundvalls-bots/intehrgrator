@@ -675,4 +675,9 @@ export const de: ChromeMessages = {
   foldBottomPane: "Unteres Panel einklappen / ausklappen",
   pinBottomPane: "Unteres Panel anheften",
   stackedPickSource: "Quelle wählen ▴",
+  defaultEditorViewLabel: "Standard-Editoransicht",
+  defaultEditorViewTreemap: "Treemap (empfohlen)",
+  defaultEditorViewAuto: "Auto (>400 Blöcke)",
+  defaultEditorViewFull: "Voll-Blockly",
+  treemapDropHint: "Quellfeld auf eine Blattkachel ziehen, um es zuzuordnen",
 };

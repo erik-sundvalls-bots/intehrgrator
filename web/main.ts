@@ -2989,6 +2989,14 @@ function renderTreemapAndModeBar(): void {
   );
   if (modeSwitch) modeSwitch.hidden = !hasContent;
   if (modeBar) modeBar.hidden = !hasContent || editorMode === "full-blockly";
+  if (hasContent) {
+    controller.setProjectViewState({
+      editorMode,
+      treemapZoomRootId,
+      treemapStatusFilter,
+      treemapOuterLayout,
+    });
+  }
 
   const setActive = (el: HTMLElement | null, active: boolean) => {
     if (!el) return;
@@ -3743,6 +3751,19 @@ function initTreemapUi(): void {
       renderTreemapAndModeBar();
       scrollMappingSpecToBlock(specEditor, datum.id);
       treemapPopover?.open(datum, anchorEl);
+    },
+    onLeafDrop: (datum, payload) => {
+      treemapContextMenu?.close();
+      const doc = canonicalBlocklyState ?? (getCanonicalBlocklyState() as BlocklyWorkspaceJson | null);
+      if (!doc) return;
+      const xpath = getSourceFormatHandler(payload.format).pathToExpression(payload.path);
+      const rmType = datum.valueRmType || datum.rmType || "DV_TEXT";
+      const nextDoc = setSourceBinding(doc, datum.id, xpath, rmType);
+      treemapSelectedBlockId = datum.id;
+      recordRecentSourcePath(xpath);
+      updateCanonicalStateAndSync(nextDoc, { summary: `Map ${datum.label} ← ${xpath}` });
+      controller.setStatusMessage(`Mapped ${datum.label} ← ${xpath}`);
+      renderTreemapAndModeBar();
     },
     onGhostClick: (datum) => {
       treemapContextMenu?.close();
@@ -5117,15 +5138,27 @@ function syncBlocklyWorkspace(s: ReturnType<WorkbenchController["getState"]>): v
       );
       const idx = indexDocument(savedState, currentValidationErrorIds(s));
       const stayInTreemap = applyingDocumentUndo && editorMode === "treemap";
-      if (
-        (idx.totalBlocks > TREEMAP_AUTO_THRESHOLD || stayInTreemap) &&
-        (idx.primaryRootId ?? idx.compositionId)
-      ) {
-        // Large template (or Treemap Undo): stay in Treemap Overview (zero WorkspaceSvg mount).
+      const hasRoot = Boolean(idx.primaryRootId ?? idx.compositionId);
+      const savedView = s.viewState;
+      const openTreemap = hasRoot && (
+        stayInTreemap ||
+        shouldAutoOpenTreemap(idx.totalBlocks, hasRoot, savedView?.editorMode)
+      );
+      if (openTreemap) {
+        if (savedView?.treemapZoomRootId && idx.nodes.has(savedView.treemapZoomRootId)) {
+          treemapZoomRootId = savedView.treemapZoomRootId;
+        }
+        if (savedView?.treemapOuterLayout === "columns" || savedView?.treemapOuterLayout === "pack") {
+          treemapOuterLayout = savedView.treemapOuterLayout;
+        }
+        if (savedView?.treemapStatusFilter) {
+          treemapStatusFilter = savedView.treemapStatusFilter as TreemapStatusFilter;
+        }
+        // Default/large template (or Treemap Undo): stay in Treemap Overview (zero WorkspaceSvg mount).
         runWithoutBlocklyEvents(() => {
           workspace.clear();
         });
-        enterTreemapMode(savedState, { keepZoom: stayInTreemap });
+        enterTreemapMode(savedState, { keepZoom: stayInTreemap || Boolean(savedView?.treemapZoomRootId) });
         blocklySkeletonKey = skeletonKey;
         blocklyLabelLanguage = labelLanguage;
         blocklySlotSignature = slotSignature;
@@ -5210,7 +5243,7 @@ function syncBlocklyWorkspace(s: ReturnType<WorkbenchController["getState"]>): v
         : s.skeleton;
       const countSkel = (nodes: typeof effectiveSkeleton): number =>
         nodes.reduce((sum, n) => sum + 1 + countSkel(n.children), 0);
-      if (countSkel(effectiveSkeleton) > TREEMAP_AUTO_THRESHOLD) {
+      if (shouldAutoOpenTreemap(countSkel(effectiveSkeleton), effectiveSkeleton.length > 0)) {
         const pendingMap = controller.consumePendingDefaultsMap();
         const { blocklyState: headState, extract: derived } = scaffoldBlocklyFromSkeleton(
           effectiveSkeleton,
@@ -8862,7 +8895,8 @@ function installWorkbenchTestApi(): void {
       const s = controller.getState();
       const idx = indexDocument(doc, currentValidationErrorIds(s));
       controller.syncCanvasSnapshot(doc);
-      if (idx.totalBlocks > TREEMAP_AUTO_THRESHOLD && (idx.primaryRootId ?? idx.compositionId)) {
+      const hasRoot = Boolean(idx.primaryRootId ?? idx.compositionId);
+      if (shouldAutoOpenTreemap(idx.totalBlocks, hasRoot, s.viewState?.editorMode)) {
         runWithoutBlocklyEvents(() => {
           workspace.clear();
         });
@@ -10116,6 +10150,58 @@ function initWave5Ui(): void {
   });
 }
 
+const DEFAULT_EDITOR_VIEW_KEY = "intehrgrator.defaultEditorView";
+type DefaultEditorViewPref = "treemap" | "auto" | "full-blockly";
+
+function normalizeDefaultEditorViewPref(raw: string | null | undefined): DefaultEditorViewPref | null {
+  if (raw === "treemap" || raw === "auto" || raw === "full-blockly") return raw;
+  return null;
+}
+
+function getDefaultEditorViewPref(): DefaultEditorViewPref {
+  try {
+    const fromUrl = normalizeDefaultEditorViewPref(
+      new URLSearchParams(location.search).get("defaultEditorView"),
+    );
+    if (fromUrl) return fromUrl;
+    const saved = normalizeDefaultEditorViewPref(
+      globalThis.localStorage?.getItem(DEFAULT_EDITOR_VIEW_KEY),
+    );
+    if (saved) return saved;
+  } catch {
+    // ignore storage / URL errors
+  }
+  return IS_TEST_MODE_URL ? "auto" : "treemap";
+}
+
+function shouldAutoOpenTreemap(
+  totalBlocks: number,
+  hasRoot: boolean,
+  savedUiMode?: "treemap" | "scoped-blockly" | "full-blockly",
+): boolean {
+  if (!hasRoot) return false;
+  if (savedUiMode === "treemap") return true;
+  if (savedUiMode === "full-blockly") return false;
+  const pref = getDefaultEditorViewPref();
+  if (pref === "treemap") return true;
+  if (pref === "full-blockly") return false;
+  return totalBlocks > TREEMAP_AUTO_THRESHOLD;
+}
+
+function initWave6Ui(): void {
+  const select = document.getElementById("select-default-editor-view") as HTMLSelectElement | null;
+  if (!select) return;
+  select.value = getDefaultEditorViewPref();
+  select.addEventListener("change", () => {
+    const next = normalizeDefaultEditorViewPref(select.value) ?? "treemap";
+    try {
+      globalThis.localStorage?.setItem(DEFAULT_EDITOR_VIEW_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  });
+}
+
 async function main(): Promise<void> {
   // NOTE: `testMode` is intentionally *not* used for gating here.
   // The web app bundle is tree-shaken by esbuild in a way that can cause
@@ -10131,6 +10217,7 @@ async function main(): Promise<void> {
   initWave2Ui();
   initWave4Ui();
   initWave5Ui();
+  initWave6Ui();
   if (host instanceof VsCodeWebviewHostAdapter) connectFileProjectEditor(controller, host);
   await wasmReady;
   render();

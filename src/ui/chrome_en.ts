@@ -894,6 +894,11 @@ export const en = {
   foldBottomPane: "Fold / expand lower pane",
   pinBottomPane: "Pin lower pane open",
   stackedPickSource: "Pick source ▴",
+  defaultEditorViewLabel: "Default editor view",
+  defaultEditorViewTreemap: "Treemap (recommended)",
+  defaultEditorViewAuto: "Auto (>400 blocks)",
+  defaultEditorViewFull: "Full Blockly",
+  treemapDropHint: "Drop a source field onto a leaf tile to map it",
 } as const;
 
 export type ChromeMessages = { [K in keyof typeof en]: string };

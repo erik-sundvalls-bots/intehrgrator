@@ -19,6 +19,7 @@ import type {
   ProjectBundle,
   ProjectQuestion,
   ProjectSettings,
+  ProjectViewState,
   AiGuessworkLevel,
   SchemaIssue,
   SchemaTreeNode,
@@ -246,6 +247,7 @@ export class WorkbenchController {
   private handlebarsTemplate = "";
   private sheets: SheetDocument[] = [];
   private questions: ProjectQuestion[] = [];
+  private viewState: ProjectViewState | null = null;
   private generatedCode = "";
   private testResult: TestResult | null = null;
   private exampleTestResults = new Map<string, TestResult>();
@@ -465,6 +467,7 @@ export class WorkbenchController {
       handlebarsTemplate: this.handlebarsTemplate,
       sheets: this.getSheetsClonedCached(),
       questions: this.questions,
+      viewState: this.viewState,
       aiGuessworkLevel: normalizeAiGuessworkLevel(this.settings.aiGuessworkLevel),
       generatedCode: this.generatedCode,
       testResult: this.testResult,
@@ -3011,9 +3014,15 @@ export class WorkbenchController {
         sheets: cloneSheets(this.sheets),
       },
       ...(this.questions.length ? { questions: structuredClone(this.questions) } : {}),
+      ...(this.viewState ? { ui: structuredClone(this.viewState) } : {}),
       settings: pruneHintSettings(this.skeleton, this.model, this.settings),
       urlHistory: this.captureUrlHistory(),
     };
+  }
+
+  /** Update persisted per-project UI view state without forcing a full re-render. */
+  setProjectViewState(partial: Partial<ProjectViewState>): void {
+    this.viewState = { ...(this.viewState ?? {}), ...partial };
   }
 
   private loadBundle(
@@ -3042,6 +3051,7 @@ export class WorkbenchController {
     this.handlebarsTemplate = "";
     this.sheets = normalizeSheets(bundle.mapping.sheets ?? []);
     this.questions = Array.isArray(bundle.questions) ? structuredClone(bundle.questions) : [];
+    this.viewState = bundle.ui ? structuredClone(bundle.ui) : null;
     this.templateFilename = "";
     this.templateContent = "";
     this.templateId = "";

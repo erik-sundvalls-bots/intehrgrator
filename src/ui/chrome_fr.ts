@@ -675,4 +675,9 @@ export const fr: ChromeMessages = {
   foldBottomPane: "Replier / déplier le panneau inférieur",
   pinBottomPane: "Épingler le panneau inférieur ouvert",
   stackedPickSource: "Choisir source ▴",
+  defaultEditorViewLabel: "Vue d'éditeur par défaut",
+  defaultEditorViewTreemap: "Treemap (recommandé)",
+  defaultEditorViewAuto: "Auto (>400 blocs)",
+  defaultEditorViewFull: "Blockly complet",
+  treemapDropHint: "Déposez un champ source sur une feuille pour le mapper",
 };
