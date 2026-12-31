@@ -34,13 +34,30 @@ Four strands of evidence, all against `d920f37`:
 
 | Strand | What was done |
 |--------|---------------|
-| **Hands-on walkthrough** | Dev server (`deno task dev`), Chromium at **1280×712** (a common clinical laptop size). Tasks: first view; load *Dummy vitals (JSON Schema → openEHR Template) — unmapped*; click-to-map 3–4 fields on the canvas and in the Mapping Spec; read Conversion Test Run(s); large sets (*Obstetric MHV1 … — unmapped*, *Medication order data … Karda … — unmapped*) in Treemap Overview and Scoped Blockly; Help, Settings, ⓘ; Save / Export. |
+| **Hands-on walkthrough** | Dev server (`deno task dev`), Chromium at **1280×712**, which is the *laptop* screen class (user group 2 below). Tasks: first view; load *Dummy vitals (JSON Schema → openEHR Template) — unmapped*; click-to-map 3–4 fields on the canvas and in the Mapping Spec; read Conversion Test Run(s); large sets (*Obstetric MHV1 … — unmapped*, *Medication order data … Karda … — unmapped*) in Treemap Overview and Scoped Blockly; Help, Settings, ⓘ; Save / Export. |
 | **Code audit** | `web/main.ts`, `src/workbench/`, `src/treemap/`, `src/blockly/`, `src/ui/`. Click-to-map, keyboard, navigation, feedback, reuse, render paths. |
 | **Tutorial review** | [TUTORIAL.md](../TUTORIAL.md) and all of `docs/tutorial/`, checked against UI strings in `src/ui/chrome_en.ts`, `web/index.html` and `web/main.ts`. |
 | **Prior-work survey** | PRDs, design docs, `docs/future/`, ADRs, CHANGELOG and open issues. |
 
 > [!NOTE]
 > The walkthrough ran in a sandboxed browser with modest CPU. Some timings (especially the MHV1 Treemap freeze in §5) need confirming on a normal workstation. Findings marked *observed* came from the walkthrough. Findings with a `file:line` reference were checked in code.
+
+### User groups and screen classes
+
+The proposals are prioritised for three user groups. The same three groups are recorded in [UI_ARCHITECTURE.md § Target users and screen classes](../UI_ARCHITECTURE.md#target-users-and-screen-classes).
+
+| Priority | User group | Typical screen | Layout today |
+|----------|------------|----------------|--------------|
+| **1 (main)** | Informaticians at Karolinska doing day-to-day mapping work | **Large desktop monitors**, often more than one. For example 2560×1440, 3440×1440 ultrawide or 4K with OS scaling. Mouse and keyboard, Windows and Edge. | Three side-by-side panes, with a lot of unused space |
+| **2** | The same people, or occasional mappers, on a **laptop** | About 1280–1536 CSS px wide (for example 1920×1080 at 125–150 % scaling). Trackpad or mouse. | Three side-by-side panes, cramped |
+| **3 (lowest)** | Someone reviewing or making small edits on an **older iPad or a modern iPad mini** | Under 1100 px wide, touch, often portrait | Panes **stacked in a column** (the `max-width: 1100px` rules in `web/styles.css`) |
+
+**Consequences for this document:**
+
+- **Efficiency proposals target group 1 first.** Keyboard navigation, mapping runs, multi-pane visibility and using the screen width all pay off most on a large monitor with a keyboard.
+- **Laptop findings stay in the document.** They are real, but layout fixes that only matter at 1280 px rank below the group 1 layout work.
+- **The walkthrough did not cover group 1.** Repeat it at 2560×1440 and 3840×2160 at 150 % before finalising [§4.6](#46-layout-per-user-group).
+- **For group 3 the aim is "nothing breaks and review is comfortable"**, not mapping throughput.
 
 ## 2. The mapping loop and where time goes
 
@@ -74,7 +91,7 @@ So for a 300-leaf template, the bind itself is about 300 clicks, and finding the
 
 ![Listening mode at 1280×712: magnitude slot clipped under the zoom controls, status bar truncated to “Listenin…”](mapping-efficiency-assets/listening-mode-1280.png)
 
-*Total Blockly in listening mode at 1280×712. The armed Systolic `magnitude` slot is partly hidden under the zoom controls, and the status bar truncates the listening message.*
+*Total Blockly in listening mode at 1280×712 (laptop class). The armed Systolic `magnitude` slot is partly hidden under the zoom controls, and the status bar truncates the listening message.*
 
 ## 3. Top recommendations
 
@@ -90,7 +107,7 @@ Ordered by expected gain in mapping throughput against effort (S < 1 day, M = da
 | 6 | **Ctrl+K "Go to"** over target slots, source fields and commands, in every mode | High | M | [4.2](#42-finding-the-next-target-slot) |
 | 7 | **Slot inspector:** candidates, hints and live example values for the selected slot, outside Treemap too | High | M | [4.5](#45-reuse-and-bulk-work) |
 | 8 | **Copy / paste mapping** and **"map siblings like this"** | High | M | [4.5](#45-reuse-and-bulk-work) |
-| 9 | **Laptop layout pass** at 1280×720: no clipped canvas slots, no hidden Test Run tab, no overlapping floating buttons | Medium | S–M | [4.6](#46-layout-at-laptop-sizes) |
+| 9 | **Layouts per screen class.** Large screens first: Test Run always visible, Spec beside the canvas, no early truncation, second-monitor pop-outs. Laptops: lower panes and AI chat folded until needed. iPad: stacked sanity. | High (large screens) / Medium (laptop) | M | [4.6](#46-layout-per-user-group) |
 | 10 | **Tutorial:** fix stale labels now, then restructure into tracks with exercises built on Example Sets, and publish per version | High (onboarding) | S → M | [7](#7-tutorial-improvements) |
 
 ## 4. Workbench findings and proposals
@@ -240,20 +257,105 @@ Ordered by expected gain in mapping throughput against effort (S < 1 day, M = da
 4. **Bulk map by name.** Select a source subtree and a target container, auto-pair children by score, then review the result in the same preview.
 5. **Recent sources** (the last 10 bound source paths) at the top of the inline card and of Ctrl+K.
 
-### 4.6 Layout at laptop sizes
+### 4.6 Layout per user group
 
-All *observed* at 1280×712:
+The layout should adapt to the three screen classes in [§1](#user-groups-and-screen-classes). Today there are two layouts: side-by-side above 1100 px and stacked below. One set of split ratios is stored for the whole side-by-side range, so a 4K monitor and a 1280 px laptop share the same proportions.
+
+The proposal is three **screen classes**, each with its own default split ratios and its own saved user ratios. The `.stacked-resize-handle` heights are already stored separately from the desktop ratios, which is the same idea.
+
+| Class | Rule (CSS px, after OS scaling) | Who |
+|-------|---------------------------------|-----|
+| `wide` | ≥ 1800 px wide | Group 1: large monitors |
+| `laptop` | 1100–1799 px | Group 2: laptops |
+| `stacked` | < 1100 px, or a coarse pointer in portrait | Group 3: iPad (existing rules) |
+
+Persist the class-specific layout per browser. The project bundle stays layout-free.
+
+#### 4.6.1 Large screens (group 1, main priority)
+
+On a large monitor the problem is not missing space. It is **space the workbench does not use**, plus **long mouse travel** between panes. All of these proposals help efficiency directly.
+
+1. **Test Run always visible.**
+   - In `wide`, split the right pane vertically: Target schema (or Generated script) on top, **Conversion Test Run(s) below**.
+   - The user then sees the effect of each bind without switching tabs.
+   - The current tab group stays as a fallback in `laptop`.
+2. **Mapping Spec beside the canvas, as an option.**
+   - On wide monitors (especially 21:9), horizontal space is plentiful and vertical space is not.
+   - A layout toggle puts the Mapping Spec **to the right of the canvas** instead of below it.
+   - The canvas and the Spec are then both full height, and the Spec rows are no longer cut off horizontally.
+3. **Slot inspector as a permanent column.** The panel from [§4.5](#45-reuse-and-bulk-work) gets its own column in `wide` and is not a tab. Candidates, live example values and hints then sit next to the slot being edited.
+4. **Do not shorten labels and paths early.**
+   - Blockly source-path labels, Treemap tile labels and Spec columns should use the width that is actually available.
+   - Today, reading mode abbreviates paths even when the screen has room.
+   - This builds on #416 (middle ellipsis, full-path tooltips). The width budget should come from the pane width, not a fixed character count.
+5. **Scale defaults to the screen.**
+   - Blockly `startScale` and the Treemap tile size follow the class.
+   - Add a **UI size** setting (compact / normal / large). Large monitors are often used at a distance or with OS scaling, and informaticians differ in what they find comfortable.
+6. **Less mouse travel.** On a 3440 px screen, the Source tree (far left) and a canvas slot can be about 1500 px apart. That makes click-to-map tiring and drag-and-drop worse. Ways to shorten it:
+   - keyboard binding and Ctrl+K ([§4.1](#41-the-bind-step), [§4.2](#42-finding-the-next-target-slot));
+   - **source candidates next to the slot** in the slot inspector;
+   - an optional **Source column next to the canvas** in `wide`, with Target & Previews on the far right.
+7. **Second-monitor pop-outs.**
+   - Many informaticians have two monitors.
+   - **Open viewer window** already opens a live canvas, with the agent legend and history, in a separate window ([agent_observer.ts](../../src/web/agent_observer.ts)).
+   - Extend the same mechanism to **pop out Conversion Test Run(s), the Mapping Spec, or Tables & Sheets** to a second window, kept in sync the same way the agent observer is.
+   - Mapping happens on one monitor and verification on the other.
+8. **Show all bottom tabs at once.** When the bottom pane is tall enough, show Mapping Spec, Tables & Sheets and Hints **side by side** in `wide`, instead of as tabs.
+
+#### 4.6.2 Laptops (group 2)
+
+On a laptop the canvas is the bottleneck. At 1280×712 the canvas is about 460 px wide and about 300 px tall, once the lower Mapping Editors pane and the right pane take their share. The core proposal is to **fold away the lower panes until they are needed**.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Folded
+  Folded --> Peek: click a tab in the folded strip
+  Folded --> Peek: app needs the pane, e.g. Sheet or decision table edit, Hints apply, Block details, Spec-only Go to
+  Peek --> Folded: Esc, or back to the canvas when not pinned
+  Peek --> Pinned: pin
+  Pinned --> Folded: unpin and fold
+```
+
+1. **Lower Mapping Editors pane (Mapping Spec / Tables & Sheets / Hints).**
+   - **Folded** is the default in `laptop`: only the tab strip (about 28 px) is visible, with counts (for example `Hints 💡 3`, `⚠ 2`).
+   - **Clicking a tab** slides the pane up (**Peek**). It overlays or pushes the canvas, depending on the user's choice.
+   - **It also slides up automatically** when the task needs it:
+     - opening or editing a Sheet or decision table (for example from a decision-table block, the Helpers strip, or the hit-policy ⓘ);
+     - applying a value-set hint as a decision table or sheet lookup;
+     - **Block details**;
+     - a Ctrl+K or error target that exists only in the Spec.
+   - **It folds back** on Esc, or when the user returns to the canvas, unless pinned 📌.
+   - The pin and the peek height are remembered for the `laptop` class.
+2. **AI chat (lower right).**
+   - It already starts collapsed and remembers its state ([ai_chat_panel.ts `readCollapsed`](../../src/ui/ai_chat_panel.ts), `intehrgrator.ai.chatCollapsed`).
+   - In `laptop`, make the collapsed state a slim header (title, unread or running indicator, ↑). When it expands, it **slides up as an overlay** over the Target & Previews tabs instead of squeezing the Target schema.
+   - It slides up automatically when the user adds a context chip (**Add to AI chat**, `A`) or when a running turn asks a question. It folds back like the bottom pane.
+3. **Test Run summary in the pane header.** "Conversion Test Run(s)" is hidden behind a `>` tab-scroll arrow at 1280 px. A ✅ / ⚠ count in the Target & Previews header, with shorter tab labels ("Script", "Test Run"), keeps the result visible.
+4. **Other laptop findings**, all *observed* at 1280×712:
 
 | Finding | Proposal |
 |---------|----------|
-| The Blockly canvas is about 460 px wide. `magnitude` slots and their source blocks are clipped under the `+`/`−` zoom controls, also in Scoped Blockly. | Move the zoom controls to the bottom-left. Let the Source and Target panes collapse to icons (Source already has a slide toggle). Remember pane sizes per breakpoint. |
-| **Conversion Test Run(s)** is hidden behind a `>` tab-scroll arrow, and "Generated conversion script(s)" is truncated. | Shorter tab labels ("Script", "Test Run"). Or put the Test Run summary (✅ / ⚠ count) in the pane header so it is always visible. |
-| Floating 🔍 📋 ⬇ buttons overlap tree rows and Spec rows (for example over "simple-diagnose-and-vitals COMPOSITION"). | Put them in the pane header row, or reserve a gutter. |
+| `magnitude` slots and their source blocks are clipped under the `+`/`−` zoom controls, also in Scoped Blockly. | Move the zoom controls to the bottom-left, or make them auto-hide. Folding the lower pane (item 1) and sliding Source away also help. |
+| Floating 🔍 📋 ⬇ buttons overlap tree rows and Spec rows (for example over "simple-diagnose-and-vitals COMPOSITION"). | Put them in the pane header row, or reserve a gutter. This applies to every class. |
 | The Treemap inline card can overlap the top menu. | Clamp the card's position below the toolbar. |
-| The status bar truncates its most useful parts ("Listenin…", "Loaded …"). | Split it into fixed segments: counts on the left, a transient message chip, save state. Show the full text on hover. |
+| The status bar truncates its most useful parts ("Listenin…", "Loaded …"). | Split it into fixed segments: counts on the left, a transient message chip, save state. Show the full text on hover. This applies to every class. |
 | In Scoped Blockly, "Tables & Sheets" and "Hints 💡 2" wrap onto two lines. | Use compact tab labels or an overflow menu. |
+
+These findings apply to every class, but they were most visible on the laptop:
+
+| Finding | Proposal |
+|---------|----------|
 | The Mapping Spec ⓘ **Block details** opens a near-full-screen raw Blockly JSON dump. | Show a readable summary by default (label, path, RM type, expression, warnings), with the JSON behind a "Show JSON" toggle. |
 | Overview-ruler warning ticks in the Spec overlap and cannot be clicked. | Merge ticks that are closer than their height, and show "×N". |
+
+#### 4.6.3 iPad and iPad mini (group 3, lowest priority)
+
+The `stacked` layout already exists: panes in a column, generous heights, touch resize handles, and long-press menus (CHANGELOG 0.14 and Unreleased). The aim is to keep it working and to make **review and small fixes** comfortable, not to optimise throughput.
+
+1. **Click-to-map without scrolling away.** When a slot is armed in `stacked`, open the source tree (with search) as a **bottom sheet** over the current pane. Then the user does not have to scroll up to the Source pane and lose sight of the slot.
+2. **No hover-only controls.** Treemap container controls and some tooltips are hover-only. Every one needs a tap or long-press equivalent. The progress chip ([§4.2](#42-finding-the-next-target-slot)) gives touch users the `N` / `E` navigation that keyboard users get.
+3. **Fold the lower panes as on laptops.** The folded tab strip and peek behaviour from [4.6.2](#462-laptops-group-2) suit the stacked layout too. The Mapping Spec does not need its own tall stacked block by default.
+4. **Regression coverage only.** Add one Playwright smoke test at 768×1024 (older iPad, portrait) and one at 744×1133 (iPad mini portrait). They load an Example Set, map one field and read the Test Run. Today 42 of the 45 UI-test viewports are 1400–1600 px wide. One each is 1100, 1280 and 1300 px.
 
 ### 4.7 Projects, saving and menus
 
@@ -465,9 +567,9 @@ No document has human time or click data. The Karda benchmark measures agent out
 
 | Metric | How | Baseline (this review) |
 |--------|-----|------------------------|
-| Actions per mapped field (canvas, Spec, Treemap) | Playwright script over *Dummy vitals → openEHR — unmapped* and *Karda medication order — unmapped*, counting clicks and keys to map N listed fields | 3–5 / 2 + scroll / 2 |
+| Actions per mapped field (canvas, Spec, Treemap) | Playwright script over *Dummy vitals → openEHR — unmapped* and *Karda medication order — unmapped*, counting clicks and keys to map N listed fields. Run it at the `wide` class (2560×1440) as the primary figure and at `laptop` (1280×720) as the secondary one | Laptop: 3–5 / 2 + scroll / 2. Wide: not yet measured |
 | Render time per bind | `performance.mark` around `render()`, plus a bind on the MHV1 fixture (UI seam, [TESTING.md](../TESTING.md)) | not yet measured; MHV1 Treemap filter > 40 s (*observed*) |
-| Time to first successful mapping (new user) | Moderated session: 3–5 informaticians, think-aloud, starting from the first view | not yet measured |
+| Time to first successful mapping (new user) | Moderated session: 3–5 informaticians, think-aloud, starting from the first view, on their own large-screen setup | not yet measured |
 | Tutorial task success | Each Track A lecture ends with a Check-yourself; record pass rate in sessions | not yet measured |
 | Docs drift | Count of tutorial bold labels not found in UI strings (CI check, §7.4) | at least 6 known |
 
@@ -486,7 +588,8 @@ The following are **already planned** and are referenced here, not proposed agai
 | #251, #214 | AI chat tabs, several source schemas | Out of scope |
 | [function-test-harnesses.md](../future/function-test-harnesses.md) | Slot inspector, all-examples Test Run, coverage | §4.4 and §4.5 reuse those designs |
 | [mapping-preview-vs-typescript.md](mapping-preview-vs-typescript.md) L27 | Preview ≠ TypeScript banner | Listed in §4.4 |
-| [treemap_mode_analysis.md](treemap_mode_analysis.md) L19, L77 | Stacked header bars, three parallel target trees | §4.6 layout pass continues this |
+| [treemap_mode_analysis.md](treemap_mode_analysis.md) L19, L77 | Stacked header bars, three parallel target trees | §4.6 continues this, per screen class |
+| [UI_ARCHITECTURE.md](../UI_ARCHITECTURE.md#target-users-and-screen-classes) | Target users and screen classes | Gives the priority order used in §4.6 |
 
 ## 10. Phased plan
 
@@ -503,7 +606,8 @@ flowchart LR
 - Errors chip button (#410 part); counts on filter chips; clickable status segments (§4.2, §4.4).
 - Export filename; Save naming; Ctrl+S; Animations default *Follow system* (§4.7).
 - Treemap search debounce; skip unchanged tree rebuilds (§5).
-- Layout fixes: zoom-control position, tab labels, floating buttons, card clamp (§4.6).
+- Layout, all classes: floating buttons into pane headers, status-bar segments, card clamp, readable Block details (§4.6).
+- Large screens: Test Run summary in the pane header; label and path width from the available pane width (with #416) (§4.6.1).
 
 **Phase 2: flow.**
 
@@ -514,6 +618,9 @@ flowchart LR
 - Clickable target tree with coverage; persisted view state (§4.2, §4.3).
 - Tutorial restructure into tracks, lecture template, split pages, publish per version, screenshot refresh (§7.2, §7.4).
 - First-run card, actionable empty states, more ⓘ (§6).
+- Screen classes (`wide` / `laptop` / `stacked`) with their own saved ratios.
+- `wide`: Test Run split below Target schema, optional Spec-beside-canvas, UI size setting.
+- `laptop`: folded lower Mapping Editors pane with peek, pin and auto-open; AI chat overlay; zoom-control position; short tab labels (§4.6.1, §4.6.2).
 
 **Phase 3: power tools.**
 
@@ -521,6 +628,8 @@ flowchart LR
 - Slot inspector in every mode (§4.5, with #409).
 - Copy / paste mapping; map siblings like this; bulk map by name (§4.5).
 - Keyboard-navigable trees and tiles (§4.1).
+- `wide`: slot inspector column, Source-next-to-canvas option, second-monitor pop-outs, side-by-side bottom tabs (§4.6.1).
+- `stacked`: source bottom sheet for click-to-map, touch equivalents for hover-only controls, iPad smoke tests (§4.6.3).
 - New expert lectures, the Learning group with *Compare with answer*, the guided tour, and the docs-drift CI check (§7.3–7.5, §6).
 
 ## 11. Open questions
@@ -529,4 +638,6 @@ flowchart LR
 2. **Re-map gesture.** Should clicking a mapped slot simply arm it (with a confirm on overwrite), or does that risk accidental rebinds? Alt+click is safe but hard to discover.
 3. **Slot inspector placement.** Should it be a right-side panel (which competes with Target & Previews) or a bottom-pane tab next to Mapping Spec / Tables & Sheets / Hints?
 4. **Tutorial hosting.** Plain Markdown rendered by a small static page, or a docs generator? The desktop bundle needs it offline either way.
-5. **Moderated sessions.** Who are 3–5 informaticians (Region Stockholm, Karolinska) available for a baseline and a follow-up session around Phase 2?
+5. **Screen setups.** What resolutions, OS scaling and monitor counts do Karolinska informaticians actually use? This sets the `wide` breakpoint (1800 px is a guess) and decides whether second-monitor pop-outs are worth Phase 3.
+6. **Laptop fold behaviour.** When the lower pane peeks, should it overlay the canvas (no reflow, faster) or push it (nothing hidden)? Should it fold back automatically after a Sheet edit?
+7. **Moderated sessions.** Who are 3–5 informaticians (Region Stockholm, Karolinska) available for a baseline and a follow-up session around Phase 2?
