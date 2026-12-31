@@ -108,10 +108,34 @@ export function targetSchemaTreeFromSkeleton(
 
 export type TargetTreeSelectHandler = (slotId: string, event?: MouseEvent) => void;
 
+export type TargetSlotStatus = "mapped" | "ai-unreviewed" | "mandatory-missing" | "error";
+
 export interface TargetSchemaTreeOptions {
   /** openEHR targets only. Other formats keep the tree they had before. */
   discloseOptionalRm?: boolean;
   rmOptionalToggleLabel?: SchemaTreeRenderOptions["rmOptionalToggleLabel"];
+  /** Optional status badges per slotId (✓ mapped, ✦ AI-unreviewed, ⚠ mandatory missing, ✕ error). */
+  statusBySlot?: ReadonlyMap<string, TargetSlotStatus>;
+  /** When true, hide mapped leaves and containers with no unmapped descendants. */
+  unmappedOnly?: boolean;
+  /** Tooltip/aria text for status badges. */
+  statusLabel?: (status: TargetSlotStatus) => string;
+}
+
+export function filterTargetUnmapped<T extends TargetTreeNode | SchemaTreeNode>(
+  nodes: readonly T[],
+  statusBySlot?: ReadonlyMap<string, TargetSlotStatus>,
+): T[] {
+  const out: T[] = [];
+  for (const node of nodes) {
+    const filteredChildren = filterTargetUnmapped(node.children as T[], statusBySlot);
+    const status = statusBySlot?.get(node.path);
+    const isUnmappedLeaf = node.children.length === 0 && status !== "mapped";
+    if (isUnmappedLeaf || filteredChildren.length > 0) {
+      out.push({ ...node, children: filteredChildren });
+    }
+  }
+  return out;
 }
 
 const LARGE_TARGET_TREE_THRESHOLD = 400;
@@ -144,23 +168,26 @@ export function renderTargetSchemaTree(
   options: TargetSchemaTreeOptions = {},
 ): void {
   container.classList.add("target-schema-tree");
+  const visibleNodes = options.unmappedOnly
+    ? filterTargetUnmapped(nodes, options.statusBySlot)
+    : nodes;
   const disclose = options.discloseOptionalRm === true;
   const treeKey = `target\0${nodes[0]?.path ?? ""}\0${nodes.length}`;
   const expanded = disclose
     ? rmExpansionPaths(container, treeKey)
     : new Set<string>();
-  const totalNodes = countTargetTreeNodes(nodes);
+  const totalNodes = countTargetTreeNodes(visibleNodes);
   const lazyCollapse = totalNodes > LARGE_TARGET_TREE_THRESHOLD;
   const branchExpanded = lazyCollapse
     ? targetBranchExpansion(container, `${treeKey}\0${totalNodes}`)
     : null;
   const rerender = () => renderTargetSchemaTree(container, nodes, onSelect, emptyLabel, options);
   container.innerHTML = "";
-  if (!nodes.length) {
+  if (!visibleNodes.length) {
     container.textContent = emptyLabel;
     return;
   }
-  for (const node of nodes) {
+  for (const node of visibleNodes) {
     container.appendChild(
       buildTargetNode(
         node,
@@ -172,7 +199,7 @@ export function renderTargetSchemaTree(
         options,
         rerender,
         "",
-        nodes,
+        visibleNodes,
       ),
     );
   }
@@ -249,6 +276,23 @@ function buildTargetNode(
         activeTargetDrag = null;
       });
     });
+  }
+  const status = !synthetic ? options.statusBySlot?.get(node.path) : undefined;
+  if (status) {
+    row.classList.add(`tree-row-target-${status}`);
+    const badge = document.createElement("span");
+    badge.className = `tree-target-badge tree-target-badge--${status}`;
+    badge.textContent = status === "mapped"
+      ? "✓"
+      : status === "ai-unreviewed"
+      ? "✦"
+      : status === "mandatory-missing"
+      ? "⚠"
+      : "✕";
+    const statusText = options.statusLabel?.(status) ?? status;
+    badge.title = statusText;
+    badge.setAttribute("aria-label", statusText);
+    row.appendChild(badge);
   }
   row.appendChild(label);
 

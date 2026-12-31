@@ -108,6 +108,13 @@
           <div id="settings-reduce-motion-status" class="settings-system-note">System: reduce motion is OFF</div>
           <button id="btn-settings-animations-reset" class="settings-reset-btn" type="button">Reset to default</button>
         </fieldset>
+        <fieldset class="settings-fieldset">
+          <legend data-i18n="mappingEditors">Mapping Editors</legend>
+          <label class="settings-radio-row">
+            <input id="chk-settings-advance-after-map" type="checkbox" />
+            <span data-i18n="advanceAfterMap" data-i18n-title="advanceAfterMapTitle">Advance to next slot after mapping</span>
+          </label>
+        </fieldset>
       </div>
     </div>
     <div class="menubar-item">
@@ -225,6 +232,15 @@
                 </span>
               </span>
               <span id="source-lang-widget" hidden></span>
+              <button
+                id="btn-source-unused-only"
+                class="pane-filter-toggle"
+                type="button"
+                aria-pressed="false"
+                title="Show only source fields not yet referenced in the mapping"
+                data-i18n="sourceUnusedOnly"
+                data-i18n-title="sourceUnusedOnlyTitle"
+              >Unused only</button>
               <div class="split-btn">
               <button id="btn-load-schema" class="pane-btn split-btn-main" type="button" data-i18n="loadSchema">Load Schema</button>
               <button
@@ -289,6 +305,7 @@
           </div>
         </div>
         <div class="pane-header-actions">
+          <button id="btn-mapping-run" class="pane-btn pane-btn-on-dark" type="button" title="Step through unmapped slots in output order" data-i18n="mappingRunStart">▶ Start run</button>
           <button id="btn-undo" class="pane-btn pane-btn-on-dark pane-btn-icon" type="button" title="Undo last mapping editor action" aria-label="Undo" data-i18n-title="undo" data-i18n-aria="undo" disabled>
             <svg focusable="false" aria-hidden="true" viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"></path></svg>
           </button>
@@ -325,6 +342,27 @@
         data-split-preferred="0"
       >
         <div id="mapping-top-stage" class="mapping-top-stage">
+          <div id="mapping-progress-strip" class="mapping-progress-strip" hidden aria-label="Mapping progress">
+            <div class="mapping-progress-track" aria-hidden="true"><div id="mapping-progress-fill" class="mapping-progress-fill" style="width: 0%"></div></div>
+            <button type="button" id="chip-jump-mandatory" class="progress-jump-chip progress-jump-chip--warn" hidden>⚠ 0 mandatory ▸</button>
+            <button type="button" id="chip-jump-hints" class="progress-jump-chip progress-jump-chip--hint" hidden>💡 0 hints ▸</button>
+            <button type="button" id="chip-jump-errors" class="progress-jump-chip progress-jump-chip--err" hidden>✕ 0 errors ▸</button>
+            <span class="mapping-run-spacer"></span>
+            <button type="button" id="btn-open-command-palette" class="progress-jump-chip" title="Command palette (Ctrl+K / Cmd+K)">⌘K</button>
+            <button type="button" id="btn-open-shortcuts" class="progress-jump-chip" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+          </div>
+          <div id="mapping-run-bar" class="mapping-run-bar" hidden role="region" aria-label="Mapping run">
+            <span id="mapping-run-label" class="mapping-run-label"></span>
+            <span id="mapping-run-count" class="mapping-run-count"></span>
+            <div class="tm-search-mode" role="group" aria-label="Mapping run scope">
+              <button type="button" class="tm-search-mode-btn active" data-run-scope="unmapped-mandatory" aria-pressed="true" data-i18n="mappingRunScopeMandatory">Mandatory</button>
+              <button type="button" class="tm-search-mode-btn" data-run-scope="unmapped-all" aria-pressed="false" data-i18n="mappingRunScopeAll">All unmapped</button>
+            </div>
+            <span class="mapping-run-spacer"></span>
+            <button type="button" id="btn-mapping-run-prev" class="pane-btn" title="Previous slot (Shift+N)">‹</button>
+            <button type="button" id="btn-mapping-run-skip" class="pane-btn" data-i18n="mappingRunSkip">Skip (Tab)</button>
+            <button type="button" id="btn-mapping-run-stop" class="pane-btn" data-i18n="mappingRunStop">Stop</button>
+          </div>
           <div id="listening-chip" class="listening-chip" hidden role="status" aria-live="polite">
             <span class="listening-chip-dot" aria-hidden="true"></span>
             <span id="listening-chip-text" class="listening-chip-text"></span>
@@ -409,6 +447,7 @@
               </div>
               <button id="tab-sheets" class="mapping-editor-tab" type="button">Tables & Sheets</button>
               <button id="tab-hints" class="mapping-editor-tab" type="button"><span data-i18n="hints">Hints</span> <span class="hints-count-chip" aria-hidden="true">💡 <span id="hints-count">0</span></span></button>
+              <button id="tab-slot-inspector" class="mapping-editor-tab" type="button" data-i18n="tabSlotInspector">Inspector</button>
             </div>
             <button
               id="btn-upload-spec"
@@ -503,6 +542,7 @@
           </div>
           <div id="sheets-host" class="sheets-host" hidden></div>
           <div id="hints-host" class="hints-host" hidden></div>
+          <div id="slot-inspector-panel" class="slot-inspector-panel" hidden></div>
         </div>
       </div>
     </section>
@@ -595,6 +635,18 @@
         <sl-tab slot="nav" panel="test" id="tab-test-run" data-i18n="tabTest">Conversion Test Run(s)</sl-tab>
 
         <sl-tab-panel name="target-schema">
+          <div class="section-header" style="padding: 4px 8px;">
+            <span class="mapping-run-spacer"></span>
+            <button
+              id="btn-target-unmapped-only"
+              class="pane-filter-toggle"
+              type="button"
+              aria-pressed="false"
+              title="Show only unmapped target slots"
+              data-i18n="targetUnmappedOnly"
+              data-i18n-title="targetUnmappedOnlyTitle"
+            >Unmapped only</button>
+          </div>
           <div id="target-schema-tree" class="tree-pane"></div>
         </sl-tab-panel>
 
@@ -1243,6 +1295,53 @@
       </label>
       <div class="dialog-actions">
         <button type="submit" id="recommended-version-dismiss" value="confirm" data-i18n="dismiss">Dismiss</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="dialog-command-palette" class="cmd-palette-dialog" aria-label="Command palette">
+    <div class="cmd-palette-input-wrap">
+      <input
+        id="cmd-palette-input"
+        class="cmd-palette-input"
+        type="text"
+        autocomplete="off"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="cmd-palette-list"
+        aria-autocomplete="list"
+        placeholder="Jump to slot, run command, or search…"
+        data-i18n-placeholder="commandPalettePlaceholder"
+      />
+    </div>
+    <div id="cmd-palette-list" class="cmd-palette-list" role="listbox" aria-label="Commands and slots"></div>
+  </dialog>
+  <dialog id="dialog-shortcuts" class="app-dialog" aria-labelledby="shortcuts-dialog-title">
+    <form method="dialog" class="dialog-form">
+      <h2 id="shortcuts-dialog-title" data-i18n="shortcutsTitle">Keyboard shortcuts</h2>
+      <table class="shortcuts-table">
+        <tbody>
+          <tr><td><kbd class="cmd-palette-kbd">Ctrl+K</kbd> / <kbd class="cmd-palette-kbd">Cmd+K</kbd></td><td>Open Command Palette</td></tr>
+          <tr><td><kbd class="cmd-palette-kbd">N</kbd> / <kbd class="cmd-palette-kbd">Shift+N</kbd></td><td>Next / previous unmapped slot</td></tr>
+          <tr><td><kbd class="cmd-palette-kbd">E</kbd> / <kbd class="cmd-palette-kbd">Shift+E</kbd></td><td>Next / previous validation error slot</td></tr>
+          <tr><td><kbd class="cmd-palette-kbd">H</kbd></td><td>Next hint slot</td></tr>
+          <tr><td><kbd class="cmd-palette-kbd">Alt+Click</kbd></td><td>Re-map already mapped block from source</td></tr>
+          <tr><td><kbd class="cmd-palette-kbd">?</kbd></td><td>Show keyboard shortcuts</td></tr>
+          <tr><td><kbd class="cmd-palette-kbd">Esc</kbd></td><td>Cancel listening / stop run / close dialog</td></tr>
+        </tbody>
+      </table>
+      <div class="dialog-actions">
+        <button type="submit" value="close" data-i18n="dismiss">Dismiss</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="dialog-map-siblings" class="app-dialog app-dialog--wide" aria-labelledby="map-siblings-title">
+    <form method="dialog" class="dialog-form" id="map-siblings-form">
+      <h2 id="map-siblings-title" data-i18n="mapSiblingsTitle">Apply mapping pattern to matching sibling slots</h2>
+      <p id="map-siblings-desc" class="dialog-hint"></p>
+      <div id="map-siblings-list" class="map-siblings-list"></div>
+      <div class="dialog-actions">
+        <button type="button" id="btn-map-siblings-cancel" class="pane-btn" data-i18n="cancel">Cancel</button>
+        <button type="submit" id="btn-map-siblings-apply" class="pane-btn pane-btn-primary" data-i18n="mapSiblingsApply">Apply to selected</button>
       </div>
     </form>
   </dialog>

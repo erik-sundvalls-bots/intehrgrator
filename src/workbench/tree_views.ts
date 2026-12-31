@@ -61,8 +61,12 @@ export interface TreeHighlightState {
 
 export interface SchemaTreeRenderOptions {
   onHighlight?: (syncPath: string | null, origin: "schema" | "instance") => void;
-  /** Instance-tree path â†’ validation message, for JSON Schema / structural mismatches. */
+  /** Instance-tree path -> validation message, for JSON Schema / structural mismatches. */
   invalidByPath?: Record<string, string>;
+  /** Canonical syncPaths referenced by the current mapping (coverage marks, #412). */
+  usedPaths?: ReadonlySet<string>;
+  /** Hide source leaves already referenced by the mapping (#412). */
+  unusedOnly?: boolean;
   /**
    * Accessible name for the optional-RM plus on an openEHR source row (#86).
    * The button itself shows only an encircled plus or minus.
@@ -70,10 +74,12 @@ export interface SchemaTreeRenderOptions {
   rmOptionalToggleLabel?: (action: "show" | "hide", nodeName: string) => string;
 }
 
+/** Update highlight + coverage badges in place without rebuilding tree DOM. */
 export function applyTreeHighlights(
   schemaPane: HTMLElement,
   instancePane: HTMLElement,
   state: TreeHighlightState,
+  usedPaths?: ReadonlySet<string>,
 ): void {
   for (const [pane, paneOrigin] of [
     [schemaPane, "schema"],
@@ -81,9 +87,24 @@ export function applyTreeHighlights(
   ] as const) {
     for (const row of pane.querySelectorAll<HTMLElement>(".tree-row")) {
       row.classList.remove("highlighted", "synced");
-      if (!state.syncPath) continue;
-      if (row.dataset.syncPath === state.syncPath) {
+      const sp = row.dataset.syncPath ?? "";
+      if (state.syncPath && sp === state.syncPath) {
         row.classList.add(state.origin === paneOrigin ? "highlighted" : "synced");
+      }
+      if (usedPaths) {
+        const isUsed = usedPaths.has(sp);
+        row.classList.toggle("tree-row--used", isUsed);
+        let badge = row.querySelector<HTMLElement>(":scope > .tree-cov-used");
+        if (isUsed && !badge) {
+          badge = document.createElement("span");
+          badge.className = "tree-cov-used";
+          badge.textContent = "✓";
+          badge.title = "Used in mapping";
+          badge.setAttribute("aria-label", "Used in mapping");
+          row.appendChild(badge);
+        } else if (!isUsed && badge) {
+          badge.remove();
+        }
       }
     }
   }
@@ -92,6 +113,23 @@ export function applyTreeHighlights(
 export type SourceTreeSelectHandler = (path: string, event?: MouseEvent) => void;
 
 const rmExpandedByContainer = new WeakMap<HTMLElement, { key: string; paths: Set<string> }>();
+
+function filterUnusedSourceNode(
+  node: SchemaTreeNode,
+  usedPaths: ReadonlySet<string>,
+): SchemaTreeNode | null {
+  if (!node.children.length) {
+    return usedPaths.has(canonicalSyncPath(node.path)) ? null : node;
+  }
+  const kept: SchemaTreeNode[] = [];
+  for (const child of node.children) {
+    const f = filterUnusedSourceNode(child, usedPaths);
+    if (f) kept.push(f);
+  }
+  if (!kept.length && usedPaths.has(canonicalSyncPath(node.path))) return null;
+  if (!kept.length) return null;
+  return kept.length === node.children.length ? node : { ...node, children: kept };
+}
 
 export function renderSchemaTree(
   container: HTMLElement,
@@ -102,10 +140,19 @@ export function renderSchemaTree(
 ): void {
   container.classList.add("schema-tree");
   container.classList.remove("instance-tree");
+  const displayNode = options.unusedOnly && options.usedPaths?.size
+    ? filterUnusedSourceNode(node, options.usedPaths)
+    : node;
   const expanded = expandedPaths(container, `${format}\0${node.path}\0${node.name}\0${node.type}`);
   const rerender = () => renderSchemaTree(container, node, onSelect, options, format);
   container.innerHTML = "";
-  container.appendChild(buildSchemaNode(node, onSelect, options, 0, format, expanded, rerender, "", []));
+  if (!displayNode) {
+    container.textContent = "All source fields are mapped.";
+    return;
+  }
+  container.appendChild(
+    buildSchemaNode(displayNode, onSelect, options, 0, format, expanded, rerender, "", []),
+  );
 }
 
 /** Expansion set for one tree container. A different container does not share it. */
@@ -130,8 +177,15 @@ export function renderInstanceTree(
 ): void {
   container.classList.add("instance-tree");
   container.classList.remove("schema-tree");
+  const displayNode = options.unusedOnly && options.usedPaths?.size
+    ? filterUnusedSourceNode(node, options.usedPaths)
+    : node;
   container.innerHTML = "";
-  container.appendChild(buildInstanceNode(node, onSelect, options, 0, format));
+  if (!displayNode) {
+    container.textContent = "All source fields are mapped.";
+    return;
+  }
+  container.appendChild(buildInstanceNode(displayNode, onSelect, options, 0, format));
 }
 
 const OMITTED_TREE_BAG_ATTRS = new Set(["content", "items", "value"]);
@@ -435,4 +489,49 @@ function formatSchemaMeta(node: SchemaTreeNode): string {
 function formatValue(value: unknown): string {
   if (typeof value === "string") return JSON.stringify(value);
   return String(value);
+}
+
+const treeKeyboardBound = new WeakSet<HTMLElement>();
+
+/**
+ * Bind roving keyboard navigation (`ArrowDown` / `ArrowUp` / `Home` / `End` / `Enter`)
+ * across visible `.tree-label` elements inside a schema, instance, or target tree.
+ * Safe to call repeatedly — attaches once per container.
+ */
+export function bindTreeKeyboardNavigation(container: HTMLElement): void {
+  if (treeKeyboardBound.has(container)) return;
+  treeKeyboardBound.add(container);
+  container.addEventListener("keydown", (ev) => {
+    const key = ev.key;
+    if (key !== "ArrowDown" && key !== "ArrowUp" && key !== "Home" && key !== "End" && key !== "Enter") {
+      return;
+    }
+    const target = ev.target as HTMLElement | null;
+    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "BUTTON")) {
+      return;
+    }
+    const labels = Array.from(container.querySelectorAll<HTMLElement>(".tree-label")).filter(
+      (el) => el.offsetParent !== null,
+    );
+    if (!labels.length) return;
+    const active = document.activeElement as HTMLElement | null;
+    const idx = active ? labels.indexOf(active) : -1;
+    if (key === "Enter") {
+      if (idx >= 0) {
+        ev.preventDefault();
+        labels[idx]!.click();
+      }
+      return;
+    }
+    ev.preventDefault();
+    let nextIdx = 0;
+    if (key === "ArrowDown") nextIdx = idx < 0 ? 0 : Math.min(labels.length - 1, idx + 1);
+    else if (key === "ArrowUp") nextIdx = idx < 0 ? labels.length - 1 : Math.max(0, idx - 1);
+    else if (key === "Home") nextIdx = 0;
+    else if (key === "End") nextIdx = labels.length - 1;
+    labels.forEach((el, i) => {
+      el.tabIndex = i === nextIdx ? 0 : -1;
+    });
+    labels[nextIdx]!.focus();
+  });
 }

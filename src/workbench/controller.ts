@@ -276,6 +276,16 @@ export class WorkbenchController {
   private exampleValidationCache = new WeakMap<object, Map<string, InstanceValidationIssue[]>>();
   private exampleTreeCache: { content: string; format: string; filename: string; tree: SchemaTreeNode | null } | null =
     null;
+  private batchDepth = 0;
+  private pendingBatchNotify = false;
+  private modelValidationCache: {
+    model: MappingModel;
+    skeleton: SkeletonNode[];
+    validationIssues: ReturnType<typeof validateModel>;
+    unmappedMandatory: number;
+  } | null = null;
+  private specTextCache: { blocklyState: unknown; specText: string } | null = null;
+  private sheetsCloneCache: { sheets: SheetDocument[]; cloned: SheetDocument[] } | null = null;
 
   constructor(
     private host: HostAdapter,
@@ -351,11 +361,70 @@ export class WorkbenchController {
     return () => this.listeners.delete(fn);
   }
 
+  /** Run multiple mutations while coalescing listener notifications into a single notifyChange(). */
+  batch<T>(fn: () => T): T {
+    this.batchDepth += 1;
+    try {
+      return fn();
+    } finally {
+      this.batchDepth -= 1;
+      if (this.batchDepth === 0 && this.pendingBatchNotify) {
+        this.pendingBatchNotify = false;
+        this.notifyChange();
+      }
+    }
+  }
+
   notifyChange(): void {
+    if (this.batchDepth > 0) {
+      this.pendingBatchNotify = true;
+      return;
+    }
     for (const fn of this.listeners) fn();
   }
 
+  private getModelValidationCached() {
+    const cached = this.modelValidationCache;
+    if (cached && cached.model === this.model && cached.skeleton === this.skeleton) {
+      return cached;
+    }
+    const next = {
+      model: this.model,
+      skeleton: this.skeleton,
+      validationIssues: validateModel(this.model, this.skeleton),
+      unmappedMandatory: countUnmappedMandatory(this.model, this.skeleton),
+    };
+    this.modelValidationCache = next;
+    return next;
+  }
+
+  private getSheetsClonedCached(): SheetDocument[] {
+    const cached = this.sheetsCloneCache;
+    if (cached && cached.sheets === this.sheets) {
+      return cached.cloned;
+    }
+    const cloned = cloneSheets(this.sheets);
+    this.sheetsCloneCache = { sheets: this.sheets, cloned };
+    return cloned;
+  }
+
+  private computeSpecTextLazy(): string {
+    if (!this.getBlocklyState) {
+      const cached = this.specTextCache;
+      if (cached && cached.blocklyState === this.blocklyState) {
+        return cached.specText;
+      }
+      const text = formatBlocklyState(this.blocklyState);
+      this.specTextCache = { blocklyState: this.blocklyState, specText: text };
+      return text;
+    }
+    return formatBlocklyState(this.getBlocklyState() ?? this.blocklyState);
+  }
+
   getState() {
+    const modelVal = this.getModelValidationCached();
+    let lazySpecText: string | undefined;
+    const controllerRef = this;
     return {
       projectId: this.projectId,
       templateFilename: this.templateFilename,
@@ -374,11 +443,16 @@ export class WorkbenchController {
       activeExample: this.examples.getActive(),
       exampleValidations: this.buildExampleValidations(),
       activeExampleValidation: this.buildActiveExampleValidation(),
-      specText: formatBlocklyState(this.getBlocklyState?.() ?? this.blocklyState),
+      get specText(): string {
+        if (lazySpecText === undefined) {
+          lazySpecText = controllerRef.computeSpecTextLazy();
+        }
+        return lazySpecText;
+      },
       blocklyState: this.blocklyState,
       blocklyReloadToken: this.blocklyReloadToken,
       handlebarsTemplate: this.handlebarsTemplate,
-      sheets: cloneSheets(this.sheets),
+      sheets: this.getSheetsClonedCached(),
       generatedCode: this.generatedCode,
       testResult: this.testResult,
       outputValidations: Object.fromEntries(this.outputValidations),
@@ -395,8 +469,8 @@ export class WorkbenchController {
       taskProgress: this.taskProgress,
       exampleSetExamplesLoading: this.exampleSetExamplesLoading,
       saveStatus: this.getSaveStatus(),
-      validationIssues: validateModel(this.model, this.skeleton),
-      unmappedMandatory: countUnmappedMandatory(this.model, this.skeleton),
+      validationIssues: modelVal.validationIssues,
+      unmappedMandatory: modelVal.unmappedMandatory,
       urlHistory: this.captureUrlHistory(),
       modelLanguage: this.target?.language ?? this.settings.modelLanguage ?? null,
       modelLanguages: this.target?.languages ?? [],

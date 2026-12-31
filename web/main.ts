@@ -14,6 +14,7 @@ import {
   renderSchemaTree,
   renderInstanceTree,
   applyTreeHighlights,
+  bindTreeKeyboardNavigation,
   parseSourceDragPayload,
   getActiveSourceDrag,
 } from "../src/workbench/tree_views.ts";
@@ -24,7 +25,26 @@ import {
   parseTargetDragPayload,
   renderTargetSchemaTree,
   targetSchemaTreeFromSkeleton,
+  type TargetSlotStatus,
 } from "../src/workbench/target_schema_tree.ts";
+import {
+  collectNavigableSlots,
+  formatMiddleEllipsis,
+  resolveValidationPathToSlotId,
+  stepNavigableSlot,
+  type SlotNavigationFilter,
+} from "../src/workbench/slot_navigation.ts";
+import {
+  createCommandPalette,
+  type CommandPaletteController,
+  type CommandPaletteItem,
+} from "../src/ui/command_palette.ts";
+import {
+  mountSlotInspector,
+  type SlotInspectorController,
+  type SlotInspectorData,
+} from "../src/ui/slot_inspector.ts";
+import { scoreLexicalCandidates } from "../src/treemap/lexical_match.ts";
 import type { TreeHighlightState } from "../src/workbench/tree_views.ts";
 import type { BlockSvg } from "blockly/core";
 import { canonicalSyncPath } from "../src/core/source/schema_loader.ts";
@@ -338,6 +358,7 @@ import {
   duplicateBlockInJson,
   rejectAiSuggestion,
   setFieldInBlocklyJson,
+  setSourceBinding,
   switchTextSlotRmTypeInJson,
 } from "../src/core/json_patch_helpers.ts";
 import {
@@ -450,6 +471,32 @@ const mappingJsonTab = document.getElementById("tab-mapping-json") as HTMLButton
 const sheetsTab = document.getElementById("tab-sheets") as HTMLButtonElement;
 const hintsTab = document.getElementById("tab-hints") as HTMLButtonElement;
 const hintsHost = document.getElementById("hints-host")!;
+const slotInspectorTab = document.getElementById("tab-slot-inspector") as HTMLButtonElement | null;
+const slotInspectorPanel = document.getElementById("slot-inspector-panel") as HTMLElement | null;
+const sourceUnusedOnlyBtn = document.getElementById("btn-source-unused-only") as HTMLButtonElement | null;
+const targetUnmappedOnlyBtn = document.getElementById("btn-target-unmapped-only") as HTMLButtonElement | null;
+const ADVANCE_AFTER_MAP_KEY = "intehrgrator.advanceAfterMap.v1";
+const IS_TEST_MODE_URL = new URLSearchParams(globalThis.location?.search ?? "").get("testMode") === "1";
+let sourceUnusedOnly = false;
+let targetUnmappedOnly = false;
+let recentSourcePaths: string[] = [];
+let copiedSlotMapping: { expression: string; sourcePath?: string; rmType: string } | null = null;
+let mappingRunActive = false;
+let mappingRunScope: "unmapped-mandatory" | "unmapped-all" = "unmapped-mandatory";
+let activeTextView: "mapping-json" | "sheets" | "hints" | "inspector" = "mapping-json";
+let commandPalette: CommandPaletteController | null = null;
+let slotInspector: SlotInspectorController | null = null;
+let lastInspectedSlotId: string | null = null;
+let lastSchemaTreeKey = "";
+let lastTargetTreeKey = "";
+let lastInstanceTreeKey = "";
+let currentUsedSourcePaths: Set<string> = new Set();
+let currentTargetStatusBySlot: Map<string, TargetSlotStatus> = new Map();
+let currentErrorSlotIds: Set<string> = new Set();
+let currentHintSlotIds: Set<string> = new Set();
+let currentActiveHintsCache: ReturnType<typeof collectValueSetHints> = [];
+const scopedViewportByContainer = new Map<string, { scrollX: number; scrollY: number; scale: number }>();
+let openAiChatForSlotFn: ((slotId: string, errorText?: string) => void) | null = null;
 const uploadSpecBtn = document.getElementById("btn-upload-spec") as HTMLButtonElement;
 const mappingJsonHost = document.getElementById("spec-editor")!;
 const specEditorWrap = document.getElementById("spec-editor-wrap")!;
@@ -1229,26 +1276,32 @@ function flashSheetsChrome(): void {
   globalThis.setTimeout(() => tab.classList.remove("sheets-flash"), 4000);
 }
 
-function showTextView(view: "mapping-json" | "sheets" | "hints"): void {
+function showTextView(view: "mapping-json" | "sheets" | "hints" | "inspector"): void {
+  activeTextView = view;
   const showSheets = view === "sheets";
   const showHints = view === "hints";
-  mappingJsonHost.hidden = showSheets || showHints;
-  if (specEditorWrap) specEditorWrap.hidden = showSheets || showHints;
+  const showInspector = view === "inspector";
+  mappingJsonHost.hidden = showSheets || showHints || showInspector;
+  if (specEditorWrap) specEditorWrap.hidden = showSheets || showHints || showInspector;
   sheetsHost.hidden = !showSheets;
   if (hintsHost) hintsHost.hidden = !showHints;
-  specBulkBar.hidden = showSheets || showHints;
+  if (slotInspectorPanel) slotInspectorPanel.hidden = !showInspector;
+  specBulkBar.hidden = showSheets || showHints || showInspector;
   if (sheetsActions) sheetsActions.hidden = !showSheets;
   mappingJsonTab.classList.toggle("active", view === "mapping-json");
   sheetsTab?.classList.toggle("active", showSheets);
   hintsTab?.classList.toggle("active", showHints);
-  if (uploadSpecBtn) uploadSpecBtn.hidden = showSheets || showHints;
+  slotInspectorTab?.classList.toggle("active", showInspector);
+  if (uploadSpecBtn) uploadSpecBtn.hidden = showSheets || showHints || showInspector;
   if (showSheets) sheetsPanel?.refresh();
   if (showHints) hintsPanel?.refresh();
+  if (showInspector) slotInspector?.refresh();
 }
 
 mappingJsonTab.addEventListener("click", () => showTextView("mapping-json"));
 sheetsTab?.addEventListener("click", () => showTextView("sheets"));
 hintsTab?.addEventListener("click", () => showTextView("hints"));
+slotInspectorTab?.addEventListener("click", () => showTextView("inspector"));
 
 function blockForHintSlot(slotId: string): Blockly.Block | null {
   const matches = workspace.getAllBlocks(false).filter((block) => {
@@ -2122,6 +2175,7 @@ function handleSourceSelection(
   if (editorMode === "treemap" && treemapPopover?.isOpen()) {
     const xpath = getSourceFormatHandler(format).pathToExpression(path);
     if (treemapPopover.applySourceFromClick(xpath)) {
+      recordRecentSourcePath(xpath);
       return;
     }
   }
@@ -2131,6 +2185,7 @@ function handleSourceSelection(
   if (selected && isHandlebarsInsertTarget(selected)) {
     const xpath = getSourceFormatHandler(format).pathToExpression(path);
     if (insertHandlebarsPathAtSelection(selected, xpath, Boolean(event?.shiftKey))) {
+      recordRecentSourcePath(xpath);
       persistBlocklyCanvas({ summary: "Insert Handlebars path" });
       return;
     }
@@ -2143,6 +2198,7 @@ function handleSourceSelection(
       : null;
     const prevUndoLen = workspace.getUndoStack?.()?.length ?? 0;
     fillListeningSourceQuery(state.listeningSourceBlockId, path, format);
+    recordRecentSourcePath(getSourceFormatHandler(format).pathToExpression(path));
     lastClickToMapBind = {
       at: performance.now(),
       path,
@@ -2160,13 +2216,25 @@ function handleSourceSelection(
   const prevUndoLen = armedSlot ? (workspace.getUndoStack?.()?.length ?? 0) : 0;
   controller.bindFromNode(path, format);
   if (armedSlot) {
-    lastClickToMapBind = {
+    const boundExpr = getSourceFormatHandler(format).pathToExpression(path);
+    recordRecentSourcePath(boundExpr);
+    const bindRec = {
       at: performance.now(),
       path,
       mode,
       beforeCanonical,
       prevUndoLen,
     };
+    lastClickToMapBind = bindRec;
+    if (mappingRunActive || getAdvanceAfterMapSetting()) {
+      const boundSlotId = armedSlot;
+      globalThis.setTimeout(() => {
+        if (lastClickToMapBind !== bindRec) return;
+        if (mappingRunActive || getAdvanceAfterMapSetting()) {
+          stepToNextUnmappedAfterBind(boundSlotId);
+        }
+      }, 280);
+    }
   }
 }
 
@@ -3269,6 +3337,13 @@ function openNodeInScopedBlockly(
       nodeId,
       SLICE_NODE_THRESHOLD,
     );
+  if (editorMode === "scoped-blockly" && lastScopedTargetId && workspace) {
+    scopedViewportByContainer.set(lastScopedTargetId, {
+      scrollX: workspace.scrollX,
+      scrollY: workspace.scrollY,
+      scale: workspace.scale,
+    });
+  }
   const { sliceJson, handle } = extractSlice(canonicalBlocklyState, targetId, {
     collapseUnmappedOptionalClusters: true,
   });
@@ -3300,6 +3375,7 @@ function openNodeInScopedBlockly(
   refreshAiReviewMarkers(workspace);
   Blockly.svgResize(workspace);
   const panId = nodeId.includes("::") ? nodeId.slice(0, nodeId.indexOf("::")) : nodeId;
+  const savedVp = panId === targetId ? scopedViewportByContainer.get(targetId) : undefined;
   const targetBlock = workspace.getBlockById(panId) ?? workspace.getBlockById(targetId);
   if (targetBlock) {
     selectedBlockId = targetBlock.id;
@@ -3311,7 +3387,16 @@ function openNodeInScopedBlockly(
     } else if (typeof (targetBlock as BlockSvg).select === "function") {
       (targetBlock as BlockSvg).select();
     }
-    panToBlock(targetBlock as BlockSvg);
+    if (savedVp && typeof workspace.scroll === "function") {
+      try {
+        workspace.setScale(savedVp.scale);
+        workspace.scroll(savedVp.scrollX, savedVp.scrollY);
+      } catch {
+        panToBlock(targetBlock as BlockSvg);
+      }
+    } else {
+      panToBlock(targetBlock as BlockSvg);
+    }
     const svgRoot = (targetBlock as BlockSvg).getSvgRoot?.();
     if (svgRoot) {
       svgRoot.classList.remove("intehrgrator-block-focus-flash");
@@ -3322,6 +3407,7 @@ function openNodeInScopedBlockly(
     }
   }
   refreshMappingSpecView(canonicalBlocklyState);
+  slotInspector?.refresh();
 }
 
 function splitCompositionContentChunks(
@@ -3622,6 +3708,13 @@ function initTreemapUi(): void {
     onLeafClick: (datum, anchorEl) => {
       treemapContextMenu?.close();
       treemapSelectedBlockId = datum.id;
+      if (datum.slotId) {
+        const s = controller.getState();
+        const vm = collectValueSlots(s.skeleton).find(
+          (vs) => vs.slotId === datum.slotId || vs.slotId.startsWith(`${datum.slotId}/value`),
+        );
+        lastInspectedSlotId = vm?.slotId ?? datum.slotId;
+      }
       renderTreemapAndModeBar();
       scrollMappingSpecToBlock(specEditor, datum.id);
       treemapPopover?.open(datum, anchorEl);
@@ -3824,6 +3917,12 @@ function initTreemapUi(): void {
   treemapPopover = createTreemapInlinePopover(hostEl, {
     getCanonicalState: () => getCanonicalBlocklyState() as BlocklyWorkspaceJson,
     getSourceFields: collectSourceFieldOptions,
+    getRecentSourcePaths: () => recentSourcePaths,
+    onAdvanceNext: (fromDatum) => {
+      if (fromDatum.slotId) {
+        stepToNextUnmappedAfterBind(fromDatum.slotId, { openPopover: true });
+      }
+    },
     getLabels: () => {
       const c = uiChrome();
       return {
@@ -3843,6 +3942,9 @@ function initTreemapUi(): void {
         applyNullFlavour: c.treemapApplyNullFlavour,
         clear: c.treemapClear,
         editScoped: c.treemapEditScoped,
+        applyAndNext: c.applyAndNext,
+        acceptAndNext: c.acceptAndNext,
+        recentSourcesHeading: c.recentSourcesHeading,
       };
     },
     onSemanticSearch: async (datum, fields, onProgress) => {
@@ -4776,8 +4878,11 @@ function applyBlockSelection(blockId: string | null, origin: "blockly" | "spec")
     if (origin === "blockly" && block) {
       // #246: resolve the block (or its nearest ancestor) to a Spec row and,
       // in tabbed layout, show the tab of the canvas root that owns it.
+      const anchorDoc = editorMode === "scoped-blockly" || !canonicalBlocklyState
+        ? Blockly.serialization.workspaces.save(workspace)
+        : canonicalBlocklyState;
       const anchor = specAnchorForBlocks(
-        Blockly.serialization.workspaces.save(workspace),
+        anchorDoc,
         blockAndAncestorIds(block),
       );
       specAnchorId = anchor?.blockId ?? null;
@@ -4799,13 +4904,23 @@ function applyBlockSelection(blockId: string | null, origin: "blockly" | "spec")
       ) {
         controller.clearListening();
       }
+      const selSlotId = (block ? owningValueSlotId(block) : null) ?? block.getFieldValue?.("SLOT_ID");
+      if (typeof selSlotId === "string" && selSlotId) {
+        lastInspectedSlotId = selSlotId;
+        highlightSourceXrefForSlot(selSlotId);
+      } else {
+        highlightSourceXrefForSlot(null);
+      }
     } else if (
       controller.getState().listeningSlotId ||
       controller.getState().listeningSourceBlockId
     ) {
-      lastBlocklyPointerAltKey = false;
       controller.clearListening();
+      highlightSourceXrefForSlot(null);
+    } else {
+      highlightSourceXrefForSlot(null);
     }
+    if (activeTextView === "inspector") slotInspector?.refresh();
   } finally {
     applyingSelection = false;
   }
@@ -6066,6 +6181,8 @@ function initBlocklyCanvasDrop(): void {
   let lastAppliedPath = "";
   let lastTargetAt = 0;
   let lastTargetSlot = "";
+  let targetHandledThisDrag = false;
+  let sourceHandledThisDrag = false;
   let lastOverX = 0;
   let lastOverY = 0;
   const applyPayloadAtPoint = (
@@ -6095,6 +6212,8 @@ function initBlocklyCanvasDrop(): void {
     } catch (err) {
       statusMain.textContent = err instanceof Error ? err.message : String(err);
       return false;
+    } finally {
+      lastSourceAt = Date.now();
     }
   };
 
@@ -6111,68 +6230,72 @@ function initBlocklyCanvasDrop(): void {
     if (payload.slotId === lastTargetSlot && now - lastTargetAt < 250) return true;
     lastTargetSlot = payload.slotId;
     lastTargetAt = now;
-    const skeleton = controller.getState().skeleton;
-    const node = findSkeletonNodeIn(skeleton, payload.slotId) ??
-      findSkeletonNode(payload.slotId);
-    if (!node) {
-      controller.setStatusMessage("That Target schema node is not in the loaded target.");
-      return true;
-    }
-    const parent = findParentSkeletonNode(skeleton, payload.slotId);
-    const leaf = !node.children.length || node.kind === "value";
-    const chipPath = node.rmAttribute
-      ? classAttributeScaffoldTarget(parent?.rmType || node.rmType, node.rmAttribute)
-      : "";
-    const chipField = scaffoldTargetFieldAtClientPoint(workspace, clientX, clientY);
-    if (leaf && chipField && chipPath) {
-      chipField.addTarget(chipPath);
-      persistBlocklyCanvas({ summary: "Add scaffold target chip" });
-      controller.setStatusMessage(`Scaffold target ${chipPath} (click the chip to toggle *.)`);
-      return true;
-    }
-    const valueHit = contextMapValueInputAtClientPoint(workspace, clientX, clientY);
-    if (valueHit) {
+    try {
+      const skeleton = controller.getState().skeleton;
+      const node = findSkeletonNodeIn(skeleton, payload.slotId) ??
+        findSkeletonNode(payload.slotId);
+      if (!node) {
+        controller.setStatusMessage("That Target schema node is not in the loaded target.");
+        return true;
+      }
+      const parent = findParentSkeletonNode(skeleton, payload.slotId);
+      const leaf = !node.children.length || node.kind === "value";
+      const chipPath = node.rmAttribute
+        ? classAttributeScaffoldTarget(parent?.rmType || node.rmType, node.rmAttribute)
+        : "";
+      const chipField = scaffoldTargetFieldAtClientPoint(workspace, clientX, clientY);
+      if (leaf && chipField && chipPath) {
+        chipField.addTarget(chipPath);
+        persistBlocklyCanvas({ summary: "Add scaffold target chip" });
+        controller.setStatusMessage(`Scaffold target ${chipPath} (click the chip to toggle *.)`);
+        return true;
+      }
+      const valueHit = contextMapValueInputAtClientPoint(workspace, clientX, clientY);
+      if (valueHit) {
+        const placed = placeSkeletonSubtreeOnWorkspace(workspace, node, {
+          x: 40,
+          y: 40,
+          skeleton,
+          targetFormat: controller.getState().target?.format,
+        });
+        const input = valueHit.block.getInput(`VAL${valueHit.index}`);
+        if (placed?.outputConnection && input?.connection) {
+          const existing = input.connection.targetBlock();
+          if (existing && !existing.isShadow()) existing.dispose(false);
+          input.connection.connect(placed.outputConnection);
+        }
+        persistBlocklyCanvas({ summary: "Drop Target schema onto default context map value" });
+        controller.setStatusMessage(`Nested ${node.label || node.rmType} on the default context map`);
+        return true;
+      }
+      const mapHit = defaultContextMapAtClientPoint(workspace, clientX, clientY);
+      if (mapHit && leaf && chipPath) {
+        const runtimeKey = chipPath.split(".").filter(Boolean).at(-1) ?? node.rmAttribute ?? "";
+        const index = appendContextMapEntry(mapHit, runtimeKey, [chipPath]);
+        persistBlocklyCanvas({ summary: "Add default context map entry from Target schema" });
+        controller.setStatusMessage(`Added entry ${runtimeKey} (${chipPath}) at row ${index + 1}`);
+        return true;
+      }
+      if (findSlotIdAtPoint(clientX, clientY)) {
+        controller.setStatusMessage(
+          "Drop a leaf onto scaffold-target chips, a subtree onto a value socket, or onto empty canvas.",
+        );
+        return true;
+      }
+      const { x, y } = workspacePositionFromClient(workspace, clientX, clientY);
       const placed = placeSkeletonSubtreeOnWorkspace(workspace, node, {
-        x: 40,
-        y: 40,
+        x,
+        y,
         skeleton,
         targetFormat: controller.getState().target?.format,
       });
-      const input = valueHit.block.getInput(`VAL${valueHit.index}`);
-      if (placed?.outputConnection && input?.connection) {
-        const existing = input.connection.targetBlock();
-        if (existing && !existing.isShadow()) existing.dispose(false);
-        input.connection.connect(placed.outputConnection);
-      }
-      persistBlocklyCanvas({ summary: "Drop Target schema onto default context map value" });
-      controller.setStatusMessage(`Nested ${node.label || node.rmType} on the default context map`);
+      if (!placed) return false;
+      persistBlocklyCanvas({ summary: "Pull Target schema subtree onto canvas" });
+      controller.setStatusMessage(`Added ${node.label || node.rmType} from Target schema`);
       return true;
+    } finally {
+      lastTargetAt = Date.now();
     }
-    const mapHit = defaultContextMapAtClientPoint(workspace, clientX, clientY);
-    if (mapHit && leaf && chipPath) {
-      const runtimeKey = chipPath.split(".").filter(Boolean).at(-1) ?? node.rmAttribute ?? "";
-      const index = appendContextMapEntry(mapHit, runtimeKey, [chipPath]);
-      persistBlocklyCanvas({ summary: "Add default context map entry from Target schema" });
-      controller.setStatusMessage(`Added entry ${runtimeKey} (${chipPath}) at row ${index + 1}`);
-      return true;
-    }
-    if (findSlotIdAtPoint(clientX, clientY)) {
-      controller.setStatusMessage(
-        "Drop a leaf onto scaffold-target chips, a subtree onto a value socket, or onto empty canvas.",
-      );
-      return true;
-    }
-    const { x, y } = workspacePositionFromClient(workspace, clientX, clientY);
-    const placed = placeSkeletonSubtreeOnWorkspace(workspace, node, {
-      x,
-      y,
-      skeleton,
-      targetFormat: controller.getState().target?.format,
-    });
-    if (!placed) return false;
-    persistBlocklyCanvas({ summary: "Pull Target schema subtree onto canvas" });
-    controller.setStatusMessage(`Added ${node.label || node.rmType} from Target schema`);
-    return true;
   };
 
   const rememberOver = (event: DragEvent) => {
@@ -6192,16 +6315,24 @@ function initBlocklyCanvasDrop(): void {
     const target = parseTargetDragPayload(event.dataTransfer);
     if (target) {
       event.preventDefault();
-      applyTargetAtPoint(target, event.clientX, event.clientY);
+      if (applyTargetAtPoint(target, event.clientX, event.clientY)) {
+        targetHandledThisDrag = true;
+      }
       return;
     }
     const payload = parseSourceDragPayload(event.dataTransfer);
     if (!payload) return;
     event.preventDefault();
-    applyPayloadAtPoint(payload, event.clientX, event.clientY);
+    if (applyPayloadAtPoint(payload, event.clientX, event.clientY)) {
+      sourceHandledThisDrag = true;
+    }
   };
   // Blockly's SVG does not reliably receive HTML5 drop. dragend still has
   // client coordinates, so finish the gesture from the pointer position.
+  document.addEventListener("dragstart", () => {
+    targetHandledThisDrag = false;
+    sourceHandledThisDrag = false;
+  }, true);
   document.addEventListener("dragover", (event) => {
     if (!getActiveSourceDrag() && !getActiveTargetDrag()) return;
     event.preventDefault();
@@ -6211,6 +6342,10 @@ function initBlocklyCanvasDrop(): void {
   document.addEventListener("dragend", (event) => {
     const target = getActiveTargetDrag();
     const payload = getActiveSourceDrag();
+    const targetDone = targetHandledThisDrag;
+    const sourceDone = sourceHandledThisDrag;
+    targetHandledThisDrag = false;
+    sourceHandledThisDrag = false;
     if (!target && !payload) return;
     const mountRect = blocklyMount.getBoundingClientRect();
     let x = event.clientX;
@@ -6219,8 +6354,11 @@ function initBlocklyCanvasDrop(): void {
       x = lastOverX;
       y = lastOverY;
     }
-    if (target) applyTargetAtPoint(target, x, y);
-    else if (payload) applyPayloadAtPoint(payload, x, y);
+    if (target) {
+      if (!targetDone) applyTargetAtPoint(target, x, y);
+    } else if (payload && !sourceDone) {
+      applyPayloadAtPoint(payload, x, y);
+    }
   }, true);
 
   const opts = { capture: true };
@@ -7692,7 +7830,13 @@ function render(): void {
 
   const messages = uiChrome();
   const locale = detectLocale();
-  const hintCountForStatus = countActiveHints(collectValueSetHints(s.skeleton, s.model, s.settings));
+  const activeHints = collectValueSetHints(s.skeleton, s.model, s.settings);
+  currentActiveHintsCache = activeHints;
+  currentHintSlotIds = new Set(activeHints.filter((h) => !h.dismissed).map((h) => h.slotId));
+  currentUsedSourcePaths = computeUsedSourcePaths(s);
+  currentErrorSlotIds = computeErrorSlotIds(s);
+  currentTargetStatusBySlot = computeTargetStatusBySlot(s, currentErrorSlotIds);
+  const hintCountForStatus = countActiveHints(activeHints);
   const scriptName = s.settings.exportTarget === "preview"
     ? messages.mappingPreview
     : s.settings.exportTarget.toUpperCase();
@@ -7774,9 +7918,10 @@ function render(): void {
       const trail = findSkeletonTrail(s.skeleton, s.listeningSlotId)
         .map((n) => n.label || n.rmType)
         .filter(Boolean);
-      const shortLabel = trail.length > 0
-        ? trail.slice(-2).join(" › ")
-        : s.listeningSlotId;
+      const shortLabel = formatMiddleEllipsis(
+        trail.length > 0 ? trail.slice(-2).join(" › ") : s.listeningSlotId,
+        48,
+      );
       listeningChipText.textContent = `${messages.listeningChipPrefix} ${shortLabel}`;
       listeningChip.title = s.listeningSlotId;
       listeningChip.hidden = false;
@@ -7788,6 +7933,7 @@ function render(): void {
       listeningChip.hidden = true;
     }
   }
+  refreshProgressStripAndRunBar(s, hintCountForStatus);
 
   // Sync compact Test Run summary badge in Target & Previews header.
   const testBadge = document.getElementById("test-run-summary-badge");
@@ -7846,37 +7992,68 @@ function render(): void {
 
   syncLanguageWidgets(s);
 
-  if (s.schemaTree) {
-    renderSchemaTree(
-      schemaTreeEl,
-      s.schemaTree,
-      (path, event) => {
-        handleTreeHighlight(canonicalSyncPath(path), "schema", true);
-        handleSourceSelection(path, s.schemaFormat, event);
-      },
-      treeHighlightOptions(),
-      s.schemaFormat,
-    );
-  } else if (s.schemaError) {
-    schemaTreeEl.replaceChildren();
-    const err = document.createElement("div");
-    err.className = "tree-pane-error";
-    err.textContent = s.schemaError;
-    schemaTreeEl.append(err);
-  } else {
-    schemaTreeEl.textContent = uiChrome().loadSchemaEmpty;
+  const schemaRefKey = s.schemaTree
+    ? `${s.schemaFormat}|${sourceUnusedOnly ? 1 : 0}|${s.schemaError ?? ""}|${s.modelLanguage ?? ""}|${s.schemaTree.name}:${s.schemaTree.children?.length ?? 0}`
+    : `empty|${s.schemaError ?? ""}`;
+  const usedSig = sourceUnusedOnly ? [...currentUsedSourcePaths].sort().join("|") : "";
+  const fullSchemaKey = `${schemaRefKey}|${usedSig}`;
+  if (fullSchemaKey !== lastSchemaTreeKey || !schemaTreeEl.childNodes.length) {
+    lastSchemaTreeKey = fullSchemaKey;
+    if (s.schemaTree) {
+      renderSchemaTree(
+        schemaTreeEl,
+        s.schemaTree,
+        (path, event) => {
+          handleTreeHighlight(canonicalSyncPath(path), "schema", true);
+          handleSourceSelection(path, s.schemaFormat, event);
+        },
+        {
+          ...treeHighlightOptions(),
+          usedPaths: currentUsedSourcePaths,
+          unusedOnly: sourceUnusedOnly,
+        },
+        s.schemaFormat,
+      );
+      bindTreeKeyboardNavigation(schemaTreeEl);
+    } else if (s.schemaError) {
+      schemaTreeEl.replaceChildren();
+      const err = document.createElement("div");
+      err.className = "tree-pane-error";
+      err.textContent = s.schemaError;
+      schemaTreeEl.append(err);
+    } else {
+      schemaTreeEl.textContent = uiChrome().loadSchemaEmpty;
+    }
   }
 
-  renderTargetSchemaTree(
-    targetSchemaTreeEl,
-    s.skeleton.length ? targetSchemaTreeFromSkeleton(s.skeleton, targetAltLabels(s)) : [],
-    undefined,
-    uiChrome().loadTargetEmpty,
-    {
-      discloseOptionalRm: (s.target?.format ?? s.model.targetFormat) === "openehr-template",
-      rmOptionalToggleLabel: treeHighlightOptions().rmOptionalToggleLabel,
-    },
-  );
+  const targetStatusSig = [...currentTargetStatusBySlot.entries()]
+    .map(([k, v]) => `${k}:${v}`)
+    .sort()
+    .join("|");
+  const targetKey = `${s.projectId}|${s.templateId}|${s.skeleton.length}|${s.modelLanguage ?? ""}|${targetUnmappedOnly ? 1 : 0}|${targetStatusSig}`;
+  if (targetKey !== lastTargetTreeKey || !targetSchemaTreeEl.childNodes.length) {
+    lastTargetTreeKey = targetKey;
+    renderTargetSchemaTree(
+      targetSchemaTreeEl,
+      s.skeleton.length ? targetSchemaTreeFromSkeleton(s.skeleton, targetAltLabels(s)) : [],
+      (slotId) => navigateToSlot(slotId, { armIfUnmapped: true }),
+      uiChrome().loadTargetEmpty,
+      {
+        discloseOptionalRm: (s.target?.format ?? s.model.targetFormat) === "openehr-template",
+        rmOptionalToggleLabel: treeHighlightOptions().rmOptionalToggleLabel,
+        statusBySlot: currentTargetStatusBySlot,
+        unmappedOnly: targetUnmappedOnly,
+        statusLabel: (status) => {
+          const c = uiChrome();
+          if (status === "mapped") return c.targetStatusMapped;
+          if (status === "ai-unreviewed") return c.targetStatusAiUnreviewed;
+          if (status === "mandatory-missing") return c.targetStatusMandatoryMissing;
+          return c.targetStatusError;
+        },
+      },
+    );
+    bindTreeKeyboardNavigation(targetSchemaTreeEl);
+  }
 
   renderExampleTabs(s);
   renderTestOutputTabs(s);
@@ -7885,34 +8062,46 @@ function render(): void {
 
   if (s.exampleTree && s.activeExample) {
     const format = s.activeExample.format;
-    renderInstanceTree(
-      exampleTreeEl,
-      s.exampleTree,
-      (path, event) => {
-        handleTreeHighlight(canonicalSyncPath(path), "instance", true);
-        handleSourceSelection(path, format, event);
-      },
-      {
-        ...treeHighlightOptions(),
-        invalidByPath: Object.fromEntries(
-          s.activeExampleValidation.map((issue) => [issue.path, issue.message]),
-        ),
-      },
-      format,
-    );
-    applyTreeHighlights(schemaTreeEl, exampleTreeEl, activeTreeHighlight(s));
+    const valSig = s.activeExampleValidation.map((i) => `${i.path}:${i.message}`).join("|");
+    const instKey = `${s.activeExample.id}|${format}|${sourceUnusedOnly ? 1 : 0}|${usedSig}|${valSig}|${s.exampleTree.children?.length ?? 0}`;
+    if (instKey !== lastInstanceTreeKey || !exampleTreeEl.childNodes.length) {
+      lastInstanceTreeKey = instKey;
+      renderInstanceTree(
+        exampleTreeEl,
+        s.exampleTree,
+        (path, event) => {
+          handleTreeHighlight(canonicalSyncPath(path), "instance", true);
+          handleSourceSelection(path, format, event);
+        },
+        {
+          ...treeHighlightOptions(),
+          usedPaths: currentUsedSourcePaths,
+          unusedOnly: sourceUnusedOnly,
+          invalidByPath: Object.fromEntries(
+            s.activeExampleValidation.map((issue) => [issue.path, issue.message]),
+          ),
+        },
+        format,
+      );
+      bindTreeKeyboardNavigation(exampleTreeEl);
+    }
+    applyTreeHighlights(schemaTreeEl, exampleTreeEl, activeTreeHighlight(s), currentUsedSourcePaths);
   } else if (s.exampleSetExamplesLoading && !s.examples.length) {
+    lastInstanceTreeKey = `loading|${s.exampleSetExamplesLoading.total}`;
     exampleTreeEl.replaceChildren(examplesLoadingIndicator(s.exampleSetExamplesLoading.total));
   } else {
+    lastInstanceTreeKey = `empty|${s.examples.length}`;
     exampleTreeEl.textContent = s.examples.length
       ? uiChrome().selectExampleTab
       : uiChrome().addExamplesEmpty;
   }
+  applyTreeHighlights(schemaTreeEl, exampleTreeEl, activeTreeHighlight(s), currentUsedSourcePaths);
+  if (activeTextView === "inspector") slotInspector?.refresh();
   if (deferFreshSkeleton(s)) return;
 
   // Constraint warning-text events must not persist/re-render during this
   // pass — that used to stack a second canvas-swap on Click-to-Map.
-  finishCanvas(s);
+  finishCanvas(s, activeHints);
 }
 
 /** Examples-pane spinner while an example set's Example Instances load in the background. */
@@ -7956,13 +8145,16 @@ function deferFreshSkeleton(s: ReturnType<WorkbenchController["getState"]>): boo
   return true;
 }
 
-function finishCanvas(s: ReturnType<WorkbenchController["getState"]>): void {
+function finishCanvas(
+  s: ReturnType<WorkbenchController["getState"]>,
+  precomputedHints?: ReturnType<typeof collectValueSetHints>,
+): void {
   if (renderingCanvas) return;
   renderingCanvas = true;
   suppressBlocklyModelSync = true;
   try {
     syncBlocklyWorkspace(s);
-    const hints = collectValueSetHints(s.skeleton, s.model, s.settings);
+    const hints = precomputedHints ?? collectValueSetHints(s.skeleton, s.model, s.settings);
     const hintCount = countActiveHints(hints);
     const hintCountEl = document.getElementById("hints-count");
     if (hintCountEl) hintCountEl.textContent = String(hintCount);
@@ -8118,7 +8310,7 @@ function renderTestOutputValidation(s: ReturnType<WorkbenchController["getState"
     }
   }
 
-  const entries: Array<{ text: string; line?: number }> = [];
+  const entries: Array<{ text: string; line?: number; slotId?: string | null; rawMessage?: string }> = [];
   const result = s.testResult;
   const validation = s.activeExample
     ? s.outputValidations[s.activeExample.id]
@@ -8126,7 +8318,13 @@ function renderTestOutputValidation(s: ReturnType<WorkbenchController["getState"
 
   if (validation?.applicable && !validation.valid) {
     for (const msg of validation.messages) {
-      entries.push({ text: formatOutputValidationMessage(msg), line: msg.line });
+      const slotId = resolveValidationPathToSlotId(msg.path, s.skeleton, canonicalDocIndex);
+      entries.push({
+        text: formatOutputValidationMessage(msg),
+        line: msg.line,
+        slotId,
+        rawMessage: msg.message,
+      });
     }
   } else if (result?.error) {
     const line = validation?.messages[0]?.line;
@@ -8138,6 +8336,7 @@ function renderTestOutputValidation(s: ReturnType<WorkbenchController["getState"
         line,
       }),
       line,
+      rawMessage: result.error,
     });
   }
   for (const warning of result?.warnings ?? []) entries.push({ text: warning });
@@ -8149,8 +8348,35 @@ function renderTestOutputValidation(s: ReturnType<WorkbenchController["getState"
   }
   testOutputValidationEl.hidden = false;
   testOutputValidationEl.replaceChildren();
-  const title = document.createElement("strong");
   const chrome = uiChrome();
+
+  // All-examples summary strip when multiple examples are loaded (§4.4)
+  if (s.examples.length > 1) {
+    let passed = 0;
+    let totalErrs = 0;
+    for (const ex of s.examples) {
+      const val = s.outputValidations[ex.id];
+      const errCount = val?.applicable && !val.valid
+        ? val.messages.length
+        : s.exampleTestErrors[ex.id]
+        ? 1
+        : 0;
+      if (errCount > 0) totalErrs += errCount;
+      else if (val?.applicable && val.valid) passed += 1;
+    }
+    const strip = document.createElement("div");
+    strip.className = `example-validation-summary-strip${totalErrs > 0 ? " example-validation-summary-strip--err" : ""}`;
+    strip.textContent = totalErrs === 0 && passed === s.examples.length
+      ? formatMessage(chrome.allExamplesPass, { n: s.examples.length })
+      : formatMessage(chrome.allExamplesSummary, {
+        passed,
+        total: s.examples.length,
+        errors: totalErrs,
+      });
+    testOutputValidationEl.append(strip);
+  }
+
+  const title = document.createElement("strong");
   title.textContent = result?.error
     ? chrome.conversionFailed
     : (validation?.applicable && !validation.valid)
@@ -8159,11 +8385,15 @@ function renderTestOutputValidation(s: ReturnType<WorkbenchController["getState"
   const list = document.createElement("ul");
   for (const entry of entries) {
     const item = document.createElement("li");
-    item.textContent = entry.text;
+    const rowWrap = document.createElement("div");
+    rowWrap.className = "example-validation-row";
+    const textSpan = document.createElement("span");
+    textSpan.textContent = entry.text;
+    rowWrap.append(textSpan);
     if (entry.line) {
       item.classList.add("example-validation-item--clickable");
       item.dataset.line = String(entry.line);
-      item.addEventListener("click", () => {
+      textSpan.addEventListener("click", () => {
         if (testOutputView !== "code" || testCodeFormat !== "raw") {
           testCodeFormat = "raw";
           setTestOutputView("code");
@@ -8171,9 +8401,42 @@ function renderTestOutputValidation(s: ReturnType<WorkbenchController["getState"
         scrollEditorToLine(testOutputEditor, entry.line!);
       });
     }
+    if (entry.slotId) {
+      const targetSlotId = entry.slotId;
+      const goBtn = document.createElement("button");
+      goBtn.type = "button";
+      goBtn.className = "example-validation-action-btn";
+      goBtn.dataset.action = "go-to-slot";
+      goBtn.dataset.slotId = targetSlotId;
+      goBtn.textContent = chrome.goToSlot;
+      goBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        navigateToSlot(targetSlotId, { armIfUnmapped: true });
+      });
+      rowWrap.append(goBtn);
+
+      const aiBtn = document.createElement("button");
+      aiBtn.type = "button";
+      aiBtn.className = "example-validation-action-btn example-validation-action-btn--ai";
+      aiBtn.dataset.action = "ask-ai-fix";
+      aiBtn.dataset.slotId = targetSlotId;
+      aiBtn.textContent = chrome.askAiToFix;
+      aiBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        openAiChatForSlotFn?.(targetSlotId, entry.rawMessage ?? entry.text);
+      });
+      rowWrap.append(aiBtn);
+    }
+    item.append(rowWrap);
     list.appendChild(item);
   }
   testOutputValidationEl.append(title, list);
+  if (s.unmappedMandatory > 0 && !result?.error) {
+    const notice = document.createElement("div");
+    notice.className = "example-validation-notice";
+    notice.textContent = formatMessage(chrome.unmappedVsValidationNotice, { n: s.unmappedMandatory });
+    testOutputValidationEl.append(notice);
+  }
 }
 
 function renderExampleValidation(s: ReturnType<WorkbenchController["getState"]>): void {
@@ -8540,6 +8803,804 @@ function installWorkbenchTestApi(): void {
   globalThis.window.intehrgratorTestApi = api;
 }
 
+function getAdvanceAfterMapSetting(): boolean {
+  try {
+    const raw = globalThis.localStorage?.getItem(ADVANCE_AFTER_MAP_KEY);
+    if (raw === "true") return true;
+    if (raw === "false") return false;
+  } catch {
+    // Ignore storage access errors in sandboxed iframes.
+  }
+  return !IS_TEST_MODE_URL;
+}
+
+function setAdvanceAfterMapSetting(enabled: boolean): void {
+  try {
+    globalThis.localStorage?.setItem(ADVANCE_AFTER_MAP_KEY, String(enabled));
+  } catch {
+    // Ignore storage access errors.
+  }
+}
+
+function recordRecentSourcePath(expr: string): void {
+  const clean = expr.trim();
+  if (!clean) return;
+  recentSourcePaths = [clean, ...recentSourcePaths.filter((p) => p !== clean)].slice(0, 10);
+}
+
+function computeUsedSourcePaths(s: ReturnType<WorkbenchController["getState"]>): Set<string> {
+  const out = new Set<string>();
+  const exprs = s.model.slots.map((slot) => slot.expression).filter(Boolean);
+  for (const raw of mappedSourcePathsFromExpressions(exprs)) {
+    const cleaned = raw.trim();
+    if (!cleaned) continue;
+    out.add(cleaned);
+    out.add(canonicalSyncPath(cleaned));
+    if (cleaned.startsWith("$.")) {
+      out.add(canonicalSyncPath(cleaned.slice(1)));
+    }
+  }
+  for (const expr of exprs) {
+    const trimmed = expr.trim();
+    if (trimmed.startsWith("/") || trimmed.startsWith("$.")) {
+      out.add(trimmed);
+      out.add(canonicalSyncPath(trimmed));
+    }
+  }
+  return out;
+}
+
+function computeErrorSlotIds(s: ReturnType<WorkbenchController["getState"]>): Set<string> {
+  const out = new Set<string>();
+  const activeVal = s.activeExample ? s.outputValidations[s.activeExample.id] : undefined;
+  if (activeVal?.applicable && !activeVal.valid) {
+    for (const msg of activeVal.messages) {
+      const resolved = resolveValidationPathToSlotId(msg.path, s.skeleton, canonicalDocIndex);
+      if (resolved) out.add(resolved);
+    }
+  }
+  for (const issue of s.validationIssues) {
+    const resolved = resolveValidationPathToSlotId(issue.slotId, s.skeleton, canonicalDocIndex);
+    if (resolved) out.add(resolved);
+  }
+  return out;
+}
+
+function computeTargetStatusBySlot(
+  s: ReturnType<WorkbenchController["getState"]>,
+  errorSlotIds: ReadonlySet<string>,
+): Map<string, TargetSlotStatus> {
+  const out = new Map<string, TargetSlotStatus>();
+  const modelBySlot = new Map(s.model.slots.map((m) => [m.slotId, m]));
+  for (const slot of collectValueSlots(s.skeleton)) {
+    const ms = modelBySlot.get(slot.slotId);
+    const mapped = Boolean(ms?.expression?.trim());
+    const unreviewed = Boolean(ms?.review && !ms.review.outcome);
+    if (errorSlotIds.has(slot.slotId)) out.set(slot.slotId, "error");
+    else if (unreviewed) out.set(slot.slotId, "ai-unreviewed");
+    else if (mapped) out.set(slot.slotId, "mapped");
+    else if (slot.mandatory) out.set(slot.slotId, "mandatory-missing");
+  }
+  return out;
+}
+
+function highlightSourceXrefForSlot(slotId: string | null): void {
+  for (const prev of document.querySelectorAll(".tree-row--xref-highlight")) {
+    prev.classList.remove("tree-row--xref-highlight");
+  }
+  if (!slotId) return;
+  const s = controller.getState();
+  const ms = s.model.slots.find((m) => m.slotId === slotId);
+  if (!ms?.expression?.trim()) return;
+  const paths = mappedSourcePathsFromExpressions([ms.expression]);
+  if (!paths.length) return;
+  const syncTargets = new Set(paths.map((p) => canonicalSyncPath(p)));
+  for (const raw of paths) syncTargets.add(raw.trim());
+  let scrolled = false;
+  for (const row of document.querySelectorAll<HTMLElement>("#schema-tree .tree-row, #example-tree .tree-row")) {
+    const dp = row.dataset.path ?? "";
+    const sp = row.dataset.syncPath ?? "";
+    if (syncTargets.has(dp) || syncTargets.has(sp)) {
+      row.classList.add("tree-row--xref-highlight");
+      if (!scrolled) {
+        scrolled = true;
+        row.scrollIntoView({ block: "nearest" });
+      }
+    }
+  }
+}
+
+function activeSlotIdForInspector(): string | null {
+  const s = controller.getState();
+  if (s.listeningSlotId) {
+    lastInspectedSlotId = s.listeningSlotId;
+    return s.listeningSlotId;
+  }
+  if (lastInspectedSlotId && findSkeletonNodeIn(s.skeleton, lastInspectedSlotId)) {
+    return lastInspectedSlotId;
+  }
+  if (selectedBlockId && editorMode !== "treemap") {
+    const b = workspace?.getBlockById?.(selectedBlockId);
+    const sid = (b ? owningValueSlotId(b) : null) ?? b?.getFieldValue?.("SLOT_ID");
+    if (typeof sid === "string" && sid) {
+      lastInspectedSlotId = sid;
+      return sid;
+    }
+  }
+  if (treemapSelectedBlockId && canonicalDocIndex) {
+    const node = canonicalDocIndex.nodes.get(treemapSelectedBlockId);
+    if (node?.slotId) {
+      const valueMatch = collectValueSlots(s.skeleton).find(
+        (vs) => vs.slotId === node.slotId || vs.slotId.startsWith(`${node.slotId}/value`),
+      );
+      const resolved = valueMatch?.slotId ?? node.slotId;
+      lastInspectedSlotId = resolved;
+      return resolved;
+    }
+  }
+  return null;
+}
+
+function navigateToSlot(
+  slotId: string,
+  opts?: { arm?: boolean; armIfUnmapped?: boolean; openPopover?: boolean },
+): void {
+  const s = controller.getState();
+  lastInspectedSlotId = slotId;
+  const ms = s.model.slots.find((m) => m.slotId === slotId);
+  const mapped = Boolean(ms?.expression?.trim());
+  if (opts?.arm || (opts?.armIfUnmapped && !mapped)) {
+    controller.armSlot(slotId);
+  }
+  highlightSourceXrefForSlot(slotId);
+  const matchNode = (n: { slotId?: string }) =>
+    n.slotId === slotId || Boolean(n.slotId && slotId.startsWith(`${n.slotId}/`));
+  const matchBlock = (b: Blockly.Block) =>
+    owningValueSlotId(b) === slotId || b.getFieldValue?.("SLOT_ID") === slotId;
+  if (editorMode === "treemap" && canonicalDocIndex) {
+    const node = [...canonicalDocIndex.nodes.values()].find(matchNode);
+    if (node) {
+      treemapSelectedBlockId = node.id;
+      if (node.parentId && node.type === "element") {
+        treemapZoomRootId = computeAdaptiveSliceTarget(
+          canonicalDocIndex,
+          node.id,
+          SLICE_NODE_THRESHOLD,
+        );
+      }
+      renderTreemapAndModeBar();
+      if (opts?.openPopover && treemapPopover) {
+        requestAnimationFrame(() => {
+          const tile = document.querySelector<HTMLElement>(
+            `#treemap-host .tm-tile[data-block-id="${CSS.escape(node.id)}"]`,
+          );
+          if (tile && canonicalDocIndex) {
+            const cur = canonicalDocIndex.nodes.get(node.id);
+            if (cur) {
+              const skelNode = findSkeletonNodeIn(s.skeleton, slotId);
+              treemapPopover?.open({
+                id: cur.id,
+                slotId,
+                label: skelNode?.label || cur.label || slotId,
+                rmType: cur.rmType || skelNode?.rmType || "ELEMENT",
+                valueRmType: cur.valueRmType || skelNode?.rmType || "DV_TEXT",
+                mandatory: Boolean(skelNode?.mandatory),
+                status: mapped ? "mapped" : skelNode?.mandatory ? "mandatory-missing" : "unmapped",
+                mappingSummary: ms?.expression ?? "",
+              } as unknown as TreemapDatum, tile);
+            }
+          }
+        });
+      }
+    }
+  } else if (editorMode === "scoped-blockly" && canonicalDocIndex) {
+    const onSlice = workspace.getAllBlocks(false).find(matchBlock);
+    if (onSlice) {
+      applyBlockSelection(onSlice.id, "spec");
+    } else {
+      const node = [...canonicalDocIndex.nodes.values()].find(matchNode);
+      if (node) openNodeInScopedBlockly(node.id);
+    }
+  } else if (workspace) {
+    const targetBlock = workspace.getAllBlocks(false).find(matchBlock);
+    if (targetBlock) applyBlockSelection(targetBlock.id, "spec");
+  }
+  if (activeTextView === "inspector") slotInspector?.refresh();
+  refreshProgressStripAndRunBar(controller.getState(), countActiveHints(currentActiveHintsCache));
+}
+
+function stepNavFilter(
+  filter: SlotNavigationFilter,
+  delta: 1 | -1 = 1,
+  opts?: { fromSlotId?: string | null; openPopover?: boolean },
+): boolean {
+  const s = controller.getState();
+  const items = collectNavigableSlots({
+    skeleton: s.skeleton,
+    model: s.model,
+    filter,
+    errorSlotIds: currentErrorSlotIds,
+    hintSlotIds: currentHintSlotIds,
+  });
+  if (!items.length) return false;
+  const anchor = opts?.fromSlotId ?? activeSlotIdForInspector();
+  const next = stepNavigableSlot(items, anchor, delta);
+  if (!next) return false;
+  navigateToSlot(next.slotId, { armIfUnmapped: true, openPopover: opts?.openPopover });
+  return true;
+}
+
+function stepToNextUnmappedAfterBind(
+  fromSlotId: string,
+  opts?: { openPopover?: boolean },
+): void {
+  const preferred: SlotNavigationFilter = mappingRunActive
+    ? mappingRunScope
+    : "unmapped-mandatory";
+  const moved = stepNavFilter(preferred, 1, { fromSlotId, openPopover: opts?.openPopover });
+  if (!moved && !mappingRunActive && preferred === "unmapped-mandatory") {
+    stepNavFilter("unmapped-all", 1, { fromSlotId, openPopover: opts?.openPopover });
+  }
+  if (!moved && mappingRunActive) {
+    const lbl = document.getElementById("mapping-run-label");
+    if (lbl) lbl.textContent = uiChrome().mappingRunDone;
+    controller.clearListening();
+  }
+}
+
+function refreshProgressStripAndRunBar(
+  s: ReturnType<WorkbenchController["getState"]>,
+  hintCount: number,
+): void {
+  const strip = document.getElementById("mapping-progress-strip");
+  const fill = document.getElementById("mapping-progress-fill");
+  const chipMand = document.getElementById("chip-jump-mandatory");
+  const chipHints = document.getElementById("chip-jump-hints");
+  const chipErrs = document.getElementById("chip-jump-errors");
+  const runBar = document.getElementById("mapping-run-bar");
+  const runBtn = document.getElementById("btn-mapping-run");
+  const chrome = uiChrome();
+
+  if (strip) {
+    const hasTemplate = s.skeleton.length > 0;
+    strip.hidden = !hasTemplate;
+    if (hasTemplate) {
+      const allSlots = collectValueSlots(s.skeleton);
+      const mandSlots = allSlots.filter((sl) => sl.mandatory);
+      const denom = mandSlots.length > 0 ? mandSlots.length : allSlots.length;
+      const done = (mandSlots.length > 0 ? mandSlots : allSlots).filter((sl) =>
+        s.model.slots.some((m) => m.slotId === sl.slotId && m.expression.trim())
+      ).length;
+      const pct = denom > 0 ? Math.round((done / denom) * 100) : 0;
+      if (fill) fill.style.width = `${pct}%`;
+      if (chipMand) {
+        chipMand.hidden = s.unmappedMandatory === 0;
+        chipMand.textContent = formatMessage(chrome.progressMandatoryChip, { n: s.unmappedMandatory });
+      }
+      if (chipHints) {
+        chipHints.hidden = hintCount === 0;
+        chipHints.textContent = formatMessage(chrome.progressHintsChip, { n: hintCount });
+      }
+      const errCount = currentErrorSlotIds.size;
+      if (chipErrs) {
+        chipErrs.hidden = errCount === 0;
+        chipErrs.textContent = formatMessage(chrome.progressErrorsChip, { n: errCount });
+      }
+    }
+  }
+
+  if (runBtn) {
+    runBtn.hidden = s.skeleton.length === 0;
+    runBtn.textContent = mappingRunActive ? chrome.mappingRunStop : chrome.mappingRunStart;
+  }
+
+  if (runBar) {
+    runBar.hidden = !mappingRunActive || s.skeleton.length === 0;
+    if (!runBar.hidden) {
+      const remaining = collectNavigableSlots({
+        skeleton: s.skeleton,
+        model: s.model,
+        filter: mappingRunScope,
+        errorSlotIds: currentErrorSlotIds,
+        hintSlotIds: currentHintSlotIds,
+      });
+      const allScope = collectValueSlots(s.skeleton).filter((sl) =>
+        mappingRunScope === "unmapped-mandatory" ? sl.mandatory : true
+      );
+      const done = Math.max(0, allScope.length - remaining.length);
+      const countEl = document.getElementById("mapping-run-count");
+      if (countEl) {
+        countEl.textContent = formatMessage(chrome.mappingRunProgress, {
+          done,
+          total: allScope.length,
+        });
+      }
+      const labelEl = document.getElementById("mapping-run-label");
+      if (labelEl) {
+        if (!remaining.length) {
+          labelEl.textContent = chrome.mappingRunDone;
+        } else {
+          const cur = remaining.find((r) => r.slotId === s.listeningSlotId) ?? remaining[0]!;
+          labelEl.textContent = formatMiddleEllipsis(cur.label, 34);
+          labelEl.title = cur.slotId;
+        }
+      }
+    }
+  }
+}
+
+function buildCommandPaletteItems(): CommandPaletteItem[] {
+  const s = controller.getState();
+  const c = uiChrome();
+  const items: CommandPaletteItem[] = [
+    {
+      id: "cmd-mapping-run",
+      category: "command",
+      label: mappingRunActive ? "Stop mapping run" : "Start mapping run",
+      subtitle: "Step through unmapped slots in output order",
+      searchText: "mapping run start stop step wizard",
+      boost: 5,
+      onExecute: () => {
+        if (mappingRunActive) {
+          mappingRunActive = false;
+        } else {
+          mappingRunActive = true;
+          stepNavFilter(mappingRunScope, 1);
+        }
+        refreshProgressStripAndRunBar(controller.getState(), countActiveHints(currentActiveHintsCache));
+      },
+    },
+    {
+      id: "cmd-toggle-source-unused",
+      category: "command",
+      label: sourceUnusedOnly ? "Show all source fields" : "Filter source: Unused only",
+      subtitle: "Hide already-mapped fields in Schema & Examples",
+      searchText: "source unused filter coverage",
+      onExecute: () => sourceUnusedOnlyBtn?.click(),
+    },
+    {
+      id: "cmd-toggle-target-unmapped",
+      category: "command",
+      label: targetUnmappedOnly ? "Show all target slots" : "Filter target: Unmapped only",
+      subtitle: "Focus on remaining target slots",
+      searchText: "target unmapped filter coverage",
+      onExecute: () => targetUnmappedOnlyBtn?.click(),
+    },
+    {
+      id: "cmd-open-inspector",
+      category: "command",
+      label: "Open Slot Inspector",
+      subtitle: "Candidates, live values, copy/paste, map siblings",
+      searchText: "slot inspector candidates reuse",
+      onExecute: () => showTextView("inspector"),
+    },
+    {
+      id: "cmd-open-hints",
+      category: "command",
+      label: "Open Hints tab",
+      searchText: "hints value set codes",
+      onExecute: () => showTextView("hints"),
+    },
+    {
+      id: "cmd-run-test",
+      category: "command",
+      label: "Run conversion test",
+      searchText: "run test execute preview validate",
+      onExecute: () => document.getElementById("btn-run-test")?.click(),
+    },
+    {
+      id: "cmd-shortcuts",
+      category: "command",
+      label: "Show keyboard shortcuts",
+      subtitle: "?",
+      searchText: "keyboard shortcuts help keys",
+      onExecute: () => (document.getElementById("dialog-shortcuts") as HTMLDialogElement | null)?.showModal(),
+    },
+  ];
+  if (s.skeleton.length) {
+    items.push({
+      id: "cmd-mode-treemap",
+      category: "command",
+      label: "Switch to Treemap Overview",
+      searchText: "treemap overview mode",
+      onExecute: () => document.getElementById("btn-mode-treemap")?.click(),
+    });
+    items.push({
+      id: "cmd-mode-full",
+      category: "command",
+      label: "Switch to Total Blockly",
+      searchText: "blockly full total canvas mode",
+      onExecute: () => document.getElementById("btn-mode-full")?.click(),
+    });
+  }
+
+  for (const slot of collectValueSlots(s.skeleton)) {
+    const status = currentTargetStatusBySlot.get(slot.slotId);
+    const badge = status === "error"
+      ? c.targetStatusError
+      : status === "mandatory-missing"
+      ? c.targetStatusMandatoryMissing
+      : status === "ai-unreviewed"
+      ? c.targetStatusAiUnreviewed
+      : status === "mapped"
+      ? c.targetStatusMapped
+      : undefined;
+    items.push({
+      id: `tgt:${slot.slotId}`,
+      category: "target",
+      label: slot.label || slot.rmType || slot.slotId,
+      subtitle: slot.slotId,
+      badge,
+      searchText: `${slot.slotId} ${slot.rmType}`,
+      boost: status === "error" ? 12 : status === "mandatory-missing" ? 8 : 0,
+      onExecute: () => navigateToSlot(slot.slotId, { armIfUnmapped: true }),
+    });
+  }
+
+  const recentSet = new Set(recentSourcePaths);
+  for (const sf of collectSourceFieldOptions()) {
+    items.push({
+      id: `src:${sf.path}`,
+      category: "source",
+      label: sf.label || sf.path,
+      subtitle: sf.sampleValues?.length ? `${sf.path} (= ${sf.sampleValues[0]})` : sf.path,
+      badge: recentSet.has(sf.path) ? "Recent" : sf.type,
+      searchText: `${sf.path} ${sf.type ?? ""} ${(sf.parentLabels ?? []).join(" ")}`,
+      boost: recentSet.has(sf.path) ? 10 : 0,
+      onExecute: () => {
+        const armed = controller.getState().listeningSlotId;
+        if (armed) {
+          bindSourcePathToSlot(armed, sf.path);
+          return;
+        }
+        const row = Array.from(
+          document.querySelectorAll<HTMLElement>("#schema-tree .tree-row, #example-tree .tree-row"),
+        ).find((el) => el.dataset.path === sf.path || el.dataset.syncPath === canonicalSyncPath(sf.path));
+        if (row) {
+          row.classList.add("tree-row--xref-highlight");
+          row.scrollIntoView({ block: "center" });
+        }
+      },
+    });
+  }
+
+  return items;
+}
+
+function bindSourcePathToSlot(slotId: string, sourcePath: string): void {
+  const s = controller.getState();
+  const fmt = s.activeExample?.format ?? s.schemaFormat ?? "json";
+  lastInspectedSlotId = slotId;
+  recordRecentSourcePath(sourcePath);
+  controller.mapNodeToSlot(slotId, sourcePath, fmt);
+  if (activeTextView === "inspector") slotInspector?.refresh();
+}
+
+function openMapSiblingsDialog(slotId: string): void {
+  const dialog = document.getElementById("dialog-map-siblings") as HTMLDialogElement | null;
+  const listEl = document.getElementById("map-siblings-list");
+  const descEl = document.getElementById("map-siblings-desc");
+  const form = document.getElementById("map-siblings-form") as HTMLFormElement | null;
+  const cancelBtn = document.getElementById("btn-map-siblings-cancel");
+  if (!dialog || !listEl || !descEl || !form) return;
+
+  const s = controller.getState();
+  const parent = findParentSkeletonNode(s.skeleton, slotId);
+  const sourceModel = s.model.slots.find((m) => m.slotId === slotId);
+  if (!parent || !sourceModel?.expression) return;
+  const basePaths = mappedSourcePathsFromExpressions([sourceModel.expression]);
+  const sourceFields = collectSourceFieldOptions();
+  const baseParent = basePaths[0]?.replace(/[./][^./]+$/, "") ?? "";
+  const siblingFields = baseParent
+    ? sourceFields.filter((sf) => sf.path.startsWith(baseParent) && sf.path !== basePaths[0])
+    : sourceFields;
+
+  const candidates: Array<{ slotId: string; label: string; rmType: string; sourcePath: string }> = [];
+  for (const child of parent.children) {
+    if (child.slotId === slotId || child.children.length > 0) continue;
+    const already = s.model.slots.some((m) => m.slotId === child.slotId && m.expression.trim());
+    if (already) continue;
+    const ranked = scoreLexicalCandidates(
+      { label: child.label || child.rmType, contextLabels: [parent.label], rmType: child.rmType, slotId: child.slotId },
+      siblingFields,
+      3,
+    );
+    if (ranked[0]) {
+      candidates.push({
+        slotId: child.slotId,
+        label: child.label || child.slotId,
+        rmType: child.rmType || "DV_TEXT",
+        sourcePath: ranked[0].sourcePath,
+      });
+    }
+  }
+
+  listEl.replaceChildren();
+  descEl.textContent = candidates.length
+    ? `Suggested sibling bindings under ${parent.label || parent.rmType} (applied as a single undo step):`
+    : `No unmapped sibling slots under ${parent.label || parent.rmType} matched sibling source fields.`;
+  candidates.forEach((cand) => {
+    const row = document.createElement("label");
+    row.className = "map-siblings-row";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = true;
+    cb.dataset.slotId = cand.slotId;
+    cb.dataset.sourcePath = cand.sourcePath;
+    cb.dataset.rmType = cand.rmType;
+    row.append(cb, document.createTextNode(`${cand.label} ← ${cand.sourcePath}`));
+    listEl.append(row);
+  });
+
+  if (cancelBtn) {
+    cancelBtn.onclick = () => dialog.close();
+  }
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    const checked = Array.from(listEl.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:checked'));
+    if (!checked.length) {
+      dialog.close();
+      return;
+    }
+    let nextDoc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+    const idx = indexDocument(nextDoc);
+    let applied = 0;
+    for (const cb of checked) {
+      const sid = cb.dataset.slotId;
+      const sp = cb.dataset.sourcePath;
+      const rt = cb.dataset.rmType || "DV_TEXT";
+      if (!sid || !sp) continue;
+      const node = [...idx.nodes.values()].find((n) => n.slotId === sid);
+      if (!node) continue;
+      nextDoc = setSourceBinding(nextDoc, node.id, sp, node.valueRmType || rt);
+      recordRecentSourcePath(sp);
+      applied += 1;
+    }
+    if (applied > 0) {
+      updateCanonicalStateAndSync(nextDoc, { summary: `Map ${applied} sibling slot(s)` });
+    }
+    dialog.close();
+  };
+  dialog.showModal();
+}
+
+function initWave2Ui(): void {
+  // Advance after map toggle in Settings
+  const advChk = document.getElementById("chk-settings-advance-after-map") as HTMLInputElement | null;
+  if (advChk) {
+    advChk.checked = getAdvanceAfterMapSetting();
+    advChk.addEventListener("change", () => setAdvanceAfterMapSetting(advChk.checked));
+  }
+
+  // Source Unused Only & Target Unmapped Only toggles
+  sourceUnusedOnlyBtn?.addEventListener("click", () => {
+    sourceUnusedOnly = !sourceUnusedOnly;
+    sourceUnusedOnlyBtn.setAttribute("aria-pressed", String(sourceUnusedOnly));
+    lastSchemaTreeKey = "";
+    lastInstanceTreeKey = "";
+    render();
+  });
+  targetUnmappedOnlyBtn?.addEventListener("click", () => {
+    targetUnmappedOnly = !targetUnmappedOnly;
+    targetUnmappedOnlyBtn.setAttribute("aria-pressed", String(targetUnmappedOnly));
+    lastTargetTreeKey = "";
+    render();
+  });
+
+  // Mapping Run controls
+  document.getElementById("btn-mapping-run")?.addEventListener("click", () => {
+    mappingRunActive = !mappingRunActive;
+    if (mappingRunActive) stepNavFilter(mappingRunScope, 1);
+    refreshProgressStripAndRunBar(controller.getState(), countActiveHints(currentActiveHintsCache));
+  });
+  document.getElementById("btn-mapping-run-stop")?.addEventListener("click", () => {
+    mappingRunActive = false;
+    refreshProgressStripAndRunBar(controller.getState(), countActiveHints(currentActiveHintsCache));
+  });
+  document.getElementById("btn-mapping-run-skip")?.addEventListener("click", () => {
+    stepNavFilter(mappingRunScope, 1);
+  });
+  document.getElementById("btn-mapping-run-prev")?.addEventListener("click", () => {
+    stepNavFilter(mappingRunScope, -1);
+  });
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-run-scope]")) {
+    btn.addEventListener("click", () => {
+      const sc = btn.dataset.runScope === "unmapped-all" ? "unmapped-all" : "unmapped-mandatory";
+      mappingRunScope = sc;
+      for (const b of document.querySelectorAll<HTMLButtonElement>("[data-run-scope]")) {
+        const active = b.dataset.runScope === sc;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", String(active));
+      }
+      refreshProgressStripAndRunBar(controller.getState(), countActiveHints(currentActiveHintsCache));
+    });
+  }
+
+  // Progress strip jump chips
+  document.getElementById("chip-jump-mandatory")?.addEventListener("click", () => stepNavFilter("unmapped-mandatory", 1));
+  document.getElementById("chip-jump-hints")?.addEventListener("click", () => stepNavFilter("hints", 1));
+  document.getElementById("chip-jump-errors")?.addEventListener("click", () => stepNavFilter("errors", 1));
+
+  // Shortcuts dialog
+  const shortcutsDialog = document.getElementById("dialog-shortcuts") as HTMLDialogElement | null;
+  document.getElementById("btn-open-shortcuts")?.addEventListener("click", () => shortcutsDialog?.showModal());
+  shortcutsDialog?.addEventListener("click", (ev) => {
+    if (ev.target === shortcutsDialog) shortcutsDialog.close();
+  });
+
+  // Command palette (Ctrl+K / Cmd+K)
+  const paletteDialog = document.getElementById("dialog-command-palette") as HTMLDialogElement | null;
+  if (paletteDialog) {
+    commandPalette = createCommandPalette({
+      dialog: paletteDialog,
+      getItems: buildCommandPaletteItems,
+      placeholder: uiChrome().commandPalettePlaceholder,
+      emptyText: uiChrome().commandPaletteEmpty,
+    });
+  }
+  document.getElementById("btn-open-command-palette")?.addEventListener("click", () => commandPalette?.open());
+
+  // AI chat helper for Error -> Ask AI to fix & Slot Inspector
+  openAiChatForSlotFn = (slotId, errorText) => {
+    if (!aiChat) return;
+    const s = controller.getState();
+    const skel = findSkeletonNodeIn(s.skeleton, slotId);
+    const label = skel?.label || slotId;
+    const prompt = errorText
+      ? `Fix validation error on "${label}" (${slotId}): ${errorText}\nSuggest the corrected mapping expression.`
+      : `Help me map target slot "${label}" (${slotId}, ${skel?.rmType || "DV_TEXT"}).`;
+    aiChat.prefill(prompt + "\n");
+    aiChat.addChip({
+      kind: "target",
+      label,
+      filename: s.templateFilename || undefined,
+      slotId,
+      path: slotId,
+      rmType: skel?.rmType || "DV_TEXT",
+    });
+    aiChat.open?.();
+  };
+
+  // Mount Slot Inspector
+  if (slotInspectorPanel) {
+    slotInspector = mountSlotInspector(slotInspectorPanel, {
+      getData: (): SlotInspectorData | null => {
+        const slotId = activeSlotIdForInspector();
+        if (!slotId) return null;
+        const s = controller.getState();
+        const skel = findSkeletonNodeIn(s.skeleton, slotId);
+        if (!skel) return null;
+        const trail = findSkeletonTrail(s.skeleton, slotId).map((n) => n.label || n.rmType).filter(Boolean);
+        const ms = s.model.slots.find((m) => m.slotId === slotId);
+        const fields = collectSourceFieldOptions();
+        const fieldByPath = new Map(fields.map((f) => [f.path, f]));
+        const ranked = scoreLexicalCandidates(
+          { label: skel.label || skel.rmType, contextLabels: trail.slice(0, -1), rmType: skel.rmType, slotId },
+          fields,
+          8,
+        ).map((c) => ({
+          ...c,
+          sampleValue: fieldByPath.get(c.sourcePath)?.sampleValues?.[0],
+        }));
+        const matchedSources = ms?.expression ? mappedSourcePathsFromExpressions([ms.expression]) : [];
+        const liveValue = matchedSources[0] ? fieldByPath.get(matchedSources[0])?.sampleValues?.[0] : undefined;
+        const valMsgs: string[] = [];
+        const activeVal = s.activeExample ? s.outputValidations[s.activeExample.id] : undefined;
+        if (activeVal?.applicable && !activeVal.valid) {
+          for (const msg of activeVal.messages) {
+            if (resolveValidationPathToSlotId(msg.path, s.skeleton, canonicalDocIndex) === slotId) {
+              valMsgs.push(msg.message);
+            }
+          }
+        }
+        const hint = currentActiveHintsCache.find((h) => !h.dismissed && h.slotId === slotId);
+        const parent = findParentSkeletonNode(s.skeleton, slotId);
+        return {
+          slotId,
+          label: skel.label || skel.rmType || slotId,
+          breadcrumb: trail.join(" › ") || slotId,
+          rmType: skel.rmType || "DV_TEXT",
+          mandatory: Boolean(skel.mandatory),
+          expression: ms?.expression ?? "",
+          ...(liveValue !== undefined ? { liveValue } : {}),
+          candidates: ranked,
+          recentSources: recentSourcePaths.slice(0, 6).map((p) => ({
+            path: p,
+            sampleValue: fieldByPath.get(p)?.sampleValues?.[0],
+          })),
+          hintSummary: hint ? `${hint.label} (${hint.codes.length} values)` : undefined,
+          validationMessages: valMsgs,
+          hasCopiedMapping: Boolean(copiedSlotMapping),
+          canMapSiblings: Boolean(ms?.expression && parent && parent.children.length > 1),
+          ...(ms?.review ? { aiReview: ms.review } : {}),
+        };
+      },
+      onBindSource: (slotId, sourcePath) => bindSourcePathToSlot(slotId, sourcePath),
+      onArmSlot: (slotId) => controller.armSlot(slotId),
+      onOpenHints: (slotId) => {
+        hintsPanel?.select(slotId);
+        showTextView("hints");
+      },
+      onCopyMapping: (slotId) => {
+        const s = controller.getState();
+        const ms = s.model.slots.find((m) => m.slotId === slotId);
+        if (!ms?.expression) return;
+        const skel = findSkeletonNodeIn(s.skeleton, slotId);
+        copiedSlotMapping = {
+          expression: ms.expression,
+          sourcePath: mappedSourcePathsFromExpressions([ms.expression])[0],
+          rmType: skel?.rmType || "DV_TEXT",
+        };
+        slotInspector?.refresh();
+      },
+      onPasteMapping: (slotId) => {
+        if (!copiedSlotMapping?.sourcePath) return;
+        bindSourcePathToSlot(slotId, copiedSlotMapping.sourcePath);
+      },
+      onMapSiblings: (slotId) => openMapSiblingsDialog(slotId),
+      onAcceptAi: (slotId) => {
+        const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+        const node = [...indexDocument(doc).nodes.values()].find((n) => n.slotId === slotId);
+        if (!node) return;
+        updateCanonicalStateAndSync(acceptAiSuggestion(doc, node.id), { summary: `Accept AI on ${slotId}` });
+        slotInspector?.refresh();
+      },
+      onRejectAi: (slotId) => {
+        const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+        const node = [...indexDocument(doc).nodes.values()].find((n) => n.slotId === slotId);
+        if (!node) return;
+        updateCanonicalStateAndSync(rejectAiSuggestion(doc, node.id), { summary: `Reject AI on ${slotId}` });
+        slotInspector?.refresh();
+      },
+      onAskAi: (slotId) => openAiChatForSlotFn?.(slotId),
+    });
+  }
+
+  // Global Wave 2 keyboard shortcuts
+  document.addEventListener("keydown", (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
+      ev.preventDefault();
+      if (commandPalette?.isOpen()) commandPalette.close();
+      else commandPalette?.open();
+      return;
+    }
+    const target = ev.target as HTMLElement | null;
+    const isEditing = Boolean(
+      target && (
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable ||
+        target.closest(".cm-editor") ||
+        target.closest("dialog[open]")
+      ),
+    );
+    if (isEditing || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+
+    if (ev.key === "?") {
+      ev.preventDefault();
+      shortcutsDialog?.showModal();
+    } else if (ev.key === "n" || ev.key === "N") {
+      ev.preventDefault();
+      const s = controller.getState();
+      const filter: SlotNavigationFilter = s.unmappedMandatory > 0 ? "unmapped-mandatory" : "unmapped-all";
+      stepNavFilter(filter, ev.shiftKey ? -1 : 1);
+    } else if (ev.key === "e" || ev.key === "E") {
+      ev.preventDefault();
+      stepNavFilter("errors", ev.shiftKey ? -1 : 1);
+    } else if (ev.key === "h" || ev.key === "H") {
+      ev.preventDefault();
+      stepNavFilter("hints", 1);
+    } else if (ev.key === "Tab" && mappingRunActive && !treemapPopover?.isOpen()) {
+      ev.preventDefault();
+      stepNavFilter(mappingRunScope, ev.shiftKey ? -1 : 1);
+    } else if (ev.key === "Escape" && mappingRunActive && !controller.getState().listeningSlotId && !treemapPopover?.isOpen()) {
+      mappingRunActive = false;
+      refreshProgressStripAndRunBar(controller.getState(), countActiveHints(currentActiveHintsCache));
+    }
+  });
+}
+
 async function main(): Promise<void> {
   // NOTE: `testMode` is intentionally *not* used for gating here.
   // The web app bundle is tree-shaken by esbuild in a way that can cause
@@ -8552,6 +9613,7 @@ async function main(): Promise<void> {
     console.warn("Go template WASM not loaded:", err);
   });
   await bootBlockly();
+  initWave2Ui();
   if (host instanceof VsCodeWebviewHostAdapter) connectFileProjectEditor(controller, host);
   await wasmReady;
   render();
