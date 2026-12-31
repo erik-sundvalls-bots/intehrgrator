@@ -6181,6 +6181,8 @@ function initBlocklyCanvasDrop(): void {
   let lastAppliedPath = "";
   let lastTargetAt = 0;
   let lastTargetSlot = "";
+  let targetHandledThisDrag = false;
+  let sourceHandledThisDrag = false;
   let lastOverX = 0;
   let lastOverY = 0;
   const applyPayloadAtPoint = (
@@ -6210,6 +6212,8 @@ function initBlocklyCanvasDrop(): void {
     } catch (err) {
       statusMain.textContent = err instanceof Error ? err.message : String(err);
       return false;
+    } finally {
+      lastSourceAt = Date.now();
     }
   };
 
@@ -6226,68 +6230,72 @@ function initBlocklyCanvasDrop(): void {
     if (payload.slotId === lastTargetSlot && now - lastTargetAt < 250) return true;
     lastTargetSlot = payload.slotId;
     lastTargetAt = now;
-    const skeleton = controller.getState().skeleton;
-    const node = findSkeletonNodeIn(skeleton, payload.slotId) ??
-      findSkeletonNode(payload.slotId);
-    if (!node) {
-      controller.setStatusMessage("That Target schema node is not in the loaded target.");
-      return true;
-    }
-    const parent = findParentSkeletonNode(skeleton, payload.slotId);
-    const leaf = !node.children.length || node.kind === "value";
-    const chipPath = node.rmAttribute
-      ? classAttributeScaffoldTarget(parent?.rmType || node.rmType, node.rmAttribute)
-      : "";
-    const chipField = scaffoldTargetFieldAtClientPoint(workspace, clientX, clientY);
-    if (leaf && chipField && chipPath) {
-      chipField.addTarget(chipPath);
-      persistBlocklyCanvas({ summary: "Add scaffold target chip" });
-      controller.setStatusMessage(`Scaffold target ${chipPath} (click the chip to toggle *.)`);
-      return true;
-    }
-    const valueHit = contextMapValueInputAtClientPoint(workspace, clientX, clientY);
-    if (valueHit) {
+    try {
+      const skeleton = controller.getState().skeleton;
+      const node = findSkeletonNodeIn(skeleton, payload.slotId) ??
+        findSkeletonNode(payload.slotId);
+      if (!node) {
+        controller.setStatusMessage("That Target schema node is not in the loaded target.");
+        return true;
+      }
+      const parent = findParentSkeletonNode(skeleton, payload.slotId);
+      const leaf = !node.children.length || node.kind === "value";
+      const chipPath = node.rmAttribute
+        ? classAttributeScaffoldTarget(parent?.rmType || node.rmType, node.rmAttribute)
+        : "";
+      const chipField = scaffoldTargetFieldAtClientPoint(workspace, clientX, clientY);
+      if (leaf && chipField && chipPath) {
+        chipField.addTarget(chipPath);
+        persistBlocklyCanvas({ summary: "Add scaffold target chip" });
+        controller.setStatusMessage(`Scaffold target ${chipPath} (click the chip to toggle *.)`);
+        return true;
+      }
+      const valueHit = contextMapValueInputAtClientPoint(workspace, clientX, clientY);
+      if (valueHit) {
+        const placed = placeSkeletonSubtreeOnWorkspace(workspace, node, {
+          x: 40,
+          y: 40,
+          skeleton,
+          targetFormat: controller.getState().target?.format,
+        });
+        const input = valueHit.block.getInput(`VAL${valueHit.index}`);
+        if (placed?.outputConnection && input?.connection) {
+          const existing = input.connection.targetBlock();
+          if (existing && !existing.isShadow()) existing.dispose(false);
+          input.connection.connect(placed.outputConnection);
+        }
+        persistBlocklyCanvas({ summary: "Drop Target schema onto default context map value" });
+        controller.setStatusMessage(`Nested ${node.label || node.rmType} on the default context map`);
+        return true;
+      }
+      const mapHit = defaultContextMapAtClientPoint(workspace, clientX, clientY);
+      if (mapHit && leaf && chipPath) {
+        const runtimeKey = chipPath.split(".").filter(Boolean).at(-1) ?? node.rmAttribute ?? "";
+        const index = appendContextMapEntry(mapHit, runtimeKey, [chipPath]);
+        persistBlocklyCanvas({ summary: "Add default context map entry from Target schema" });
+        controller.setStatusMessage(`Added entry ${runtimeKey} (${chipPath}) at row ${index + 1}`);
+        return true;
+      }
+      if (findSlotIdAtPoint(clientX, clientY)) {
+        controller.setStatusMessage(
+          "Drop a leaf onto scaffold-target chips, a subtree onto a value socket, or onto empty canvas.",
+        );
+        return true;
+      }
+      const { x, y } = workspacePositionFromClient(workspace, clientX, clientY);
       const placed = placeSkeletonSubtreeOnWorkspace(workspace, node, {
-        x: 40,
-        y: 40,
+        x,
+        y,
         skeleton,
         targetFormat: controller.getState().target?.format,
       });
-      const input = valueHit.block.getInput(`VAL${valueHit.index}`);
-      if (placed?.outputConnection && input?.connection) {
-        const existing = input.connection.targetBlock();
-        if (existing && !existing.isShadow()) existing.dispose(false);
-        input.connection.connect(placed.outputConnection);
-      }
-      persistBlocklyCanvas({ summary: "Drop Target schema onto default context map value" });
-      controller.setStatusMessage(`Nested ${node.label || node.rmType} on the default context map`);
+      if (!placed) return false;
+      persistBlocklyCanvas({ summary: "Pull Target schema subtree onto canvas" });
+      controller.setStatusMessage(`Added ${node.label || node.rmType} from Target schema`);
       return true;
+    } finally {
+      lastTargetAt = Date.now();
     }
-    const mapHit = defaultContextMapAtClientPoint(workspace, clientX, clientY);
-    if (mapHit && leaf && chipPath) {
-      const runtimeKey = chipPath.split(".").filter(Boolean).at(-1) ?? node.rmAttribute ?? "";
-      const index = appendContextMapEntry(mapHit, runtimeKey, [chipPath]);
-      persistBlocklyCanvas({ summary: "Add default context map entry from Target schema" });
-      controller.setStatusMessage(`Added entry ${runtimeKey} (${chipPath}) at row ${index + 1}`);
-      return true;
-    }
-    if (findSlotIdAtPoint(clientX, clientY)) {
-      controller.setStatusMessage(
-        "Drop a leaf onto scaffold-target chips, a subtree onto a value socket, or onto empty canvas.",
-      );
-      return true;
-    }
-    const { x, y } = workspacePositionFromClient(workspace, clientX, clientY);
-    const placed = placeSkeletonSubtreeOnWorkspace(workspace, node, {
-      x,
-      y,
-      skeleton,
-      targetFormat: controller.getState().target?.format,
-    });
-    if (!placed) return false;
-    persistBlocklyCanvas({ summary: "Pull Target schema subtree onto canvas" });
-    controller.setStatusMessage(`Added ${node.label || node.rmType} from Target schema`);
-    return true;
   };
 
   const rememberOver = (event: DragEvent) => {
@@ -6307,16 +6315,24 @@ function initBlocklyCanvasDrop(): void {
     const target = parseTargetDragPayload(event.dataTransfer);
     if (target) {
       event.preventDefault();
-      applyTargetAtPoint(target, event.clientX, event.clientY);
+      if (applyTargetAtPoint(target, event.clientX, event.clientY)) {
+        targetHandledThisDrag = true;
+      }
       return;
     }
     const payload = parseSourceDragPayload(event.dataTransfer);
     if (!payload) return;
     event.preventDefault();
-    applyPayloadAtPoint(payload, event.clientX, event.clientY);
+    if (applyPayloadAtPoint(payload, event.clientX, event.clientY)) {
+      sourceHandledThisDrag = true;
+    }
   };
   // Blockly's SVG does not reliably receive HTML5 drop. dragend still has
   // client coordinates, so finish the gesture from the pointer position.
+  document.addEventListener("dragstart", () => {
+    targetHandledThisDrag = false;
+    sourceHandledThisDrag = false;
+  }, true);
   document.addEventListener("dragover", (event) => {
     if (!getActiveSourceDrag() && !getActiveTargetDrag()) return;
     event.preventDefault();
@@ -6326,6 +6342,10 @@ function initBlocklyCanvasDrop(): void {
   document.addEventListener("dragend", (event) => {
     const target = getActiveTargetDrag();
     const payload = getActiveSourceDrag();
+    const targetDone = targetHandledThisDrag;
+    const sourceDone = sourceHandledThisDrag;
+    targetHandledThisDrag = false;
+    sourceHandledThisDrag = false;
     if (!target && !payload) return;
     const mountRect = blocklyMount.getBoundingClientRect();
     let x = event.clientX;
@@ -6334,8 +6354,11 @@ function initBlocklyCanvasDrop(): void {
       x = lastOverX;
       y = lastOverY;
     }
-    if (target) applyTargetAtPoint(target, x, y);
-    else if (payload) applyPayloadAtPoint(payload, x, y);
+    if (target) {
+      if (!targetDone) applyTargetAtPoint(target, x, y);
+    } else if (payload && !sourceDone) {
+      applyPayloadAtPoint(payload, x, y);
+    }
   }, true);
 
   const opts = { capture: true };
