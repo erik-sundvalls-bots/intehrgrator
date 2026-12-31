@@ -30,7 +30,7 @@ Deno.test("chrome catalogs translate the shell and keep English as the fallback"
   assertEquals(chrome("sv").source, "Källa");
   assertEquals(chrome("en").source, "Source");
   assertEquals(chrome("fr").source, "Source");
-  assertEquals(chrome("fr").saveAs, "Enregistrer sous");
+  assertEquals(chrome("fr").saveAs, "Enregistrer un instantané…");
   assertEquals(chrome("fr").undo, "Annuler");
   assertEquals(chrome("fr").redo, "Rétablir");
   assertEquals(chrome("fr").cancel, "Annuler");
