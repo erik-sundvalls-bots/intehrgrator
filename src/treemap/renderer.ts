@@ -14,6 +14,7 @@ import { zipehrEmojiForRmType } from "../core/rm_emoji.ts";
 import type { SkeletonNode } from "../types/mod.ts";
 import { leaseCovers, type SlotLease } from "../agent/leases.ts";
 import { leaseColor } from "../blockly/lease_markers.ts";
+import { parseSourceDragPayload, type SourceDragPayload } from "../workbench/tree_views.ts";
 import {
   buildTreemapHierarchy,
   computeCascadedTreemapLayout,
@@ -38,6 +39,8 @@ export interface TreemapRendererCallbacks {
   onOpenInBlockly: (nodeId: string) => void;
   /** Called when the user clicks a leaf ELEMENT tile (opens inline popover). */
   onLeafClick?: (datum: TreemapDatum, anchorEl: HTMLElement) => void;
+  /** Called when the user drops a source tree node onto a leaf tile. */
+  onLeafDrop?: (datum: TreemapDatum, payload: SourceDragPayload, tileEl: HTMLElement) => void;
   /** Called when the user clicks an unscaffolded-optional ghost tile in Sparse mode. */
   onGhostClick?: (datum: TreemapDatum, anchorEl: HTMLElement) => void;
   /** Called when the user clicks Accept/Reject AI triage on a tile or container. */
@@ -236,6 +239,33 @@ export function createTreemapRenderer(
   let siblingsByParent = new Map<string, ComputedTreemapTile[]>();
   let tileElementsById = new Map<string, HTMLElement>();
   let activeSeqParentId: string | null = null;
+
+  canvas.addEventListener("keydown", (e) => {
+    const target = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-tm-focusable="1"]');
+    if (!target || !canvas.contains(target)) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowLeft") {
+      const items = [...stage.querySelectorAll<HTMLElement>('[data-tm-focusable="1"]')];
+      if (!items.length) return;
+      const idx = items.indexOf(target);
+      const delta = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1;
+      const next = items[(idx + delta + items.length) % items.length];
+      if (next) {
+        e.preventDefault();
+        for (const it of items) it.tabIndex = -1;
+        next.tabIndex = 0;
+        next.focus();
+      }
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      target.click();
+    } else if (e.key === "b" || e.key === "B") {
+      const nodeId = target.dataset.blockId;
+      if (nodeId) {
+        e.preventDefault();
+        callbacks.onOpenInBlockly(nodeId);
+      }
+    }
+  });
 
   // Observe `host` (overflow: hidden), NOT `canvas` (overflow: auto), so toggling
   // scrollbars inside `canvas` can never shrink the observed element and cause a
@@ -740,6 +770,8 @@ export function createTreemapRenderer(
         callbacks.onOpenInBlockly(d.id);
       });
     } else {
+      el.tabIndex = state.selectedBlockId === d.id ? 0 : -1;
+      el.dataset.tmFocusable = "1";
       el.addEventListener("click", (e) => {
         e.stopPropagation();
         callbacks.onLeafClick?.(d, el);
@@ -748,6 +780,24 @@ export function createTreemapRenderer(
         e.stopPropagation();
         callbacks.onOpenInBlockly(d.id);
       });
+      if (!d.isGhost && callbacks.onLeafDrop) {
+        el.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = "link";
+          el.classList.add("tm-leaf-drop-target");
+        });
+        el.addEventListener("dragleave", () => {
+          el.classList.remove("tm-leaf-drop-target");
+        });
+        el.addEventListener("drop", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          el.classList.remove("tm-leaf-drop-target");
+          const payload = parseSourceDragPayload(e.dataTransfer);
+          if (payload) callbacks.onLeafDrop?.(d, payload, el);
+        });
+      }
     }
 
     if (!d.isGhost && callbacks.onTileContextMenu) {
@@ -942,6 +992,10 @@ export function createTreemapRenderer(
     frag.append(svg);
 
     stage.replaceChildren(frag);
+    const focusables = stage.querySelectorAll<HTMLElement>('[data-tm-focusable="1"]');
+    if (focusables.length > 0 && ![...focusables].some((f) => f.tabIndex === 0)) {
+      focusables[0]!.tabIndex = 0;
+    }
   }
 
   function focusTile(nodeId: string | null): boolean {

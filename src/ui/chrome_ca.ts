@@ -675,4 +675,9 @@ export const ca: ChromeMessages = {
   foldBottomPane: "Replega / desplega el panell inferior",
   pinBottomPane: "Fixa el panell inferior obert",
   stackedPickSource: "Tria origen ▴",
+  defaultEditorViewLabel: "Vista predeterminada de l'editor",
+  defaultEditorViewTreemap: "Mapa d'arbre (recomanat)",
+  defaultEditorViewAuto: "Auto (>400 blocs)",
+  defaultEditorViewFull: "Blockly complet",
+  treemapDropHint: "Deixa anar un camp d'origen sobre una fulla per mapejar-lo",
 };

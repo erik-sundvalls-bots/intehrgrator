@@ -727,4 +727,9 @@ export const sv: ChromeMessages = {
   foldBottomPane: "Fäll ihop / fäll ut nedre panelen",
   pinBottomPane: "Fäst nedre panelen öppen",
   stackedPickSource: "Välj källa ▴",
+  defaultEditorViewLabel: "Standardvy för editorn",
+  defaultEditorViewTreemap: "Trädkarta (rekommenderas)",
+  defaultEditorViewAuto: "Auto (>400 block)",
+  defaultEditorViewFull: "Full Blockly",
+  treemapDropHint: "Släpp ett källfält på en lövruta för att mappa det",
 };

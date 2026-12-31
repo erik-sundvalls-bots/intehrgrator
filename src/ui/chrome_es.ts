@@ -675,4 +675,9 @@ export const es: ChromeMessages = {
   foldBottomPane: "Contraer / expandir panel inferior",
   pinBottomPane: "Fijar panel inferior abierto",
   stackedPickSource: "Elegir origen ▴",
+  defaultEditorViewLabel: "Vista predeterminada del editor",
+  defaultEditorViewTreemap: "Mapa en árbol (recomendado)",
+  defaultEditorViewAuto: "Auto (>400 bloques)",
+  defaultEditorViewFull: "Blockly completo",
+  treemapDropHint: "Suelta un campo de origen sobre una hoja para mapearlo",
 };

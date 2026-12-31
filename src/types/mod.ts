@@ -536,6 +536,16 @@ export interface FileLanguageSettings {
   labelLanguage?: string;
 }
 
+export type DefaultEditorView = "treemap" | "auto" | "full-blockly";
+
+export interface ProjectViewState {
+  editorMode?: "treemap" | "scoped-blockly" | "full-blockly";
+  treemapZoomRootId?: string | null;
+  treemapStatusFilter?: string;
+  treemapOuterLayout?: "columns" | "pack";
+  scopedTargetBlockId?: string | null;
+}
+
 export interface ProjectBundle {
   version: number;
   projectId: string;
@@ -575,6 +585,8 @@ export interface ProjectBundle {
   };
   /** Structured AI -> Human questions log (§4.8.6). */
   questions?: ProjectQuestion[];
+  /** Optional per-project persisted editor view state (mode, zoom, filter, layout). */
+  ui?: ProjectViewState;
   settings: ProjectSettings;
   /** Recent schema / example / target URLs (including GitHub .t.json closures). */
   urlHistory?: {
