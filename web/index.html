@@ -394,6 +394,8 @@
             <button type="button" id="chip-jump-hints" class="progress-jump-chip progress-jump-chip--hint" hidden>💡 0 hints ▸</button>
             <button type="button" id="chip-jump-errors" class="progress-jump-chip progress-jump-chip--err" hidden>✕ 0 errors ▸</button>
             <button type="button" id="chip-review-run" class="progress-jump-chip progress-jump-chip--ai" hidden title="Start Review run (failing → mandatory → lowest confidence)">✦ Review: 0 / 0</button>
+            <button type="button" id="btn-since-last-review" class="progress-jump-chip progress-jump-chip--delta" hidden title="Jump through AI-written slots changed since your last review checkpoint" data-i18n-title="sinceLastReviewChipTitle">Δ Since review: 0</button>
+            <button type="button" id="btn-mark-review-checkpoint" class="progress-jump-chip" hidden data-i18n="markReviewCheckpoint" data-i18n-title="markReviewCheckpointTitle" title="Record the current time as the review checkpoint so only newer AI writes appear in the delta">Set checkpoint</button>
             <button type="button" id="btn-compare-answer" class="progress-jump-chip" hidden data-i18n="compareWithAnswer" data-i18n-title="compareWithAnswerTitle">Compare with answer</button>
             <span class="mapping-run-spacer"></span>
             <button type="button" id="btn-open-command-palette" class="progress-jump-chip" title="Command palette (Ctrl+K / Cmd+K)">⌘K</button>
@@ -513,6 +515,15 @@
               <a class="pane-tutorial-link" href="./tutorial.html?doc=tutorial/basic-mapping.md" target="_blank" rel="noopener noreferrer" title="Open tutorial" aria-label="Open tutorial">i</a>
             </div>
             <div class="mapping-bottom-controls">
+              <button
+                type="button"
+                id="btn-popout-mapping-spec"
+                class="pane-btn pane-btn-icon"
+                title="Pop out Mapping Spec"
+                aria-label="Pop out Mapping Spec"
+                data-i18n-title="popoutMappingSpec"
+                data-i18n-aria="popoutMappingSpec"
+              >↗</button>
               <button
                 type="button"
                 id="btn-pin-bottom-pane"
@@ -834,6 +845,7 @@
                 <div class="pane-btn-group">
                   <button id="btn-run-test" class="pane-btn" type="button" data-i18n="runTest">Run Test</button>
                   <button id="btn-autoplay" class="pane-btn" type="button" data-i18n="pause" title="Auto-run is on: all test files re-run shortly after each change. Pause it on slow computers.">⏸ Pause</button>
+                  <button id="btn-popout-test-run" class="pane-btn pane-btn-icon" type="button" title="Pop out Test Run" aria-label="Pop out Test Run" data-i18n-title="popoutTestRun" data-i18n-aria="popoutTestRun">↗</button>
                 </div>
               </div>
             </div>
@@ -1438,6 +1450,17 @@
       <div id="answer-compare-list" class="answer-compare-list"></div>
       <div class="dialog-actions">
         <button type="submit" value="close" class="pane-btn pane-btn-primary" autofocus data-i18n="answerCompareClose">Close</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="dialog-bulk-map" class="app-dialog app-dialog--wide" closedby="any" aria-labelledby="dialog-bulk-map-title">
+    <form method="dialog" class="dialog-form" id="form-bulk-map">
+      <h2 id="dialog-bulk-map-title" data-i18n="bulkMapDialogTitle">Bulk-map subtree</h2>
+      <p id="dialog-bulk-map-desc" class="dialog-hint"></p>
+      <div id="dialog-bulk-map-list" class="bulk-map-list"></div>
+      <div class="dialog-actions">
+        <button type="button" id="btn-bulk-map-cancel" class="pane-btn" data-i18n="cancel">Cancel</button>
+        <button type="submit" id="btn-bulk-map-apply" class="pane-btn pane-btn-primary" data-i18n="bulkMapApply">Apply selected</button>
       </div>
     </form>
   </dialog>

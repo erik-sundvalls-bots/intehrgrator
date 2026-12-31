@@ -180,6 +180,8 @@ export interface MappingSlotReview {
   note?: string;
   /** Agent/actor identifier when written by AI or MCP agent (marks slot unreviewed until a human confirms). */
   byAgent?: string;
+  /** ISO timestamp of when an agent wrote/updated this slot. */
+  writtenAt?: string;
   /** Set when the user marks it reviewed or edits it; the canvas marker hides then. */
   outcome?: AiReviewOutcome;
   /** Only a human UI action may set `"human"`; agents cannot mark their own work reviewed. */
@@ -546,6 +548,8 @@ export interface ProjectViewState {
   treemapStatusFilter?: string;
   treemapOuterLayout?: "columns" | "pack";
   scopedTargetBlockId?: string | null;
+  /** ISO timestamp of the last human review checkpoint for "Since last review" delta. */
+  lastReviewCheckpointAt?: string;
 }
 
 export interface ProjectBundle {

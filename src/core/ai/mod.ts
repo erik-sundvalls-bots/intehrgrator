@@ -1394,7 +1394,7 @@ export function slotReviewFrom(
   const agent = byAgent?.trim() || "";
   if (!text && pct === undefined && !agent) return undefined;
   return {
-    ...(agent ? { byAgent: agent } : {}),
+    ...(agent ? { byAgent: agent, writtenAt: new Date().toISOString() } : {}),
     ...(pct !== undefined ? { confidence: pct } : {}),
     ...(text ? { note: text } : {}),
   };
