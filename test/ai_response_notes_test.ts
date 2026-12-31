@@ -287,12 +287,18 @@ Deno.test("import stores note + raw confidence on the mapped slot", () => {
     payload,
     new Set(["t/a", "t/b"]),
   );
-  assertEquals(next.slots.find((s) => s.slotId === "t/a")?.review, {
+  const revA = next.slots.find((s) => s.slotId === "t/a")?.review;
+  assert(typeof revA?.writtenAt === "string" && revA.writtenAt.length >= 20);
+  const { writtenAt: _wa, ...restA } = revA!;
+  assertEquals(restA, {
     byAgent: "ai",
     confidence: 35,
     note: "Lossy",
   });
-  assertEquals(next.slots.find((s) => s.slotId === "t/b")?.review, {
+  const revB = next.slots.find((s) => s.slotId === "t/b")?.review;
+  assert(typeof revB?.writtenAt === "string" && revB.writtenAt.length >= 20);
+  const { writtenAt: _wb, ...restB } = revB!;
+  assertEquals(restB, {
     byAgent: "ai",
   });
 });
