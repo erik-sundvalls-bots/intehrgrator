@@ -667,4 +667,12 @@ export const fr: ChromeMessages = {
   answerCompareHeading: "Comparaison avec le corrigé",
   answerCompareSummary: "{matched} identiques · {diff} différents · {missing} non mappés",
   answerCompareClose: "Fermer",
+  uiSizeLegend: "Taille de l'interface",
+  uiSizeCompact: "Compacte",
+  uiSizeNormal: "Normale (défaut)",
+  uiSizeLarge: "Grande",
+  specBesideCanvas: "Mapping Spec à côté du canevas",
+  foldBottomPane: "Replier / déplier le panneau inférieur",
+  pinBottomPane: "Épingler le panneau inférieur ouvert",
+  stackedPickSource: "Choisir source ▴",
 };

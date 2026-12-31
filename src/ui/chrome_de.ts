@@ -667,4 +667,12 @@ export const de: ChromeMessages = {
   answerCompareHeading: "Vergleich mit Referenzlösung",
   answerCompareSummary: "{matched} gleich · {diff} abweichend · {missing} ungemappt",
   answerCompareClose: "Schließen",
+  uiSizeLegend: "UI-Größe",
+  uiSizeCompact: "Kompakt",
+  uiSizeNormal: "Normal (Standard)",
+  uiSizeLarge: "Groß",
+  specBesideCanvas: "Mapping Spec neben der Arbeitsfläche",
+  foldBottomPane: "Unteres Panel einklappen / ausklappen",
+  pinBottomPane: "Unteres Panel anheften",
+  stackedPickSource: "Quelle wählen ▴",
 };

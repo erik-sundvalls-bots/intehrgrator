@@ -5604,6 +5604,145 @@ dialog::backdrop {
   overflow-wrap: anywhere;
 }
 
+/* Wave 5: Screen-class layouts (wide >= 1800 must-have, laptop 1101–1799, stacked <= 1100) */
+body[data-screen-class="wide"] .output-tabs::part(body) {
+  display: flex;
+  flex-direction: column;
+}
+body[data-screen-class="wide"] .output-tabs sl-tab-panel[active]:not([name="test"]) {
+  flex: 1 1 48%;
+  height: auto;
+  min-height: 160px;
+}
+body[data-screen-class="wide"] .output-tabs sl-tab-panel[name="test"] {
+  display: flex !important;
+  flex-direction: column;
+  flex: 1 1 52%;
+  height: auto;
+  min-height: 180px;
+  border-top: 2px solid var(--border);
+}
+
+/* Mapping Spec beside canvas (horizontal split inside .mapping-pane) */
+body[data-spec-beside-canvas="1"] .mapping-pane [data-split-storage="layout-mapping-sections-v2"] {
+  flex-direction: row !important;
+}
+body[data-spec-beside-canvas="1"] .mapping-pane [data-split-storage="layout-mapping-sections-v2"] > .split-handle {
+  width: 6px !important;
+  height: auto !important;
+  flex: 0 0 6px !important;
+  cursor: col-resize !important;
+  margin: 0 -1px !important;
+  background-size: 6px 4px !important;
+  background-position: center calc(50% - 4px), center 50%, center calc(50% + 4px) !important;
+}
+body[data-spec-beside-canvas="1"] .mapping-pane [data-split-storage="layout-mapping-sections-v2"] > #mapping-top-stage,
+body[data-spec-beside-canvas="1"] .mapping-pane [data-split-storage="layout-mapping-sections-v2"] > .mapping-bottom {
+  min-width: 240px;
+  height: auto !important;
+}
+
+/* UI size density modes */
+html[data-ui-size="compact"] body {
+  font-size: 12px;
+}
+html[data-ui-size="compact"] .tree-row {
+  padding-top: 1px;
+  padding-bottom: 1px;
+  font-size: 11.5px;
+}
+html[data-ui-size="large"] body {
+  font-size: 15px;
+}
+html[data-ui-size="large"] .tree-row {
+  padding-top: 5px;
+  padding-bottom: 5px;
+  font-size: 14px;
+}
+html[data-ui-size="large"] .pane-btn,
+html[data-ui-size="large"] .mapping-editor-tab {
+  font-size: 13.5px;
+}
+
+/* Laptop Fold / Pin controls on .mapping-bottom */
+.mapping-bottom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.mapping-bottom-controls .pane-btn[aria-pressed="true"] {
+  background: #e1f3ee;
+  border-color: #005c53;
+  color: #003b49;
+}
+.mapping-bottom.mapping-bottom--folded {
+  flex: 0 0 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+  overflow: hidden !important;
+}
+.mapping-bottom.mapping-bottom--folded > :not(.mapping-editor-tabs) {
+  display: none !important;
+}
+.mapping-pane-sections--bottom-folded > .split-handle {
+  display: none !important;
+}
+.mapping-pane-sections--bottom-folded > #mapping-top-stage {
+  flex: 1 1 auto !important;
+}
+
+/* Stacked (<= 1100 px) armed-slot Source quick-picker bottom sheet */
+#btn-stacked-pick-source {
+  display: none;
+}
+body[data-screen-class="stacked"] #btn-stacked-pick-source {
+  display: inline-flex;
+}
+.stacked-source-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 55vh;
+  background: #fff;
+  border-top: 2px solid #005c53;
+  box-shadow: 0 -6px 24px rgba(0, 59, 73, 0.22);
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px 14px;
+}
+.stacked-source-sheet[hidden] {
+  display: none !important;
+}
+.stacked-source-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.stacked-source-sheet-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stacked-source-sheet-item {
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid #d5e0df;
+  border-radius: 6px;
+  background: #f8fbfb;
+  font-size: 13px;
+  cursor: pointer;
+}
+.stacked-source-sheet-item:hover {
+  background: #e7f4f2;
+  border-color: #005c53;
+}
+
 
 
 

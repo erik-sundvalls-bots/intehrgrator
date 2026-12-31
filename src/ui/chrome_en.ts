@@ -886,6 +886,14 @@ export const en = {
   answerCompareHeading: "Compare with reference answer",
   answerCompareSummary: "{matched} matched · {diff} different · {missing} unmapped",
   answerCompareClose: "Close",
+  uiSizeLegend: "UI size",
+  uiSizeCompact: "Compact",
+  uiSizeNormal: "Normal (default)",
+  uiSizeLarge: "Large",
+  specBesideCanvas: "Mapping Spec beside canvas",
+  foldBottomPane: "Fold / expand lower pane",
+  pinBottomPane: "Pin lower pane open",
+  stackedPickSource: "Pick source ▴",
 } as const;
 
 export type ChromeMessages = { [K in keyof typeof en]: string };

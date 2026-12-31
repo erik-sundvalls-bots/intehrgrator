@@ -123,6 +123,18 @@
             <input id="chk-settings-advance-after-map" type="checkbox" />
             <span data-i18n="advanceAfterMap" data-i18n-title="advanceAfterMapTitle">Advance to next slot after mapping</span>
           </label>
+          <label class="settings-radio-row">
+            <input id="chk-settings-spec-beside" type="checkbox" />
+            <span data-i18n="specBesideCanvas">Mapping Spec beside canvas</span>
+          </label>
+        </fieldset>
+        <fieldset class="settings-fieldset">
+          <legend data-i18n="uiSizeLegend">UI size</legend>
+          <select id="select-ui-size" class="ai-guesswork-select" aria-label="UI size">
+            <option value="compact" data-i18n="uiSizeCompact">Compact</option>
+            <option value="normal" selected data-i18n="uiSizeNormal">Normal (default)</option>
+            <option value="large" data-i18n="uiSizeLarge">Large</option>
+          </select>
         </fieldset>
       </div>
     </div>
@@ -389,6 +401,7 @@
           <div id="listening-chip" class="listening-chip" hidden role="status" aria-live="polite">
             <span class="listening-chip-dot" aria-hidden="true"></span>
             <span id="listening-chip-text" class="listening-chip-text"></span>
+            <button type="button" id="btn-stacked-pick-source" class="pane-btn" data-i18n="stackedPickSource">Pick source ▴</button>
             <button type="button" id="listening-chip-cancel" class="listening-chip-cancel" aria-label="Cancel listening (Esc)" data-i18n-aria="listeningChipCancel" title="Cancel listening (Esc)">× Esc</button>
           </div>
           <div id="editor-mode-bar" class="editor-mode-bar" hidden>
@@ -473,6 +486,28 @@
               <button id="tab-slot-inspector" class="mapping-editor-tab" type="button" data-i18n="tabSlotInspector">Inspector</button>
               <button id="tab-questions" class="mapping-editor-tab" type="button"><span data-i18n="tabQuestions">Questions</span> <span class="hints-count-chip" aria-hidden="true">? <span id="questions-count">0</span></span></button>
               <a class="pane-tutorial-link" href="./tutorial.html?doc=tutorial/basic-mapping.md" target="_blank" rel="noopener noreferrer" title="Open tutorial" aria-label="Open tutorial">i</a>
+            </div>
+            <div class="mapping-bottom-controls">
+              <button
+                type="button"
+                id="btn-pin-bottom-pane"
+                class="pane-btn pane-btn-icon"
+                aria-pressed="false"
+                title="Pin lower pane open"
+                aria-label="Pin lower pane open"
+                data-i18n-title="pinBottomPane"
+                data-i18n-aria="pinBottomPane"
+              >📌</button>
+              <button
+                type="button"
+                id="btn-fold-bottom-pane"
+                class="pane-btn pane-btn-icon"
+                aria-expanded="true"
+                title="Fold / expand lower pane"
+                aria-label="Fold / expand lower pane"
+                data-i18n-title="foldBottomPane"
+                data-i18n-aria="foldBottomPane"
+              >▾</button>
             </div>
             <button
               id="btn-upload-spec"
@@ -1398,6 +1433,13 @@
       Hit policy (FIRST / UNIQUE / COLLECT) is on the Tables & Sheets tab. Flatten nested sources into the locals Map (or via variables) before eval.
     </span>
   </span>
+  <section id="stacked-source-sheet" class="stacked-source-sheet" hidden aria-label="Pick source field">
+    <div class="stacked-source-sheet-head">
+      <input type="search" id="stacked-source-filter" class="question-answer-input" placeholder="Filter source fields…" aria-label="Filter source fields" />
+      <button type="button" id="btn-stacked-sheet-close" class="pane-btn">Close</button>
+    </div>
+    <div id="stacked-source-sheet-list" class="stacked-source-sheet-list"></div>
+  </section>
   <script src="./wasm/wasm_exec.js"></script>
   <script type="module" src="./bundle.js"></script>
 </body>
