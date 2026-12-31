@@ -31,8 +31,10 @@ Try it with the Example Set **Obstetric MHV1 generic entry (Simplified FLAT, Web
 ## Find what to map
 
 - **Search** (*Search label, archetype, path…*) keeps the tiles whose label, archetype or path matches, and their parents. Every nesting level is expanded by default so matching leaves are immediately clickable.
-- The **filter chips** keep tiles by status: **All**, **⚠ Mandatory Missing**, **○ Unmapped**, **✦ AI Draft** and **✓ Mapped**. **⚠ Mandatory Missing** flags genuinely required slots (unconditionally mandatory paths and mandatory fields inside sections you have started mapping) rather than unmapped optional sections.
-- **Columns** (the default) lists the outermost tiles top to bottom in columns, in output order; scroll sideways for more. **Pack** fills the available space instead, which shows more at once but loses the reading order. On deep unfiltered templates (> 3 levels), a compact **Depth** slider lets you temporarily fold deeper containers for a compact overview (default: **All**).
+- The **filter chips** keep tiles by status (with live leaf counts): **All**, **⚠ Mandatory Missing**, **○ Unmapped**, **✦ AI Draft**, **✓ Mapped**, **ƒx Logic**, and (shown automatically when errors exist) **✕ Errors**. **⚠ Mandatory Missing** flags genuinely required slots (unconditionally mandatory paths and mandatory fields inside sections you have started mapping) rather than unmapped optional sections.
+- The **Helpers** strip above the canvas provides one-click chips for **Defaults**, existing Functions and tables, and **+ fn** to create a Function in Scoped Blockly.
+- Search supports **Lex** (exact/substring), **🧠 Sem** (local EmbeddingGemma semantic search), and **🧠 Hybrid** modes with hit stepping.
+- **Columns** (the default) lists the outermost tiles top to bottom in columns, in output order (see the **→N output order** legend); scroll sideways for more. **Pack** fills the available space instead, which shows more at once but loses the reading order. On deep unfiltered templates (> 3 levels), a compact **Depth** slider lets you temporarily fold deeper containers for a compact overview (default: **All**).
 
 <img src="../assets/tutorial/treemap-filter.png" width="760" alt="The same overview filtered with Mandatory Missing: only tiles with a warning triangle remain" />
 
@@ -42,21 +44,22 @@ Click a container header to zoom into it. The breadcrumb under the controls show
 
 ## Map a leaf in place
 
-Click a leaf tile. An inline editor opens next to it, pre-filled with any existing mapping (and any existing AI-suggested expression), and the Mapping Spec scrolls to the same slot. If the template defines allowed codes or units for that slot, one-click chips appear at the top of the card. Two assist buttons sit above the form:
+Click a leaf tile. An inline editor opens next to it, pre-filled with any existing mapping (and any existing AI-suggested expression), and the Mapping Spec scrolls to the same slot. If the template defines allowed codes or units for that slot, one-click chips appear at the top of the card. Assist buttons sit above the form:
 
 - **🔍 Lexical search** searches the loaded Source Schema / Example fields by name, clinical context and data type, showing a scrollable list of candidate suggestions with likelihood percentages; click any candidate to apply it in one click.
-- **✦ Ask AI** opens the AI chat pane, attaches this target slot as a context chip, and pre-fills a mapping help starter prompt (including any current mapping and top lexical candidates). You can also right-click any container or leaf tile in Treemap Overview and choose **Add to AI chat** to scope an AI prompt to a single clinical section.
+- **→ AI chat** opens the AI chat pane, attaches this target slot as a context chip, and pre-fills a mapping help starter prompt (including any current mapping and top lexical candidates). You can also right-click any container or leaf tile in Treemap Overview and choose **Add to AI chat** to scope an AI prompt to a single clinical section.
 
-The card has two tabs:
+The card has three tabs:
 
 | Tab | What it writes |
 |-----|----------------|
 | **Source** | A source query. Click any field in the Source pane while the card is open to bind it in one click, drag a node onto the input, or type/pick a path (`$.patient.weight`, an XPath). For `DV_QUANTITY` slots, you can edit the **Units** inline too. **Apply Source Binding**. |
 | **Constant** | A constant matching the slot's data type — text, number (plus **Units** for `DV_QUANTITY`), boolean, or terminology code system, code and display term (**Constant / Code** for `DV_CODED_TEXT`). **Apply Constant** / **Apply Terminology Binding**. |
+| **Null flavour** | An openEHR null flavour code (for example `unknown` or `no information`) applied directly to the slot. **Apply Null Flavour**. |
 
 **Clear** removes the mapping on that slot. For expressions, lookups, or conditionals, click **Edit in Scoped Blockly →** to open the slot's section in Blockly. When the slot already holds complex logic (a loop, a decision table, a Function call), the editor warns **Complex Blockly logic** and does not replace it unless you tick **Allow replacing complex logic from inline editor**. Usually you want Scoped Blockly instead.
 
-<img src="../assets/tutorial/treemap-inline-editor.png" width="760" alt="Inline editor on a leaf tile with Source and Constant tabs, Apply Source Binding, Clear and Edit in Scoped Blockly" />
+<img src="../assets/tutorial/treemap-inline-editor.png" width="760" alt="Inline editor on a leaf tile with Source, Constant and Null flavour tabs, Apply Source Binding, Clear and Edit in Scoped Blockly" />
 
 Every apply is recorded as one attributed Undo/Redo step (use the top-bar Undo/Redo buttons or `Ctrl+Z` / `Ctrl+Y`), the same as an edit on the canvas.
 

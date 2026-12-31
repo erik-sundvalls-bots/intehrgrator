@@ -139,15 +139,15 @@ Lung-MDT Handlebars `@first` / `@last` is still open ([#135](https://github.com/
 
 Mappings stay **on your computer**. The web app uses the browser’s storage. The desktop app uses the same kind of local storage. They are not uploaded, and they do not appear as ordinary files in your file explorer.
 
-**Autosave** runs after a short pause (about 10 seconds). The status bar shows the time, for example “autosaved at 14:32”. Autosave and named saves survive closing the app and restarting the computer. Clearing site data removes them. Use **Export Project** for a file you can keep or move.
+**Autosave** runs after a short pause (about 10 seconds). The status bar shows the time, for example “autosaved at 14:32”. Autosave and named saves survive closing the app and restarting the computer. Clearing site data removes them. Use **Export to file (.intehrgrator)…** for a file you can keep or move.
 
 | Action | What it does |
 |--------|--------------|
 | **New Project** | Clear the workspace and start over (asks first) |
 | **Autosave** | Snapshot after edits. Reopen with **Load Project** → Last autosave |
-| **Save as** | Named snapshot in local storage |
+| **Save snapshot…** | Named snapshot in local storage |
 | **Load Project** | Reopen a saved snapshot |
-| **Export Project** | Download a `.intehrgrator` bundle |
+| **Export to file (.intehrgrator)…** | Download a `.intehrgrator` bundle |
 | **Import Project** | Load a `.intehrgrator` file |
 
 These commands are in the toolbar **File** menu. **Functions** has its own lecture. Each project has its own undo history: loading or importing another project, or **New Project**, starts a fresh one. **History** (the clock button next to Undo / Redo) lists the changes, who made them, and offers **Undo to here** and **Revert**.
@@ -160,7 +160,7 @@ These commands are in the toolbar **File** menu. **Functions** has its own lectu
 
   <img src="../assets/tutorial/target-language-widget.png" width="450" alt="The 💬 sv button in the target pane, open: Follow the source (sv), 1. Swedish, 2. English, 3. German" />
 
-- **Settings → Animations** sets the workbench animations (such as the Treemap zoom and breadcrumb effects) to **Always on (default)**, **Off**, or **Follow system**, which follows the operating system's reduce-motion setting; the menu shows whether that is on. **Reset to default** goes back to Always on. The choice is kept in this browser.
+- **Settings → Animations** sets the workbench animations (such as the Treemap zoom and breadcrumb effects) to **Follow system (default)**, which follows the operating system's reduce-motion setting, **Always on**, or **Off**; the menu shows whether reduce motion is on. **Reset to default** goes back to Follow system. The choice is kept in this browser.
 
 ## Next
 

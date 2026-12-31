@@ -183,6 +183,7 @@ export function connectFileProjectEditor(
           }
           const save = document.getElementById("btn-save-project");
           if (save) {
+            save.dataset.fileProjectManaged = "1";
             save.textContent = "Save mapping";
             save.addEventListener("click", (event) => {
               event.stopImmediatePropagation();

@@ -74,3 +74,24 @@ Deno.test("listeningTargetFromBlock: source_query_node with mapped path is selec
   assertEquals(listeningTargetFromBlock(query), null);
   workspace.dispose();
 });
+
+Deno.test("listeningTargetFromBlock: allowMapped arms already-mapped slot for re-map", () => {
+  ensure();
+  const workspace = new Blockly.Workspace();
+  const slot = workspace.newBlock("target_value");
+  slot.setFieldValue("slot/systolic", "SLOT_ID");
+  const query = workspace.newBlock("source_query_number");
+  query.setFieldValue("$.systolic", "EXPRESSION");
+  slot.getInput("VALUE")?.connection?.connect(query.outputConnection!);
+
+  assertEquals(listeningTargetFromBlock(query), null);
+  assertEquals(listeningTargetFromBlock(query, { allowMapped: true }), {
+    kind: "slot",
+    slotId: "slot/systolic",
+  });
+  assertEquals(listeningTargetFromBlock(slot, { allowMapped: true }), {
+    kind: "slot",
+    slotId: "slot/systolic",
+  });
+  workspace.dispose();
+});

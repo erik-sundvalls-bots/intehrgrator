@@ -205,11 +205,19 @@ export class MappingSpecWidget extends WidgetType {
     infoBtn.textContent = "i";
     infoBtn.setAttribute("aria-expanded", "false");
     infoBtn.setAttribute("aria-label", "Block details");
-    const balloon = document.createElement("pre");
-    balloon.className = "info-tip-balloon info-tip-balloon--code";
+    const balloon = document.createElement("div");
+    balloon.className = "info-tip-balloon spec-block-details";
     balloon.hidden = true;
     balloon.setAttribute("role", "tooltip");
-    balloon.textContent = JSON.stringify(this.line.info, null, 2);
+    let detailsRendered = false;
+    const ensureDetails = () => {
+      if (detailsRendered) return;
+      detailsRendered = true;
+      renderReadableBlockDetails(balloon, this.line, this.warning);
+    };
+    infoBtn.addEventListener("pointerenter", ensureDetails, { once: true });
+    infoBtn.addEventListener("focus", ensureDetails, { once: true });
+    infoBtn.addEventListener("click", ensureDetails, { once: true });
     tip.append(infoBtn, balloon);
     attachInfoTip(tip);
     row.append(tip);
@@ -893,4 +901,82 @@ export function applySpecSearchPaint(root: HTMLElement, paint: SpecSearchPaint |
   };
 
   visit(root);
+}
+
+/**
+ * Render a human-readable summary of a Mapping Spec block (label, type, slot
+ * path, mapping summary, warning, AI review info) with raw Blockly JSON tucked
+ * behind a collapsible disclosure.
+ */
+export function renderReadableBlockDetails(
+  container: HTMLElement,
+  line: SpecLine,
+  warning: string | null,
+): void {
+  const info = (line.info && typeof line.info === "object"
+    ? line.info as Record<string, unknown>
+    : {}) as Record<string, unknown>;
+  const fields = (info.fields && typeof info.fields === "object"
+    ? info.fields as Record<string, unknown>
+    : {}) as Record<string, unknown>;
+
+  const title = document.createElement("div");
+  title.className = "spec-details-title";
+  title.textContent = line.label || String(fields.LABEL ?? fields.NAME ?? info.type ?? "Block");
+  container.append(title);
+
+  const dl = document.createElement("dl");
+  dl.className = "spec-details-list";
+  const addRow = (term: string, val: unknown) => {
+    const str = val === undefined || val === null ? "" : String(val).trim();
+    if (!str) return;
+    const dt = document.createElement("dt");
+    dt.textContent = term;
+    const dd = document.createElement("dd");
+    dd.textContent = str;
+    dl.append(dt, dd);
+  };
+
+  addRow("Block type", line.shell || info.type);
+  addRow("RM type", fields.RM_TYPE ?? fields.VALUE_TYPE);
+  addRow("Slot / path", fields.SLOT_ID ?? fields.PATH);
+  addRow("Expression", fields.EXPRESSION ?? (line.summary && line.summary !== line.label ? line.summary : ""));
+  addRow("Mandatory", fields.MANDATORY !== undefined ? (fields.MANDATORY ? "Yes" : "No") : "");
+  addRow("Attribute", line.attribute);
+
+  const rawData = typeof info.data === "string" ? info.data : "";
+  if (rawData) {
+    try {
+      const parsed = JSON.parse(rawData) as {
+        aiReview?: { confidence?: number; note?: string; outcome?: string };
+      };
+      if (parsed?.aiReview) {
+        const parts: string[] = [];
+        if (parsed.aiReview.confidence !== undefined) parts.push(`${parsed.aiReview.confidence}%`);
+        if (parsed.aiReview.outcome) parts.push(parsed.aiReview.outcome);
+        if (parsed.aiReview.note) parts.push(parsed.aiReview.note);
+        addRow("AI review", parts.join(" · "));
+      }
+    } catch {
+      // ignore non-JSON block.data
+    }
+  }
+  if (dl.childElementCount > 0) container.append(dl);
+
+  if (warning) {
+    const warnEl = document.createElement("div");
+    warnEl.className = "spec-details-warning";
+    warnEl.textContent = `⚠ ${warning}`;
+    container.append(warnEl);
+  }
+
+  const details = document.createElement("details");
+  details.className = "spec-details-raw";
+  const summary = document.createElement("summary");
+  summary.textContent = "Show raw Blockly JSON";
+  const pre = document.createElement("pre");
+  pre.className = "spec-details-json";
+  pre.textContent = JSON.stringify(line.info, null, 2);
+  details.append(summary, pre);
+  container.append(details);
 }

@@ -300,7 +300,7 @@ import {
   type ExampleSetCatalog,
 } from "../src/core/example_sets/mod.ts";
 import { formatSaveTime } from "../src/core/persistence/mod.ts";
-import { collectValueSlots, filterSkeletonMandatoryOnly } from "../src/core/skeleton/generate_skeleton.ts";
+import { collectValueSlots, filterSkeletonMandatoryOnly, findSkeletonTrail } from "../src/core/skeleton/generate_skeleton.ts";
 import {
   type BlocklyWorkspaceJson,
   computeAdaptiveSliceTarget,
@@ -1661,6 +1661,30 @@ async function bootBlockly(): Promise<void> {
     },
     onChange: () => persistBlocklyCanvas({ summary: "Mark AI suggestion reviewed" }),
   });
+  blocklyMount.addEventListener("pointerdown", (ev) => {
+    lastBlocklyPointerAltKey = ev.altKey;
+  }, true);
+  const cmRegistry = Blockly.ContextMenuRegistry?.registry;
+  if (cmRegistry && !cmRegistry.getItem("intehrgrator_remap_from_source")) {
+    cmRegistry.register({
+      id: "intehrgrator_remap_from_source",
+      scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+      weight: 5,
+      displayText: () => uiChrome().remapFromSource,
+      preconditionFn: (scope: { block?: Blockly.Block }) => {
+        if (!scope.block) return "hidden";
+        // Only show on already-mapped value/source blocks (unmapped ones arm on plain click).
+        if (listeningTargetFromBlock(scope.block)) return "hidden";
+        return listeningTargetFromBlock(scope.block, { allowMapped: true }) ? "enabled" : "hidden";
+      },
+      callback: (scope: { block?: Blockly.Block }) => {
+        if (!scope.block) return;
+        const target = listeningTargetFromBlock(scope.block, { allowMapped: true });
+        if (target?.kind === "slot") controller.armSlot(target.slotId);
+        else if (target?.kind === "source_block") controller.armSourceQueryBlock(target.blockId);
+      },
+    } as unknown as Parameters<typeof cmRegistry.register>[0]);
+  }
   installCodedTextMenu({
     labels: { useCodedText: () => uiChrome().useCodedText, usePlainText: () => uiChrome().usePlainText },
     isTextSlot: (slotId) => allowsCodedText(findSkeletonNodeIn(controller.getState().skeleton, slotId)),
@@ -2011,11 +2035,90 @@ function treeHighlightOptions() {
   };
 }
 
+let lastBlocklyPointerAltKey = false;
+let lastClickToMapBind: {
+  at: number;
+  path: string;
+  mode: "full-blockly" | "scoped-blockly" | "treemap";
+  beforeCanonical: BlocklyWorkspaceJson | null;
+  prevUndoLen: number;
+} | null = null;
+
+function revertRecentClickToMapBind(): void {
+  const rec = lastClickToMapBind;
+  lastClickToMapBind = null;
+  if (!rec) return;
+  controller.clearListening();
+  if (rec.mode === "treemap" && rec.beforeCanonical) {
+    updateCanonicalStateAndSync(rec.beforeCanonical);
+    enterTreemapMode(rec.beforeCanonical, { keepZoom: true });
+    return;
+  }
+  const currentUndoLen = () => workspace.getUndoStack?.()?.length ?? 0;
+  if (currentUndoLen() > rec.prevUndoLen) {
+    workspace.undo(false);
+    refreshUndoButtons();
+    controller.clearListening();
+    return;
+  }
+  const tryUndo = (attemptsLeft: number) => {
+    if (currentUndoLen() > rec.prevUndoLen) {
+      workspace.undo(false);
+      refreshUndoButtons();
+      controller.clearListening();
+      return;
+    }
+    if (attemptsLeft > 0) {
+      setTimeout(() => tryUndo(attemptsLeft - 1), 16);
+    }
+  };
+  requestAnimationFrame(() => setTimeout(() => tryUndo(12), 0));
+}
+let treemapSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+function focusPrimaryClinicalRootInViewport(ws: Blockly.WorkspaceSvg): void {
+  if (!ws || typeof ws.getTopBlocks !== "function" || typeof ws.scroll !== "function") return;
+  const primary = ws.getTopBlocks(false).find((b) =>
+    b.type !== "default_context_map" &&
+    b.type !== "conversion_start" &&
+    b.type !== "maps_create_with"
+  );
+  if (!primary) return;
+  const xy = primary.getRelativeToSurfaceXY?.();
+  if (!xy) return;
+  const metrics = ws.getMetrics?.();
+  if (!metrics) return;
+  const scale = ws.scale || 1;
+  // Scroll gently so the primary clinical root (e.g. COMPOSITION) sits near top-left
+  // rather than leaving the initial viewport parked on Default context map alone.
+  const targetLeft = Math.max(0, xy.x * scale - 20);
+  const targetTop = Math.max(0, xy.y * scale - 20);
+  try {
+    ws.scroll(-targetLeft, -targetTop);
+  } catch {
+    // Headless workspaces or mock metrics skip scrolling.
+  }
+}
+
 function handleSourceSelection(
   path: string,
   format: string,
-  event?: { shiftKey?: boolean },
+  event?: { shiftKey?: boolean; detail?: number; target?: EventTarget | null },
 ): void {
+  if (
+    lastClickToMapBind &&
+    lastClickToMapBind.path === path &&
+    ((event?.detail ?? 0) >= 2 || performance.now() - lastClickToMapBind.at < 500)
+  ) {
+    revertRecentClickToMapBind();
+    const row = (event?.target as HTMLElement | null)?.closest<HTMLElement>(".tree-row") ??
+      Array.from(
+        document.querySelectorAll<HTMLElement>("#example-tree .tree-row, #schema-tree .tree-row"),
+      ).find((el) => el.dataset.path === path) ??
+      null;
+    if (row) fillCenterSearchFromSourceRow(row);
+    return;
+  }
   if (editorMode === "treemap" && treemapPopover?.isOpen()) {
     const xpath = getSourceFormatHandler(format).pathToExpression(path);
     if (treemapPopover.applySourceFromClick(xpath)) {
@@ -2034,10 +2137,37 @@ function handleSourceSelection(
   }
   const state = controller.getState();
   if (state.listeningSourceBlockId) {
+    const mode = editorMode;
+    const beforeCanonical = mode === "treemap" && canonicalBlocklyState
+      ? structuredClone(canonicalBlocklyState)
+      : null;
+    const prevUndoLen = workspace.getUndoStack?.()?.length ?? 0;
     fillListeningSourceQuery(state.listeningSourceBlockId, path, format);
+    lastClickToMapBind = {
+      at: performance.now(),
+      path,
+      mode,
+      beforeCanonical,
+      prevUndoLen,
+    };
     return;
   }
+  const armedSlot = state.listeningSlotId;
+  const mode = editorMode;
+  const beforeCanonical = armedSlot && mode === "treemap" && canonicalBlocklyState
+    ? structuredClone(canonicalBlocklyState)
+    : null;
+  const prevUndoLen = armedSlot ? (workspace.getUndoStack?.()?.length ?? 0) : 0;
   controller.bindFromNode(path, format);
+  if (armedSlot) {
+    lastClickToMapBind = {
+      at: performance.now(),
+      path,
+      mode,
+      beforeCanonical,
+      prevUndoLen,
+    };
+  }
 }
 
 function syncHandlebarsClickHint(): void {
@@ -2672,7 +2802,7 @@ function getAnimationSetting(): AnimationSetting {
   } catch {
     // Ignore storage errors in restricted contexts.
   }
-  return "on";
+  return "system";
 }
 
 function systemPrefersReducedMotion(): boolean {
@@ -2979,17 +3109,47 @@ function renderTreemapAndModeBar(): void {
   if (editorMode === "treemap" && treemapRenderer && canonicalDocIndex) {
     const s = controller.getState();
     const sparseFullSkeleton = s.scaffoldMode === "sparse" ? s.skeleton : null;
+    const countLogicNodes = (node: TreemapDatum | null): number => {
+      if (!node) return 0;
+      let total = node.isControlFlow || node.logicKind ? 1 : 0;
+      for (const ch of node.children) total += countLogicNodes(ch);
+      return total;
+    };
     const isUnfiltered = treemapStatusFilter === "all" && !treemapQuery.trim();
+    const baseTreeForCounts = buildTreemapHierarchy(canonicalDocIndex, {
+      zoomRootId: treemapZoomRootId,
+      sparseFullSkeleton,
+    });
+    const counts = baseTreeForCounts?.counts;
+    if (counts) {
+      const c = uiChrome();
+      const errCount = counts.validationErrorLeaves ?? 0;
+      if (treemapStatusFilter === "validation-error" && errCount === 0) {
+        treemapStatusFilter = "all";
+      }
+      const chipMeta: Record<string, { label: string; count: number; hideWhenZero?: boolean }> = {
+        all: { label: c.treemapFilterAll, count: counts.totalLeaves },
+        "mandatory-missing": { label: c.treemapFilterMandatory, count: counts.mandatoryMissingLeaves },
+        unmapped: { label: c.treemapFilterUnmapped, count: counts.unmappedLeaves },
+        "ai-draft": { label: c.treemapFilterAiDraft, count: counts.aiDraftLeaves },
+        mapped: { label: c.treemapFilterMapped, count: counts.mappedLeaves },
+        logic: { label: c.treemapFilterLogic, count: counts.logicLeaves ?? countLogicNodes(baseTreeForCounts) },
+        "validation-error": { label: c.treemapFilterErrors, count: errCount, hideWhenZero: true },
+      };
+      document.querySelectorAll<HTMLButtonElement>(".tm-filter-chip").forEach((chip) => {
+        const key = chip.dataset.tmFilter ?? "all";
+        const meta = chipMeta[key];
+        if (!meta) return;
+        chip.textContent = `${meta.label} (${meta.count})`;
+        chip.classList.toggle("active", treemapStatusFilter === key);
+        if (meta.hideWhenZero) chip.hidden = meta.count === 0;
+      });
+    }
     const depthWrap = document.getElementById("treemap-depth-wrap");
     const depthInput = document.getElementById("treemap-depth") as HTMLInputElement | null;
     const depthVal = document.getElementById("treemap-depth-val");
     if (depthWrap && depthInput && depthVal) {
-      const baseTree = isUnfiltered
-        ? buildTreemapHierarchy(canonicalDocIndex, {
-          zoomRootId: treemapZoomRootId,
-          sparseFullSkeleton,
-        })
-        : null;
+      const baseTree = isUnfiltered ? baseTreeForCounts : null;
       const treeDepth = computeTreeDepth(baseTree);
       if (isUnfiltered && treeDepth > 3) {
         depthWrap.hidden = false;
@@ -3065,11 +3225,12 @@ function createNewFunctionInScopedBlockly(): void {
 
 function enterTreemapMode(
   docJson: BlocklyWorkspaceJson,
-  options?: { keepZoom?: boolean },
+  options?: { keepZoom?: boolean; preIndexed?: DocumentIndex; skipClone?: boolean },
 ): void {
   treemapPopover?.close();
-  canonicalBlocklyState = structuredClone(docJson);
-  canonicalDocIndex = indexDocument(canonicalBlocklyState, currentValidationErrorIds());
+  canonicalBlocklyState = options?.skipClone ? docJson : structuredClone(docJson);
+  canonicalDocIndex = options?.preIndexed ??
+    indexDocument(canonicalBlocklyState, currentValidationErrorIds());
   activeSliceHandle = null;
   editorMode = "treemap";
   if (!options?.keepZoom) {
@@ -3529,6 +3690,16 @@ function initTreemapUi(): void {
           label: "Edit mapping…",
           action: () => treemapPopover?.open(datum, tileEl),
         });
+        if (datum.status === "mapped" || datum.status === "ai-draft" || Boolean(datum.mappingSummary)) {
+          items.push({
+            id: "remap-source",
+            label: uiChrome().remapFromSource,
+            action: () => {
+              treemapPopover?.open(datum, tileEl);
+              if (datum.slotId) controller.armSlot(datum.slotId);
+            },
+          });
+        }
       }
       items.push({
         id: "open-scoped-blockly",
@@ -3792,14 +3963,27 @@ function initTreemapUi(): void {
       treemapSemanticScores = null;
       scheduleTreemapSemanticSearch(false);
     }
-    renderTreemapAndModeBar();
+    if (treemapSearchDebounceTimer) clearTimeout(treemapSearchDebounceTimer);
+    treemapSearchDebounceTimer = setTimeout(() => {
+      treemapSearchDebounceTimer = null;
+      renderTreemapAndModeBar();
+    }, 120);
   });
   searchInput?.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && treemapSearchHits.length > 0) {
       e.preventDefault();
+      if (treemapSearchDebounceTimer) {
+        clearTimeout(treemapSearchDebounceTimer);
+        treemapSearchDebounceTimer = null;
+        renderTreemapAndModeBar();
+      }
       stepTreemapSearchHit(e.shiftKey ? -1 : 1);
     } else if (e.key === "Escape" && searchInput.value) {
       e.preventDefault();
+      if (treemapSearchDebounceTimer) {
+        clearTimeout(treemapSearchDebounceTimer);
+        treemapSearchDebounceTimer = null;
+      }
       searchInput.value = "";
       treemapQuery = "";
       treemapActiveHitIdx = 0;
@@ -3823,6 +4007,8 @@ function initTreemapUi(): void {
 
   // Double-clicking a node in the Source Schema or Example Instance tree fills
   // the center search bar (Treemap search or Blockly find) and runs the search.
+  // If the first click of the dblclick accidentally triggered a Click-to-Map
+  // bind, undo that bind immediately so single-click stays zero-latency.
   const bindSourceTreeDblClick = (container: HTMLElement) => {
     container.addEventListener("dblclick", (e) => {
       const target = e.target as HTMLElement | null;
@@ -3831,6 +4017,14 @@ function initTreemapUi(): void {
       if (!row) return;
       e.preventDefault();
       e.stopPropagation();
+      const rowPath = row.dataset.path ?? "";
+      if (
+        lastClickToMapBind &&
+        performance.now() - lastClickToMapBind.at < 1000 &&
+        (!rowPath || lastClickToMapBind.path === rowPath)
+      ) {
+        revertRecentClickToMapBind();
+      }
       fillCenterSearchFromSourceRow(row);
     });
   };
@@ -4593,7 +4787,9 @@ function applyBlockSelection(blockId: string | null, origin: "blockly" | "spec")
     refreshMappingSpecView();
     if (specAnchorId) scrollMappingSpecToBlock(specEditor, specAnchorId);
     if (block) {
-      const target = listeningTargetFromBlock(block);
+      const allowMapped = lastBlocklyPointerAltKey;
+      lastBlocklyPointerAltKey = false;
+      const target = listeningTargetFromBlock(block, { allowMapped });
       if (target?.kind === "slot") controller.armSlot(target.slotId);
       else if (target?.kind === "source_block") {
         controller.armSourceQueryBlock(target.blockId);
@@ -4607,6 +4803,7 @@ function applyBlockSelection(blockId: string | null, origin: "blockly" | "spec")
       controller.getState().listeningSlotId ||
       controller.getState().listeningSourceBlockId
     ) {
+      lastBlocklyPointerAltKey = false;
       controller.clearListening();
     }
   } finally {
@@ -4806,6 +5003,7 @@ function syncBlocklyWorkspace(s: ReturnType<WorkbenchController["getState"]>): v
               instanceEncodings: derived.instanceEncodings,
               functions: derived.functions,
               includes: derived.includes,
+              markDirty: false,
             },
           );
           blocklySlotSignature = slotSignatureFrom(derived.slots, derived.loops);
@@ -4859,6 +5057,7 @@ function syncBlocklyWorkspace(s: ReturnType<WorkbenchController["getState"]>): v
             instanceEncodings: derived.instanceEncodings,
             functions: derived.functions,
             includes: derived.includes,
+            markDirty: false,
           },
         );
       }
@@ -4902,6 +5101,7 @@ function syncBlocklyWorkspace(s: ReturnType<WorkbenchController["getState"]>): v
               instanceEncodings: derived.instanceEncodings,
               functions: derived.functions,
               includes: derived.includes,
+              markDirty: false,
             },
           );
           blocklySlotSignature = slotSignatureFrom(derived.slots, derived.loops);
@@ -4941,6 +5141,7 @@ function syncBlocklyWorkspace(s: ReturnType<WorkbenchController["getState"]>): v
             instanceEncodings: derived.instanceEncodings,
             functions: derived.functions,
             includes: derived.includes,
+            markDirty: false,
           },
         );
       }
@@ -4951,6 +5152,7 @@ function syncBlocklyWorkspace(s: ReturnType<WorkbenchController["getState"]>): v
     applyPendingDefaultsMap();
     separateContextMapFromProductTree(workspace);
     scheduleContextMapClearance();
+    focusPrimaryClinicalRootInViewport(workspace);
     return;
   }
 
@@ -5118,19 +5320,51 @@ bind("btn-undo", () => performUndo(false));
 bind("btn-redo", () => performUndo(true));
 
 document.addEventListener("keydown", (ev) => {
-  if (editorMode !== "treemap") return;
-  if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
   const target = ev.target as HTMLElement | null;
-  if (
+  const inEditable = Boolean(
     target &&
-    (target.tagName === "INPUT" ||
-      target.tagName === "TEXTAREA" ||
-      target.tagName === "SELECT" ||
-      target.isContentEditable ||
-      Boolean(target.closest(".cm-editor")))
-  ) {
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable ||
+        Boolean(target.closest(".cm-editor"))),
+  );
+
+  // Ctrl+S / Cmd+S: flush autosave immediately (or open Save snapshot dialog if clean).
+  if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === "s") {
+    ev.preventDefault();
+    if (!controller.hasWorkspaceContent()) return;
+    if (controller.getState().saveStatus.dirty) {
+      void controller.flushAutosave().then(() => {
+        controller.setStatusMessage("Saved snapshot to browser storage");
+      });
+    } else {
+      openSaveAsDialog();
+    }
     return;
   }
+
+  // Escape cancels listening mode when no modal dialog, menu, find bar, or input consumes it.
+  if (ev.key === "Escape" && !ev.defaultPrevented && !inEditable) {
+    if (document.querySelector("dialog[open], .split-btn-menu:not([hidden]), .tm-context-menu:not([hidden]), .pane-find-bar:not([hidden])")) {
+      return;
+    }
+    if (editorMode === "treemap" && treemapPopover?.isOpen()) {
+      treemapPopover.close();
+      return;
+    }
+    const ls = controller.getState();
+    if (ls.listeningSlotId || ls.listeningSourceBlockId) {
+      ev.preventDefault();
+      controller.clearListening();
+      controller.setStatusMessage("Cancelled listening");
+      return;
+    }
+  }
+
+  if (editorMode !== "treemap") return;
+  if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+  if (inEditable) return;
   const key = ev.key.toLowerCase();
   if (key === "z" && !ev.shiftKey) {
     ev.preventDefault();
@@ -5207,6 +5441,16 @@ bind("btn-new-project", () => void handleNewProject());
 bind("btn-load-project", () => void openLoadProjectDialog());
 bind("btn-save-project", () => openSaveAsDialog());
 bind("btn-export-project", () => controller.exportProject());
+document.getElementById("listening-chip-cancel")?.addEventListener("click", () => {
+  controller.clearListening();
+  controller.setStatusMessage("Cancelled listening");
+});
+document.getElementById("status-save")?.addEventListener("click", () => {
+  void openLoadProjectDialog();
+});
+document.getElementById("test-run-summary-badge")?.addEventListener("click", () => {
+  showOutputTab("test");
+});
 bind("btn-import-project", () =>
   void replaceProjectWithFreshHistory(() => controller.importProject(), "Import project")
 );
@@ -5369,7 +5613,7 @@ function installSettingsMenu(): void {
   const resetBtn = document.getElementById("btn-settings-animations-reset");
   resetBtn?.addEventListener("click", () => {
     try {
-      localStorage.setItem(ANIMATIONS_STORAGE_KEY, "on");
+      localStorage.setItem(ANIMATIONS_STORAGE_KEY, "system");
     } catch {
       // Ignore storage errors.
     }
@@ -7448,22 +7692,139 @@ function render(): void {
 
   const messages = uiChrome();
   const locale = detectLocale();
-  statusMain.textContent = [
-    s.target ? formatMessage(messages.statusTarget, { id: s.target.targetId }) : messages.statusNoTarget,
-    formatMessage(messages.statusScript, {
-      name: s.settings.exportTarget === "preview"
-        ? messages.mappingPreview
-        : s.settings.exportTarget.toUpperCase(),
-    }),
-    s.activeExample
-      ? formatMessage(messages.statusExample, { name: s.activeExample.filename })
-      : messages.statusNoExample,
-    formatMessage(messages.statusUnmapped, { n: s.unmappedMandatory }),
-    formatMessage(messages.statusHints, {
-      n: countActiveHints(collectValueSetHints(s.skeleton, s.model, s.settings)),
-    }),
-    localizeStatus(locale, s.statusMessage),
-  ].join(" · ");
+  const hintCountForStatus = countActiveHints(collectValueSetHints(s.skeleton, s.model, s.settings));
+  const scriptName = s.settings.exportTarget === "preview"
+    ? messages.mappingPreview
+    : s.settings.exportTarget.toUpperCase();
+  const targetText = s.target
+    ? formatMessage(messages.statusTarget, { id: s.target.targetId })
+    : messages.statusNoTarget;
+  const exampleText = s.activeExample
+    ? formatMessage(messages.statusExample, { name: s.activeExample.filename })
+    : messages.statusNoExample;
+  const unmappedText = formatMessage(messages.statusUnmapped, { n: s.unmappedMandatory });
+  const hintsText = formatMessage(messages.statusHints, { n: hintCountForStatus });
+  const msgText = localizeStatus(locale, s.statusMessage);
+
+  const mkSep = () => {
+    const sep = document.createElement("span");
+    sep.className = "status-sep";
+    sep.textContent = " · ";
+    return sep;
+  };
+  const mkSeg = (cls: string, text: string) => {
+    const span = document.createElement("span");
+    span.className = `status-seg ${cls}`;
+    span.textContent = text;
+    span.title = text;
+    return span;
+  };
+  const unmappedBtn = document.createElement("button");
+  unmappedBtn.type = "button";
+  unmappedBtn.className = "status-chip" + (s.unmappedMandatory > 0 ? " status-chip--warn" : "");
+  unmappedBtn.textContent = unmappedText;
+  unmappedBtn.title = "Click to jump to the first unmapped mandatory slot";
+  unmappedBtn.addEventListener("click", () => {
+    const first = collectValueSlots(s.skeleton).find((slot) =>
+      slot.mandatory && !s.model.slots.some((m) => m.slotId === slot.slotId && m.expression.trim())
+    );
+    if (!first) return;
+    controller.armSlot(first.slotId);
+    if (editorMode === "full-blockly" && workspace) {
+      const targetBlock = workspace.getAllBlocks(false).find((b) =>
+        b.getFieldValue?.("SLOT_ID") === first.slotId
+      );
+      if (targetBlock) applyBlockSelection(targetBlock.id, "spec");
+    } else if (editorMode === "treemap" && canonicalDocIndex) {
+      const node = [...canonicalDocIndex.nodes.values()].find((n) => n.slotId === first.slotId);
+      if (node) {
+        treemapSelectedBlockId = node.id;
+        renderTreemapAndModeBar();
+      }
+    }
+  });
+  const hintsBtn = document.createElement("button");
+  hintsBtn.type = "button";
+  hintsBtn.className = "status-chip" + (hintCountForStatus > 0 ? " status-chip--info" : "");
+  hintsBtn.textContent = hintsText;
+  hintsBtn.title = "Open Hints tab";
+  hintsBtn.addEventListener("click", () => {
+    showTextView("hints");
+  });
+
+  statusMain.replaceChildren(
+    mkSeg("status-seg--target", targetText),
+    mkSep(),
+    mkSeg("status-seg--script", formatMessage(messages.statusScript, { name: scriptName })),
+    mkSep(),
+    mkSeg("status-seg--example", exampleText),
+    mkSep(),
+    unmappedBtn,
+    mkSep(),
+    hintsBtn,
+    mkSep(),
+    mkSeg("status-seg--msg", msgText),
+  );
+
+  // Sync non-truncating listening chip above the Mapping Editors stage.
+  const listeningChip = document.getElementById("listening-chip");
+  const listeningChipText = document.getElementById("listening-chip-text");
+  if (listeningChip && listeningChipText) {
+    if (s.listeningSlotId) {
+      const trail = findSkeletonTrail(s.skeleton, s.listeningSlotId)
+        .map((n) => n.label || n.rmType)
+        .filter(Boolean);
+      const shortLabel = trail.length > 0
+        ? trail.slice(-2).join(" › ")
+        : s.listeningSlotId;
+      listeningChipText.textContent = `${messages.listeningChipPrefix} ${shortLabel}`;
+      listeningChip.title = s.listeningSlotId;
+      listeningChip.hidden = false;
+    } else if (s.listeningSourceBlockId) {
+      listeningChipText.textContent = `${messages.listeningChipPrefix} source query`;
+      listeningChip.title = s.listeningSourceBlockId;
+      listeningChip.hidden = false;
+    } else {
+      listeningChip.hidden = true;
+    }
+  }
+
+  // Sync compact Test Run summary badge in Target & Previews header.
+  const testBadge = document.getElementById("test-run-summary-badge");
+  if (testBadge) {
+    if (!s.examples.length) {
+      testBadge.hidden = true;
+    } else {
+      let passed = 0;
+      let failed = 0;
+      for (const ex of s.examples) {
+        const val = s.outputValidations[ex.id];
+        const hasErr = Boolean(s.exampleTestErrors[ex.id]) || Boolean(val?.applicable && !val.valid);
+        if (hasErr) failed += 1;
+        else if (val?.applicable && val.valid) passed += 1;
+      }
+      if (passed === 0 && failed === 0) {
+        testBadge.hidden = true;
+      } else {
+        testBadge.hidden = false;
+        testBadge.classList.toggle("has-errors", failed > 0);
+        testBadge.textContent = failed > 0
+          ? `⚠ ${failed}${passed > 0 ? ` · ✅ ${passed}` : ""}`
+          : `✅ ${passed}`;
+        testBadge.title = failed > 0
+          ? `${failed} example(s) with errors, ${passed} passed — click to open Test Run`
+          : `${passed} example(s) passed — click to open Test Run`;
+      }
+    }
+  }
+
+  // Disable Save snapshot when workspace is empty (leave VS Code file project button alone).
+  const saveBtn = document.getElementById("btn-save-project") as HTMLButtonElement | null;
+  if (saveBtn && !saveBtn.dataset.fileProjectManaged) {
+    const empty = !controller.hasWorkspaceContent();
+    saveBtn.disabled = empty;
+    saveBtn.title = empty ? messages.saveDisabledNoTarget : "";
+  }
 
   const saveStatus = s.saveStatus;
   statusSave.textContent = localizeStatus(detectLocale(), saveStatus.label);
@@ -8149,11 +8510,12 @@ function installWorkbenchTestApi(): void {
       const doc = migrateForEachSourceState(state) as BlocklyWorkspaceJson;
       const s = controller.getState();
       const idx = indexDocument(doc, currentValidationErrorIds(s));
+      controller.syncCanvasSnapshot(doc);
       if (idx.totalBlocks > TREEMAP_AUTO_THRESHOLD && (idx.primaryRootId ?? idx.compositionId)) {
         runWithoutBlocklyEvents(() => {
           workspace.clear();
         });
-        enterTreemapMode(doc);
+        enterTreemapMode(structuredClone(doc), { preIndexed: idx, skipClone: true });
       } else {
         activeSliceHandle = null;
         editorMode = "full-blockly";
@@ -8166,7 +8528,6 @@ function installWorkbenchTestApi(): void {
         renderTreemapAndModeBar();
         refreshMappingSpecView(doc);
       }
-      controller.syncCanvasSnapshot(doc);
       markCommitted();
       chatServiceInstance?.resetHistoryForProject();
       chatServiceInstance?.acceptLiveState();

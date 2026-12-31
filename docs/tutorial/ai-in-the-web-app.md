@@ -6,7 +6,7 @@ Back to the [tutorial index](../TUTORIAL.md).
 
 <img src="../assets/tutorial/ai-menu.png" alt="AI menu open: the three copy choices, Attach original target format too, Languages…, Import AI suggestions, and under Your own AI, Configure AI credentials" />
 
-*Copy-and-paste actions sit above **Configure AI credentials…**. The chat itself is the **AI chat** panel under Target & Previews.*
+*Copy-and-paste actions sit above **Configure AI credentials…**, **Preload EmbeddingGemma (local search)** and **Unload local search model (free memory)**. The chat itself is the **AI chat** panel under Target & Previews.*
 
 **Languages…** in the same menu sets the source languages when they cannot be detected, and which target languages' labels go to the AI.
 

@@ -65,5 +65,5 @@ Expect questions such as *which code system is `ordType`?*, *should a missing do
 ## 6. Validate and keep the result
 
 1. Read the Conversion Test Run for **every** Example Instance, not only the active one ([Tests and export](tests-and-export.md)). Add examples for edge cases you know of, and ask the agent to fix what fails.
-2. **Export Project** saves an `.intehrgrator` file you can commit. To keep the mapping as a VS Code file project instead (diffable files, `project:run --check` in CI), run **intEHRgrator: Create File Project** with the same target, Source Schema and examples. There is no automatic import of an exported project into a file project yet.
+2. **Export to file (.intehrgrator)…** saves an `.intehrgrator` file you can commit. To keep the mapping as a VS Code file project instead (diffable files, `project:run --check` in CI), run **intEHRgrator: Create File Project** with the same target, Source Schema and examples. There is no automatic import of an exported project into a file project yet.
 3. Commit `mapping/questions.md` and `mapping/BACKGROUND.md` with the mapping, so a reviewer can see why it looks the way it does.

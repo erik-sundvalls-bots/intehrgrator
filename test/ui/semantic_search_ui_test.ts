@@ -94,7 +94,7 @@ Deno.test("UI: In-browser semantic search (Treemap switch, inline candidate rank
     // 1. Treemap search: Swedish "övertryck" yields 0 hits in Lexical mode,
     //    then surfaces English "Systolic" with a 🧠 XX% badge in Semantic mode.
     await page.fill("#treemap-search", "övertryck");
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(250);
     assertEquals(
       await page.locator("#treemap-host .tm-tile--leaf").count(),
       0,
