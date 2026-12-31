@@ -2989,9 +2989,11 @@ function renderTreemapAndModeBar(): void {
   );
   if (modeSwitch) modeSwitch.hidden = !hasContent;
   if (modeBar) modeBar.hidden = !hasContent || editorMode === "full-blockly";
-  if (hasContent) {
+  const hasMountedRoot = Boolean(
+    canonicalDocIndex?.primaryRootId || canonicalDocIndex?.compositionId,
+  );
+  if (hasMountedRoot && editorMode === "treemap") {
     controller.setProjectViewState({
-      editorMode,
       treemapZoomRootId,
       treemapStatusFilter,
       treemapOuterLayout,
@@ -4085,6 +4087,7 @@ function initTreemapUi(): void {
 
   document.getElementById("btn-mode-treemap")?.addEventListener("click", () => {
     if (editorMode === "treemap") return;
+    controller.setProjectViewState({ editorMode: "treemap" });
     const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
     enterTreemapMode(doc, { keepZoom: true });
   });
@@ -4096,11 +4099,15 @@ function initTreemapUi(): void {
     }
     const targetId = resolveScopedBlocklyTargetId();
     if (targetId) {
+      controller.setProjectViewState({ editorMode: "scoped-blockly", scopedTargetBlockId: targetId });
       openNodeInScopedBlockly(targetId, { exactContainer: true });
     }
   });
   document.getElementById("btn-mode-full")?.addEventListener("click", () => {
-    if (editorMode !== "full-blockly") void switchToFullBlocklyCanvas();
+    if (editorMode !== "full-blockly") {
+      controller.setProjectViewState({ editorMode: "full-blockly" });
+      void switchToFullBlocklyCanvas();
+    }
   });
 
   const searchInput = document.getElementById("treemap-search") as HTMLInputElement | null;
