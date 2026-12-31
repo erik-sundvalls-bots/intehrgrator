@@ -39,7 +39,7 @@ Deno.test("scaffold attach places Conversion start above json_object root", () =
 Deno.test("ensureConversionStartOnScaffold attaches when root exists without Start", () => {
   const ws = freshWorkspace();
   ensureDefaultsBlock(ws, "en");
-  const root = ws.newBlock("json_object");
+  ws.newBlock("json_object");
   ensureConversionStartOnScaffold(ws);
   assertEquals(findConversionStartBlock(ws)?.type, CONVERSION_START_TYPE);
   assertEquals(findScaffoldInstanceRoot(ws)?.type, "json_object");

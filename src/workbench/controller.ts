@@ -437,7 +437,7 @@ export class WorkbenchController {
   getState() {
     const modelVal = this.getModelValidationCached();
     let lazySpecText: string | undefined;
-    const controllerRef = this;
+    const computeSpecText = () => this.computeSpecTextLazy();
     return {
       projectId: this.projectId,
       templateFilename: this.templateFilename,
@@ -458,7 +458,7 @@ export class WorkbenchController {
       activeExampleValidation: this.buildActiveExampleValidation(),
       get specText(): string {
         if (lazySpecText === undefined) {
-          lazySpecText = controllerRef.computeSpecTextLazy();
+          lazySpecText = computeSpecText();
         }
         return lazySpecText;
       },

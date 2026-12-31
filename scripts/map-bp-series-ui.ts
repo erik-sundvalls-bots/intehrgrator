@@ -348,7 +348,7 @@ async function runTestAndSnapshot(filename: string, extra: Record<string, unknow
 try {
   // --- 1. UI Click-to-Map on a fresh project ---
   await loadProject();
-  let snap = await getSnapshot(page);
+  const snap = await getSnapshot(page);
   note(`Loaded targetId=${snap.templateId} examples=${snap.exampleCount} unmappedMandatory=${snap.unmappedMandatory}`);
   await Deno.writeTextFile(
     join(outDir, "01-after-load-snapshot.json"),

@@ -10,7 +10,6 @@ import type { HostAdapter } from "../host/mod.ts";
 import { createFsHostAdapter } from "../host/fs_adapter.ts";
 import type {
   AiGuessworkLevel,
-  ConversionScriptLanguage,
   ImportSuggestionsReport,
   InstanceEncoding,
   OutputMode,
@@ -26,7 +25,6 @@ import {
 import {
   countOpenQuestions,
   formatConventionLine,
-  normalizeAiGuessworkLevel,
   type CreateQuestionInput,
 } from "../core/ai/questions.ts";
 import { computeAiReviewSummary } from "../core/ai/review_summary.ts";

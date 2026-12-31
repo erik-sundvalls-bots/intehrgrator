@@ -10,7 +10,7 @@ import {
   MAPS_GET,
   parseTargetsField,
 } from "../core/defaults/mod.ts";
-import { FieldScaffoldTargets } from "./field_scaffold_targets.ts";
+import type { FieldScaffoldTargets } from "./field_scaffold_targets.ts";
 import { contextMapItemCount } from "./blocks/default_context_map.ts";
 
 export interface DefaultsMapEntryInfo {

@@ -1,6 +1,5 @@
 import type {
   DefaultsCatalog,
-  SavedDefaultsMapEntry,
   SavedDefaultsMapRecord,
 } from "./catalog.ts";
 

@@ -66,8 +66,9 @@
     "test:ui": "deno run -A scripts/ui-test.ts",
     "test:all": "deno task test && deno task test:ui",
     "wasm:go-template": "deno run -A scripts/build-go-template-wasm.ts",
-    "lint": "deno lint src test scripts",
+    "lint": "deno lint src test scripts web",
     "check": "deno check src/**/*.ts web/main.ts web/better_form_viewer.ts scripts/*.ts",
+    "check:core": "deno check src/ui/chrome_i18n.ts src/ui/screen_class.ts src/ui/split_pane.ts src/ui/answer_compare.ts src/ui/questions_panel.ts src/ui/screen_layout_controller.ts src/ui/onboarding_controller.ts src/core/ai/questions.ts src/core/ai/review_summary.ts",
     "build": "deno run -A scripts/build.ts && deno run -A scripts/stage-desktop-www.ts",
     "dev": "deno run -A scripts/dev-server.ts",
     "desktop": "deno run -A scripts/desktop-dev.ts",
@@ -82,8 +83,9 @@
   "unstable": ["worker-options"],
   "lint": {
     "include": ["src", "test", "scripts", "web"],
+    "exclude": ["web/wasm", "test/fixtures", "src/core/codegen/helpers/typescript.ts"],
     "rules": {
-      "exclude": ["no-sloppy-imports"]
+      "exclude": ["no-sloppy-imports", "no-slow-types", "no-import-prefix", "require-await"]
     }
   },
   "exclude": ["vendor", "dist", "docs/demo"],

@@ -208,7 +208,7 @@ Deno.test("New Project clears workspace but exportBundle of a prior save stays i
 
 Deno.test("URL load records GitHub template URLs into project-scoped history", async () => {
   const host = memoryHost({
-    fetchTextUrl: async (url) => {
+    fetchTextUrl: async (_url) => {
       const schema = await Deno.readTextFile(
         join(import.meta.dirname!, "fixtures", "dummy-json-vitals", "source.schema.json"),
       );
