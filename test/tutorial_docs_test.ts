@@ -114,6 +114,7 @@ async function uiCorpus(): Promise<string> {
     parts.push(await Deno.readTextFile(entry.path));
   }
   return parts.join("\n")
+    .replace(/<!--[\s\S]*?-->/g, "")
     .replaceAll("&amp;", "&")
     .replaceAll("&nbsp;", " ")
     .replaceAll("&rarr;", "→");

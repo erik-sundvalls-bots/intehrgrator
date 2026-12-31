@@ -5492,6 +5492,118 @@ html[data-animations="off"] progress.ai-local-model-spinner.loading-spinner:inde
   white-space: nowrap;
 }
 
+/* Wave 4: Onboarding welcome card, tutorial deep-link icons, Learning Path & Answer compare */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.onboarding-welcome-card {
+  margin: 8px 10px 6px;
+  padding: 12px 14px;
+  border: 1px solid #b7d7d3;
+  border-left: 4px solid #005c53;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #f1faf8 0%, #ffffff 100%);
+  color: #162628;
+  box-shadow: 0 2px 8px rgba(0, 59, 73, 0.08);
+  z-index: 4;
+}
+.onboarding-welcome-body h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  color: #003b49;
+}
+.onboarding-welcome-body p {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  color: #425a5d;
+}
+.onboarding-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.onboarding-tutorial-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.onboarding-dismiss-btn {
+  margin-left: auto;
+}
+.pane-tutorial-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 92, 83, 0.35);
+  color: #005c53;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  flex-shrink: 0;
+  margin-left: 4px;
+}
+.pane-tutorial-link:hover {
+  background: #e7f4f2;
+}
+.example-sets-filter-input {
+  width: calc(100% - 16px);
+  margin: 6px 8px 4px;
+  padding: 5px 8px;
+  border: 1px solid #c5d4d2;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.example-set-level-badge {
+  display: inline-block;
+  margin-right: 5px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  background: #e0f0ed;
+  color: #003b49;
+}
+.answer-compare-list {
+  max-height: 50vh;
+  overflow-y: auto;
+  border: 1px solid #d5e0df;
+  border-radius: 6px;
+  margin: 10px 0;
+}
+.answer-compare-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border-bottom: 1px solid #edf2f1;
+  font-size: 12px;
+}
+.answer-compare-row:last-child { border-bottom: none; }
+.answer-compare-badge {
+  font-weight: 700;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 10px;
+}
+.answer-compare-badge--matched { background: #e6f4ea; color: #1b5e20; }
+.answer-compare-badge--different { background: #fff4e5; color: #8c4b00; }
+.answer-compare-badge--missing { background: #fdecec; color: #9c1c1c; }
+.answer-compare-expr {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #425a5d;
+  overflow-wrap: anywhere;
+}
+
 
 
 

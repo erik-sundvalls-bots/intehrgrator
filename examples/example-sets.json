@@ -14,7 +14,12 @@
           "../test/fixtures/dummy-json-vitals/instance-3.json"
         ]
       },
-      "target": "../test/fixtures/dummy-json-vitals/target.schema.json"
+      "target": "../test/fixtures/dummy-json-vitals/target.schema.json",
+      "level": 1,
+      "track": "A",
+      "lesson": "First JSON → JSON mapping",
+      "family": "Dummy vitals",
+      "answerSetId": "dummy-json-vitals-mapped"
     },
     {
       "id": "dummy-json-vitals-mapped",
@@ -30,7 +35,11 @@
       },
       "target": "../test/fixtures/dummy-json-vitals/target.schema.json",
       "mapping": "../test/fixtures/dummy-json-vitals/mapping.blockly.json",
-      "defaults": "../test/fixtures/dummy-json-vitals/defaults.map.json"
+      "defaults": "../test/fixtures/dummy-json-vitals/defaults.map.json",
+      "level": 1,
+      "track": "A",
+      "lesson": "Reference answer",
+      "family": "Dummy vitals"
     },
     {
       "id": "Simple-vitals-unmapped",
@@ -45,7 +54,12 @@
           "../test/fixtures/legacy-simulated-json/instances/bp-inst-3-invalid.json"
         ]
       },
-      "target": "../test/fixtures/simple-diagnose-and-vitals.opt"
+      "target": "../test/fixtures/simple-diagnose-and-vitals.opt",
+      "level": 2,
+      "track": "A",
+      "lesson": "openEHR basics & value-set hints",
+      "family": "Simple vitals",
+      "answerSetId": "Simple-vitals"
     },
     {
       "id": "Simple-vitals",
@@ -61,7 +75,11 @@
         ]
       },
       "target": "../test/fixtures/simple-diagnose-and-vitals.opt",
-      "mapping": "../test/fixtures/legacy-simulated-json/mapping/simple-vitals.blockly.json"
+      "mapping": "../test/fixtures/legacy-simulated-json/mapping/simple-vitals.blockly.json",
+      "level": 2,
+      "track": "A",
+      "lesson": "Reference answer",
+      "family": "Simple vitals"
     },
     {
       "id": "Simple-vitals-series-unmapped",
@@ -76,7 +94,12 @@
           "../test/fixtures/legacy-simulated-json/instances-series/bp-series-inst-3-invalid.json"
         ]
       },
-      "target": "../test/fixtures/simple-diagnose-and-vitals.opt"
+      "target": "../test/fixtures/simple-diagnose-and-vitals.opt",
+      "level": 3,
+      "track": "B",
+      "lesson": "Repeating loops & Include when",
+      "family": "Vitals series",
+      "answerSetId": "Simple-vitals-series"
     },
     {
       "id": "Simple-vitals-series",
@@ -92,7 +115,11 @@
         ]
       },
       "target": "../test/fixtures/simple-diagnose-and-vitals.opt",
-      "mapping": "../test/fixtures/legacy-simulated-json/mapping/bp-series.blockly.json"
+      "mapping": "../test/fixtures/legacy-simulated-json/mapping/bp-series.blockly.json",
+      "level": 3,
+      "track": "B",
+      "lesson": "Reference answer",
+      "family": "Vitals series"
     },
     {
       "id": "obx-mhv1-unmapped-json-to-openehr",
@@ -107,7 +134,12 @@
           "../test/fixtures/Obstetrix-MHV1/source-instance/4-nightly-primigravida.json"
         ]
       },
-      "target": "../test/fixtures/Obstetrix-MHV1/target/mhv1-prenatal-visit.encounter.v1.opt"
+      "target": "../test/fixtures/Obstetrix-MHV1/target/mhv1-prenatal-visit.encounter.v1.opt",
+      "level": 7,
+      "track": "C",
+      "lesson": "Large 500+ leaf clinical template",
+      "family": "Obstetric MHV1",
+      "answerSetId": "obx-mhv1-mapped-json-to-openehr"
     },
     {
       "id": "obx-mhv1-mapped-json-to-openehr",
@@ -124,7 +156,11 @@
       },
       "target": "../test/fixtures/Obstetrix-MHV1/target/mhv1-prenatal-visit.encounter.v1.opt",
       "mapping": "../test/fixtures/Obstetrix-MHV1/mapping/mapping.blockly.json",
-      "sheets": "../test/fixtures/Obstetrix-MHV1/mapping/mapping.sheets.json"
+      "sheets": "../test/fixtures/Obstetrix-MHV1/mapping/mapping.sheets.json",
+      "level": 7,
+      "track": "C",
+      "lesson": "Reference answer",
+      "family": "Obstetric MHV1"
     },
     {
       "id": "chemo-symptoms-flat-to-tc-xml-unmapped",
@@ -140,7 +176,12 @@
           "../test/fixtures/patient-reported-chemotherapy-symptoms/source-instance/6-ex-composition-nightly.txt"
         ]
       },
-      "target": "../test/fixtures/TakeCare/TakeCare-CasenoteWrite-edit01.xsd"
+      "target": "../test/fixtures/TakeCare/TakeCare-CasenoteWrite-edit01.xsd",
+      "level": 4,
+      "track": "B",
+      "lesson": "FLAT → XML & decision tables",
+      "family": "Chemo symptoms",
+      "answerSetId": "chemo-symptoms-flat-to-tc-xml-decision-tables"
     },
     {
       "id": "chemo-symptoms-flat-to-tc-xml",
@@ -158,7 +199,11 @@
       },
       "target": "../test/fixtures/TakeCare/TakeCare-CasenoteWrite-edit01.xsd",
       "mapping": "../test/fixtures/patient-reported-chemotherapy-symptoms/mapping/mapping.blockly.json",
-      "defaults": "../test/fixtures/patient-reported-chemotherapy-symptoms/defaults.map.json"
+      "defaults": "../test/fixtures/patient-reported-chemotherapy-symptoms/defaults.map.json",
+      "level": 4,
+      "track": "B",
+      "lesson": "Reference answer (if/else)",
+      "family": "Chemo symptoms"
     },
     {
       "id": "chemo-symptoms-flat-to-tc-xml-decision-tables",
@@ -177,7 +222,11 @@
       "target": "../test/fixtures/TakeCare/TakeCare-CasenoteWrite-edit01.xsd",
       "mapping": "../test/fixtures/patient-reported-chemotherapy-symptoms-decision-tables/mapping/mapping.blockly.json",
       "sheets": "../test/fixtures/patient-reported-chemotherapy-symptoms-decision-tables/mapping/mapping.sheets.json",
-      "defaults": "../test/fixtures/patient-reported-chemotherapy-symptoms/defaults.map.json"
+      "defaults": "../test/fixtures/patient-reported-chemotherapy-symptoms/defaults.map.json",
+      "level": 4,
+      "track": "B",
+      "lesson": "Reference answer (decision tables)",
+      "family": "Chemo symptoms"
     },
     {
       "id": "lung-mdt-form-to-tc-xml-unmapped",
@@ -190,7 +239,12 @@
         ]
       },
       "target": "../test/fixtures/TakeCare/TakeCare-CasenoteWrite-edit01.xsd",
-      "defaults": "../test/fixtures/lung-MDT-form/defaults.map.json"
+      "defaults": "../test/fixtures/lung-MDT-form/defaults.map.json",
+      "level": 5,
+      "track": "B",
+      "lesson": "Form → XML & sheet lookups",
+      "family": "Lung MDT",
+      "answerSetId": "lung-mdt-form-to-tc-xml-decision-tables"
     },
     {
       "id": "lung-mdt-form-to-tc-xml",
@@ -204,7 +258,11 @@
       },
       "target": "../test/fixtures/TakeCare/TakeCare-CasenoteWrite-edit01.xsd",
       "mapping": "../test/fixtures/lung-MDT-form/mapping/mapping.blockly.json",
-      "defaults": "../test/fixtures/lung-MDT-form/defaults.map.json"
+      "defaults": "../test/fixtures/lung-MDT-form/defaults.map.json",
+      "level": 5,
+      "track": "B",
+      "lesson": "Reference answer (if/else)",
+      "family": "Lung MDT"
     },
     {
       "id": "lung-mdt-form-to-tc-xml-decision-tables",
@@ -219,7 +277,11 @@
       "target": "../test/fixtures/TakeCare/TakeCare-CasenoteWrite-edit01.xsd",
       "mapping": "../test/fixtures/lung-MDT-form-decision-tables/mapping/mapping.blockly.json",
       "sheets": "../test/fixtures/lung-MDT-form-decision-tables/mapping/mapping.sheets.json",
-      "defaults": "../test/fixtures/lung-MDT-form/defaults.map.json"
+      "defaults": "../test/fixtures/lung-MDT-form/defaults.map.json",
+      "level": 5,
+      "track": "B",
+      "lesson": "Reference answer (decision tables)",
+      "family": "Lung MDT"
     },
     {
       "id": "karda-ordinationsdata-to-openehr-flat-unmapped",
@@ -237,7 +299,12 @@
           "../test/fixtures/ordinerad-medicinsk-onkologisk-behandling/source-instance/ordination-TESTFALL-PRÖV-läkemedel-source-example.json"
         ]
       },
-      "target": "../test/fixtures/ordinerad-medicinsk-onkologisk-behandling/target-schema/OrdineradMedicinskOnkologiskBehandling_MedKurdag.1.0.0-alpha.27.sv.en.opt"
+      "target": "../test/fixtures/ordinerad-medicinsk-onkologisk-behandling/target-schema/OrdineradMedicinskOnkologiskBehandling_MedKurdag.1.0.0-alpha.27.sv.en.opt",
+      "level": 6,
+      "track": "C",
+      "lesson": "Real-world medication order (AI-first / Treemap)",
+      "family": "Karda medication",
+      "answerSetId": "karda-ordinationsdata-to-openehr-flat"
     },
     {
       "id": "karda-ordinationsdata-to-openehr-flat",
@@ -257,7 +324,11 @@
       },
       "target": "../test/fixtures/ordinerad-medicinsk-onkologisk-behandling/target-schema/OrdineradMedicinskOnkologiskBehandling_MedKurdag.1.0.0-alpha.27.sv.en.opt",
       "mapping": "../test/fixtures/ordinerad-medicinsk-onkologisk-behandling/mapping/mapping.blockly.json",
-      "sheets": "../test/fixtures/ordinerad-medicinsk-onkologisk-behandling/mapping/mapping.sheets.json"
+      "sheets": "../test/fixtures/ordinerad-medicinsk-onkologisk-behandling/mapping/mapping.sheets.json",
+      "level": 6,
+      "track": "C",
+      "lesson": "Reference answer",
+      "family": "Karda medication"
     },
     {
       "id": "karda-administreringsdata-to-openehr-flat-unmapped",
@@ -273,7 +344,12 @@
           "../test/fixtures/administrerad-medicinsk-onkologisk-behandling/source-instance/administration-TESTFALL-PRÖV-läkemedel-source-example.json"
         ]
       },
-      "target": "../test/fixtures/administrerad-medicinsk-onkologisk-behandling/target-schema/AdministreradMedicinskOnkologiskBehandlingPerSubstans.1.0.0-alpha.5.sv.en.opt"
+      "target": "../test/fixtures/administrerad-medicinsk-onkologisk-behandling/target-schema/AdministreradMedicinskOnkologiskBehandlingPerSubstans.1.0.0-alpha.5.sv.en.opt",
+      "level": 6,
+      "track": "C",
+      "lesson": "Real-world medication administration",
+      "family": "Karda medication",
+      "answerSetId": "karda-administreringsdata-to-openehr-flat"
     },
     {
       "id": "karda-administreringsdata-to-openehr-flat",
@@ -291,7 +367,11 @@
       },
       "target": "../test/fixtures/administrerad-medicinsk-onkologisk-behandling/target-schema/AdministreradMedicinskOnkologiskBehandlingPerSubstans.1.0.0-alpha.5.sv.en.opt",
       "mapping": "../test/fixtures/administrerad-medicinsk-onkologisk-behandling/mapping/mapping.blockly.json",
-      "sheets": "../test/fixtures/administrerad-medicinsk-onkologisk-behandling/mapping/mapping.sheets.json"
+      "sheets": "../test/fixtures/administrerad-medicinsk-onkologisk-behandling/mapping/mapping.sheets.json",
+      "level": 6,
+      "track": "C",
+      "lesson": "Reference answer",
+      "family": "Karda medication"
     },
     {
       "id": "mhv1-generic-entry-to-prenatal-visit-unmapped",
@@ -306,7 +386,12 @@
           "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/source-instance/4-nightly-primigravida.flat.json"
         ]
       },
-      "target": "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/target-schema/mhv1-prenatal-visit.encounter.v1.wt.json"
+      "target": "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/target-schema/mhv1-prenatal-visit.encounter.v1.wt.json",
+      "level": 7,
+      "track": "C",
+      "lesson": "Generic entry MHV1 (OPT → WT)",
+      "family": "Obstetric MHV1",
+      "answerSetId": "mhv1-generic-entry-to-prenatal-visit"
     },
     {
       "id": "mhv1-generic-entry-to-prenatal-visit",
@@ -322,7 +407,11 @@
         ]
       },
       "target": "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/target-schema/mhv1-prenatal-visit.encounter.v1.wt.json",
-      "mapping": "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/mapping/mapping.blockly.json"
+      "mapping": "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/mapping/mapping.blockly.json",
+      "level": 7,
+      "track": "C",
+      "lesson": "Reference answer",
+      "family": "Obstetric MHV1"
     },
     {
       "id": "mhv1-generic-entry-flat-wt-unmapped",
@@ -337,7 +426,12 @@
           "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/source-instance/4-nightly-primigravida.flat.json"
         ]
       },
-      "target": "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/target-schema/mhv1-prenatal-visit.encounter.v1.wt.json"
+      "target": "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/target-schema/mhv1-prenatal-visit.encounter.v1.wt.json",
+      "level": 7,
+      "track": "C",
+      "lesson": "Generic entry MHV1 (Web Template)",
+      "family": "Obstetric MHV1",
+      "answerSetId": "mhv1-generic-entry-flat-wt"
     },
     {
       "id": "mhv1-generic-entry-flat-wt",
@@ -353,7 +447,11 @@
         ]
       },
       "target": "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/target-schema/mhv1-prenatal-visit.encounter.v1.wt.json",
-      "mapping": "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/mapping/mapping.blockly.json"
+      "mapping": "../test/fixtures/Obstetric-legacy-via-generic-entry/MHV1/mapping/mapping.blockly.json",
+      "level": 7,
+      "track": "C",
+      "lesson": "Reference answer",
+      "family": "Obstetric MHV1"
     },
     {
       "id": "mhv1-generic-entry-flat-opt2-unmapped",
