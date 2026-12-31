@@ -127,6 +127,13 @@ preserved. Use fixed example data and runtime defaults to keep diffs useful.
 If you maintain separate expected results for regression tests, update those
 only after review; the generated `output` directory is the current result.
 
+## Using an AI agent
+
+The extension does not yet serve the Agent API or MCP, so an IDE agent (GitHub Copilot,
+Antigravity, …) cannot edit the open file project. Today the agent works on the desktop
+app's canvas: see the [AI-first tutorial path](tutorial/ai-first-in-vscode-and-antigravity.md)
+for installing, connecting and reviewing in VS Code and Antigravity.
+
 ## Running without VS Code
 
 With the repo's development prerequisites installed (`deno task vendor`):

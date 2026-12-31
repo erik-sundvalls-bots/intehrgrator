@@ -51,6 +51,8 @@ Layout and interaction work is prioritised for three user groups, in this order:
 - **`laptop`:** the lower Mapping Editors pane and the AI chat stay folded until clicked, or until a Sheet or decision-table edit needs them.
 - **`stacked`:** a source bottom sheet for Click-to-Map.
 
+**Work modes.** Across all three groups, a mapping is made either by hand or **AI-first**: in VS Code or Antigravity an IDE agent does the first pass and asks the user for missing background, and the user inspects, refines and validates in the workbench. AI-first users are mostly group 1, with the IDE's agent chat beside the workbench, so UI for reviewing agent work (what the agent did, why, what is still unreviewed) is as important as fast binding. See [§ 4.8 of the same design](design/mapping-efficiency-and-tutorial-improvements.md#48-ai-first-workflow-in-vs-code-and-antigravity).
+
 ## Pane Details
 
 ### Left Pane: Source Browser

@@ -2,7 +2,7 @@
 
 **Status:** Proposed · **Baseline:** `main` at `d920f37` (v0.14.0 + Unreleased) · **Date:** 2026-12-30
 
-This document collects usability and efficiency improvements for the intEHRgrator workbench. It focuses on the **medical informatician who maps many fields** (tens to hundreds per template) and on the user tutorial. Terms follow [CONTEXT.md](../../CONTEXT.md).
+This document collects usability and efficiency improvements for the intEHRgrator workbench. It focuses on the **medical informatician who maps many fields** (tens to hundreds per template), on **AI-first users in VS Code and Antigravity** who let an agent do the first pass and then review it ([§4.8](#48-ai-first-workflow-in-vs-code-and-antigravity)), and on the user tutorial. Terms follow [CONTEXT.md](../../CONTEXT.md).
 
 It builds on, and does not repeat, earlier work:
 
@@ -59,6 +59,17 @@ The proposals are prioritised for three user groups. The same three groups are r
 - **The walkthrough did not cover group 1.** Repeat it at 2560×1440 and 3840×2160 at 150 % before finalising [§4.6](#46-layout-per-user-group).
 - **For group 3 the aim is "nothing breaks and review is comfortable"**, not mapping throughput.
 
+### Work modes: hand mapping and AI-first review
+
+Screen class is one axis. How the mapping gets made is another, and it cuts across all three groups.
+
+| Work mode | Who | What the user mostly does | Where |
+|-----------|-----|---------------------------|-------|
+| **Hand mapping** | Informaticians mapping in the web or desktop app, sometimes with the in-app AI chat | Find slot, bind, check, next ([§2](#2-the-mapping-loop-and-where-time-goes)) | §4.1–§4.7 |
+| **AI-first review** | Users in **VS Code or Antigravity** who have plenty of AI credits | Ask the agent for a first pass, **answer the agent's questions** about missing background, then **inspect, refine and validate** the agent's mapping in intEHRgrator | [§4.8](#48-ai-first-workflow-in-vs-code-and-antigravity), tutorial [§7.6](#76-ai-first-path-vs-code-and-antigravity-track-d) |
+
+AI-first users are expected to be mostly group 1 (large screens), with the IDE's agent chat beside the workbench. Most hand-mapping proposals still help them, because refining is hand mapping on a smaller set of slots. The review proposals in §4.8 also help hand mappers who use the in-app AI chat.
+
 ## 2. The mapping loop and where time goes
 
 An informatician repeats one loop per field:
@@ -109,6 +120,8 @@ Ordered by expected gain in mapping throughput against effort (S < 1 day, M = da
 | 8 | **Copy / paste mapping** and **"map siblings like this"** | High | M | [4.5](#45-reuse-and-bulk-work) |
 | 9 | **Layouts per screen class.** Large screens first: Test Run always visible, Spec beside the canvas, no early truncation, second-monitor pop-outs. Laptops: lower panes and AI chat folded until needed. iPad: stacked sanity. | High (large screens) / Medium (laptop) | M | [4.6](#46-layout-per-user-group) |
 | 10 | **Tutorial:** fix stale labels now, then restructure into tracks with exercises built on Example Sets, and publish per version | High (onboarding) | S → M | [7](#7-tutorial-improvements) |
+| 11 | **AI-first in VS Code and Antigravity:** the extension serves MCP for the open file project, Create File Project sets up the agent, Antigravity plugin (#403), plus a clearly marked tutorial path with install links | High (IDE users) | S (docs, skill) → M–L | [4.8.3](#483-plugin-readiness-proposals), [7.6](#76-ai-first-path-vs-code-and-antigravity-track-d) |
+| 12 | **Review and grilling:** a Questions log kept with the project, review state on every agent write, a Review run (Accept / Reject & Next), sign-off progress | High (IDE users), Medium (in-app AI chat) | M | [4.8.4](#484-grilling-a-questions-channel-that-is-kept), [4.8.5](#485-a-review-centred-workbench) |
 
 ## 4. Workbench findings and proposals
 
@@ -370,6 +383,99 @@ The `stacked` layout already exists: panes in a column, generous heights, touch 
 | Settings has only **Animations**, defaulting to *Always on*. | Default to **Follow system**. Add *Advance after map*, *Keep inline card open*, *Auto-run scope* and *Default search mode*. |
 | The Help menu mixes end-user and developer content ("FHIRconnect design plan", "Design plans & architecture"). | Move the developer items under a "For developers" divider. |
 
+### 4.8 AI-first workflow in VS Code and Antigravity
+
+This section is for the AI-first work mode ([§1](#work-modes-hand-mapping-and-ai-first-review)). The user works in **VS Code or Antigravity** with plenty of AI credits. The agent does the first pass, asks the user for the background it is missing, and the user's main job is to **inspect, refine and validate** in intEHRgrator.
+
+#### 4.8.1 The loop
+
+```mermaid
+flowchart LR
+  U1["User: 'map this template from this source'"] --> A1["Agent: inspect, map confident slots"]
+  A1 --> Q["Agent asks: codes, units, defaults, source meaning"]
+  Q --> U2["User answers (or 'don't know')"]
+  U2 --> A2["Agent: map the rest, Test Run, fix"]
+  A2 --> R["User: review run in the workbench"]
+  R -- "reject / question" --> A2
+  R --> V["Validate: all examples, project:run --check"]
+  V --> C["Commit file project + Questions log"]
+```
+
+Compared with hand mapping ([§2](#2-the-mapping-loop-and-where-time-goes)), the expensive steps move. *Find target slot* and *Bind* become the agent's job. **Check result** becomes most of the user's time, and two new steps appear: **answering questions** and **deciding what to trust**. The workbench therefore has to be good at showing *what the agent did, why, and what is still unreviewed*.
+
+#### 4.8.2 Where things stand today
+
+| Environment | How intEHRgrator runs there | Can the IDE agent drive the canvas? |
+|-------------|-----------------------------|-------------------------------------|
+| **VS Code + intEHRgrator extension** | Custom editor for file projects (`intehrgrator.json`, `mapping/main.mapping.json`, `output/`), see [VS_CODE.md](../VS_CODE.md) | **No.** [extension/extension.ts](../../extension/extension.ts) and `file_project.ts` have no Agent API or MCP; the webview only talks to the extension host through `intehrgrator:host-request` messages. An agent can only hand-edit the Blockly JSON in `main.mapping.json`, which bypasses slot ids, validation and attributed History. |
+| **Antigravity IDE** (built on VS Code) | Presumably the same VSIX. *To verify.* Reads MCP servers from `.agents/mcp_config.json` and plugins from `.agents/plugins/` ([Antigravity MCP docs](https://antigravity.google/docs/mcp)) | No, for the same reason |
+| **VS Code + Antigravity extension** | The intEHRgrator extension as above, next to the Antigravity agent panel ([Antigravity for VS Code](https://antigravity.google/docs/ide/extensions/vscode)) | No |
+| **Antigravity App** | Nothing yet. #403 proposes a plugin with an MCP App UI | No |
+| **Desktop app + Local MCP server** | **AI → Desktop → Local MCP server…** gives an `mcp.json` snippet (`intEHRgrator --mcp`), see [desktop-and-local-ai.md](../tutorial/desktop-and-local-ai.md) | **Yes**, the desktop canvas. The snippet's `mcpServers` shape fits Antigravity's `mcp_config.json` as is; VS Code's `.vscode/mcp.json` uses a `servers` key instead |
+| **Headless** (`--headless`, `deno task mcp`) | Embedded `WorkbenchService` | Yes, without a UI. `--load` takes a Project Bundle (`.intehrgrator`) or JSON ([cli.ts:37](../../src/desktop/cli.ts)), **not a file project folder** |
+
+So the only working AI-first path today drives the **desktop app**, while the repository-friendly **file project** lives in VS Code with no agent access. That split is the main thing that stops intEHRgrator from "working properly as a plugin" in VS Code and Antigravity.
+
+**What already helps review** (checked in code):
+
+- `map_slot` takes `note` and `confidence` ([AGENT_WORKFLOW.md](../AGENT_WORKFLOW.md)). They are stored in the expression block's `data` and survive save, load and export ([ai_review.ts](../../src/blockly/ai_review.ts)).
+- While unreviewed, a block with a note or low confidence gets a dashed outline, an `NN%` badge and a comment. **Mark as reviewed** or an edit records `outcome` (`reviewed` / `edited`) and `outcomeAt`, and hides the marker.
+- History attributes each edit to an agent or the user (ADR 0014). Treemap has a **✦ AI Draft** filter.
+
+**Gaps for review:**
+
+- A confident agent write with no note shows **no marker at all**, so it is easy to miss.
+- There is **no list of unreviewed agent writes** outside the Treemap filter, and no way to step through them.
+- `outcome` does not record **who** reviewed, and an agent edit after review does not reopen the slot.
+- **Agent questions have nowhere to live.** The yellow Notes / Questions box with **Answer** exists only in the in-app AI chat, whose history is kept per project in browser storage ([ai_chat_panel.ts](../../src/ui/ai_chat_panel.ts) L5). An IDE agent asks in its own chat, and the answers are lost when that chat ends. The next agent session, or a colleague, asks again.
+- The `intehrgrator-mapping` skill told agents how to map but not **when to ask the user**. This change adds that step (see 4.8.4).
+- **Desktop work does not reach the repository.** There is no import from a Project Bundle into a file project, so the AI-first tutorial has to tell users to rebuild the file project by hand.
+
+#### 4.8.3 Plugin readiness proposals
+
+1. **Agent API and MCP for the open file project (VS Code extension).** *(High / M–L)*
+   - The extension host serves the existing agent tools (`AGENT_TOOLS` / `callAgentTool`) on a loopback port with a per-window token.
+   - Each call is forwarded to the open webview's `WorkbenchController` over the existing host channel. Every write then goes through the one write path (ADR 0014), pulses the canvas and lands in attributed History, exactly as on the desktop.
+   - The MCP side reuses the stdio proxy (`src/agent/mcp_stdio.ts`) with `INTEHR_AGENT_URL` set by the extension.
+   - Registration: VS Code's MCP server definition provider API, so GitHub Copilot agent mode sees the server with no manual config (*check the current VS Code API before building*). Other agents get config files, see Step 2.
+   - With no file project open, tools return a clear "open an intEHRgrator file project" error.
+   - Fits the Host adapter work in [plugin-and-host-seams.md](plugin-and-host-seams.md).
+2. **Create File Project sets up the agent.** *(High / S)* A *Set up for AI agents* option writes:
+   - `.vscode/mcp.json` (VS Code) and `.agents/mcp_config.json` (Antigravity);
+   - the `intehrgrator-mapping` skill under `.agents/skills/`;
+   - a short `mapping/BACKGROUND.md` stub (source system, target template, conventions) that the skill tells agents to read first and that answers can be added to.
+   Antigravity keeps repository `mcp_config.json` files blocked until the workspace is trusted, so the tutorial must say so.
+3. **Headless and MCP understand file projects.** *(Medium / S–M)* `intEHRgrator --headless --load <folder with intehrgrator.json>` and `deno task mcp --project <folder>`, writing back to the same files. Cloud and CI agents can then work on the repository without a GUI, and the user reviews the result in VS Code. Add **Create File Project from `.intehrgrator`…** too: today a mapping made with the desktop agent can only be moved into a file project by rebuilding it by hand ([VS_CODE.md](../VS_CODE.md) L26-30 describes the same gap for old extension projects).
+4. **Antigravity plugin (#403).** *(Medium / M)* A plugin folder with `plugin.json`, the skill, and `mcp_config.json` (using `${PLUGIN_ROOT}`). Installed from the Marketplace, with `agy plugin install <github-url>`, or by copying it into `.agents/plugins/` ([Antigravity plugins](https://antigravity.google/docs/plugins)). Two MCP App surfaces ([MCP Apps](https://antigravity.google/docs/mcp-apps)) fit the AI-first loop:
+   - an **`aux_pane` review panel** beside the conversation: the review queue and open questions from 4.8.4–4.8.5;
+   - a **`file` viewer** for `.intehrgrator` bundles (and `.mapping.json`, if multi-part extensions are supported; *to verify*).
+   CI runs `agy plugin validate --strict`.
+5. **Parity checklist for the VS Code webview.** Before calling the extension "AI-first ready", check against the web app: Test Run in every Conversion script language, local semantic search model loading under the webview content security policy, AI chat credentials, Open viewer window, History (VS Code undo replaces Undo-to-here today, per VS_CODE.md), Ctrl+S output regeneration. Record the result in VS_CODE.md.
+6. **Extension agent test, run in CI.** *(Medium / S–M)* Extend the existing real-extension-host test (`deno task test:vscode`, `scripts/test-vscode.ts`, today run by hand with `VSCODE_EXECUTABLE`): open a fixture file project, call `list_slots`, `map_slot` and `run_test` over MCP, save, and check that `main.mapping.json` and `output/status.json` changed. Run it in CI on pull requests that touch `extension/` or `src/agent/`.
+
+#### 4.8.4 Grilling: a questions channel that is kept
+
+1. **Ask before guessing (skill, shipped in this change).** After inspecting and before mapping, the agent lists what it cannot know from the files: local codes and code systems, units, which example is authoritative, default context, the meaning of ambiguous source fields. It asks **one question at a time with a recommended answer**, like the `/grill-me` style, maps the confident slots meanwhile, and marks guesses with a low `confidence` and a `note`.
+2. **Questions log in the project.** *(High / M)* Store questions and answers with the mapping, for example `mapping/questions.json`. Each entry has the question, why it matters, linked slot ids, options, the recommended answer, the answer, who answered, and a status (*open*, *answered*, *obsolete*). In a file project it is diffable and reviewable like the mapping. Until the tools below exist, the skill keeps the same content as a plain `mapping/questions.md`.
+3. **Agent tools** `ask_question`, `list_questions` and `answer_question`, with HTTP, MCP and in-app chat parity (ADR 0014). The in-app chat's Notes / Questions box writes to the same log, so both paths share one history.
+4. **Questions tab in the workbench.** *(Medium / M)* A lower-pane tab next to Mapping Spec / Tables & Sheets / Hints, with an open-count badge. Rows link to their slots (Go to). Slots with an open question get a `?` marker. Answering in the UI is picked up by the agent's next `list_questions`. On laptops the tab auto-peeks when the agent asks, like Sheets ([4.6.2](#462-laptops-group-2)).
+5. **Background that carries over.** Answers marked *convention* (for example "composer is always the signing clinician") go into `mapping/BACKGROUND.md`, which agents read first in every later session. Whether this should also exist per organisation is open question 9.
+
+#### 4.8.5 A review-centred workbench
+
+1. **Review state per slot.** *(High / S–M)* Extend the existing `aiReview` data with `reviewedBy` and *changed after review*. Every agent write gets review data, even without a note or confidence, so nothing confident slips through unseen. An agent edit after review reopens the slot.
+2. **Review run.** *(High / M)* The sibling of the mapping run ([4.1](#41-the-bind-step)), over unreviewed agent writes, sharing the "next leaf" iterator with #411 (Treemap Accept & Next).
+   - Order: slots behind failing examples first, then mandatory, then lowest confidence.
+   - Each step shows the slot inspector ([4.5](#45-reuse-and-bulk-work)) with the agent's note, the question and answer behind it, and the value it produces in every example.
+   - Keys: `A` accept (marks reviewed) and next, `R` reject (reverts that slot's agent edit) and next, `Enter` edit (arms listening), `Q` ask the agent a question about this slot (writes to the Questions log).
+3. **Progress you can sign off on.** A clickable chip, part of the [4.2](#42-finding-the-next-target-slot) progress chip: *Reviewed 37 / 120 · 4 open questions · 2 failing examples*. The same numbers go into `output/status.json`, so CI and pull-request review can see them. Sign-off means all reviewed, no open questions, and `project:run --check` passing.
+4. **What changed since my last review.** History already attributes edits per agent. Add a *since my last review* filter and a Mapping Spec diff, so a second agent pass is reviewed as a delta rather than from scratch.
+5. **Fix loop through the agent.** Errors jump to the slot ([4.4](#44-checking-the-result)), and *Ask AI to fix* (#410) goes to whichever agent is connected: the in-app chat, or the IDE agent through the Questions log.
+6. **Layout for review.**
+   - Large screens: workbench in the editor area, the IDE's agent chat in the side bar, Test Run always visible ([4.6.1](#461-large-screens-group-1-main-priority)). When an IDE agent is connected, the workbench's own AI chat can fold away for the Questions tab (open question 11).
+   - Antigravity App: the `aux_pane` review panel beside the conversation (Step 4 above).
+   - Laptops: the review run works with the lower pane folded; the slot inspector opens as an overlay.
+
 ## 5. Responsiveness on large templates
 
 Every bind triggers several full re-renders. That is tolerable on Dummy vitals but costly on MHV1-sized templates. All findings below are from the code.
@@ -468,7 +574,7 @@ Every bind triggers several full re-renders. That is tolerable on Dummy vitals b
 - Jargon appears before it is defined: "mouths", "listening mode", "Default point", "VMS-Mustache", "slot tree".
 - The only openEHR primer is written for AI agents ([OPENEHR_PRIMER.md](../OPENEHR_PRIMER.md) L1).
 
-**Proposed structure: three tracks.**
+**Proposed structure: three tracks for hand mapping, plus Track D for AI-first IDE users** ([§7.6](#76-ai-first-path-vs-code-and-antigravity-track-d)), which has its own entry at the top of the index.
 
 ```mermaid
 flowchart TD
@@ -523,7 +629,7 @@ Expert efficiency skills are the main gap. The existing lectures describe tools 
    - Exercise: *Obstetric MHV1 … — unmapped*, with the mapped sibling as the answer key.
 3. **AI-assisted bulk mapping, reviewed.**
    - Context chips and section chips, stored **Prompts ▾**, the budget, **Notes / Questions**, confidence badges, **Mark as reviewed**, Accept / Reject, **History → Revert**, Run Test.
-   - When to use the in-app chat, copy-paste or an IDE over MCP.
+   - When to use the in-app chat, copy-paste or an IDE over MCP. IDE users follow Track D ([§7.6](#76-ai-first-path-vs-code-and-antigravity-track-d)) instead.
 4. **Test-driven mapping.**
    - Write edge-case and named-invalid examples first, keep Auto-run on, read ✅ / ⚠ per example, use **Validate as** presets and the **Document** view.
    - Then move to VS Code file projects with `--check` in CI.
@@ -538,7 +644,7 @@ Expert efficiency skills are the main gap. The existing lectures describe tools 
   - ai-menu.png predates the EmbeddingGemma items.
   - Five lectures have no image at all: loops, optional-rm, tests-and-export, functions and desktop-and-local-ai.
   - Basic mapping lacks a full-workbench overview image.
-- **Add a CI check** that every **bold UI label** in `docs/tutorial/*.md` appears in `src/ui/chrome_en.ts`, `web/index.html` or the Blockly messages. It warns on drift such as "Call AI" and "✦ Ask AI".
+- **Tighten the docs-drift test.** [test/tutorial_docs_test.ts](../../test/tutorial_docs_test.ts) already checks that every **bold UI label** in the tutorials appears in the UI sources. It still lets "Call AI" and "✦ Ask AI" through, because those strings survive elsewhere in the sources (four times in `chrome_en.ts`, once in `inline_popover.ts`). Match labels against visible UI strings only, not comments or old keys.
 
 ### 7.5 Example Sets as graded exercises
 
@@ -561,6 +667,40 @@ Expert efficiency skills are the main gap. The existing lectures describe tools 
   - a free-text / Handlebars target;
   - building a Function from scratch.
 
+### 7.6 AI-first path: VS Code and Antigravity (Track D)
+
+Users in an IDE with plenty of AI credits ([§1 work modes](#work-modes-hand-mapping-and-ai-first-review)) need a **separate, clearly marked entry** at the top of the tutorial index. They should not have to read Track A first to find out how to connect their agent.
+
+**First version, shipped with this change.** [ai-first-in-vscode-and-antigravity.md](../tutorial/ai-first-in-vscode-and-antigravity.md) sequences what works today: install, connect the IDE agent to the desktop app over MCP, let the agent map, answer its questions, review in the workbench, validate, and keep the result in a repository. [TUTORIAL.md](../TUTORIAL.md) links it in a box above the lecture table. It is honest about the current gap: the agent drives the **desktop app's** canvas, not the file project open in VS Code ([§4.8.2](#482-where-things-stand-today)).
+
+**Target shape, once §4.8.3 lands:**
+
+```mermaid
+flowchart TD
+  subgraph D["Track D · AI-first in VS Code and Antigravity (about 45 min)"]
+    D0["D0 Install: VSIX or Antigravity plugin, plus the skill"] --> D1["D1 Create a file project and check the agent sees it"]
+    D1 --> D2["D2 Ask for a first pass (prompt template)"]
+    D2 --> D3["D3 Answer the agent's questions"]
+    D3 --> D4["D4 Review run: inspect, refine, accept"]
+    D4 --> D5["D5 Validate: Test Run on every example, project:run --check in CI"]
+    D5 --> D6["D6 Hand over: commit, Questions log, reviewed progress"]
+  end
+  A2["Track A · 2 Basic mapping"] -. "recommended, 15 min" .-> D4
+  D4 -. "refining by hand" .-> B["Track B lectures"]
+```
+
+| Lecture | Content | Install links and Example Set |
+|---------|---------|-------------------------------|
+| **D0 Install** | One page per environment: VS Code (VSIX from Releases, **Extensions: Install from VSIX…**), Antigravity IDE (same VSIX, *to verify*), Antigravity App and the Antigravity extension for VS Code (plugin), desktop app as the fallback | [VS_CODE.md](../VS_CODE.md), [Releases](https://github.com/regionstockholm/intehrgrator/releases), [Antigravity plugins](https://antigravity.google/docs/plugins), [Antigravity for VS Code](https://antigravity.google/docs/ide/extensions/vscode) |
+| **D1 Connect** | Create File Project, see the MCP server listed, ask the agent to call `get_snapshot`. Troubleshooting: token, port, workspace trust (Antigravity blocks repository `mcp_config.json` until the workspace is trusted) | *Dummy vitals → openEHR — unmapped* |
+| **D2 First pass** | A copyable prompt: "Map this template from this source. Use `map_slot` with `confidence` and `note`. Ask me before guessing." What the agent does on its own (inspect, map, Test Run) and how long it takes | *Karda medication order — unmapped* |
+| **D3 Answer questions** | What the agent asks and why (codes, units, defaults, source semantics). Answering one at a time, *don't know* as a valid answer, answers stored in the Questions log | same |
+| **D4 Review** | Review run, low confidence first; Accept / Reject / edit; Mark as reviewed; History to see who changed what; refining with click-to-map, Hints and Sheets | same, mapped sibling as answer key |
+| **D5 Validate** | Test Run on all examples, Validate as, `deno task project:run … --check` in CI, asking the agent to fix the remaining errors | same |
+| **D6 Hand over** | Commit the file project with its Questions log; reading reviewed progress; a colleague reviews (links to *Reviewing someone else's mapping*, §7.3) | — |
+
+**Placement in §7.2.** Track D runs beside Tracks A–C, not after them. Lecture 3 of Track C (*AI-assisted bulk mapping, reviewed*) keeps the in-app chat and copy-paste paths, and points to Track D for IDE users.
+
 ## 8. Measuring efficiency
 
 No document has human time or click data. The Karda benchmark measures agent outcomes, and the Treemap work measures render timings. We propose a small, repeatable benchmark so the changes above can be judged.
@@ -572,6 +712,10 @@ No document has human time or click data. The Karda benchmark measures agent out
 | Time to first successful mapping (new user) | Moderated session: 3–5 informaticians, think-aloud, starting from the first view, on their own large-screen setup | not yet measured |
 | Tutorial task success | Each Track A lecture ends with a Check-yourself; record pass rate in sessions | not yet measured |
 | Docs drift | Count of tutorial bold labels not found in UI strings (CI check, §7.4) | at least 6 known |
+| AI-first: review time per AI-mapped slot | Seconds from opening a slot in the Review run to Accept / Reject / edit, on *Karda medication order — unmapped* mapped by an agent first | not yet measured (no Review run yet) |
+| AI-first: correction rate | Share of agent-mapped slots the reviewer changed or rejected, split by agent `confidence` band. Tells us whether low-confidence-first ordering is worth it | not yet measured |
+| AI-first: questions per project | Questions the agent asked, answered and left open at sign-off (Questions log, §4.8.4) | not yet measured |
+| AI-first: time from install to first agent edit | Moderated session, VS Code and Antigravity, following the AI-first tutorial path (§7.6) | not yet measured |
 
 ## 9. Relation to open issues and earlier designs
 
@@ -590,6 +734,10 @@ The following are **already planned** and are referenced here, not proposed agai
 | [mapping-preview-vs-typescript.md](mapping-preview-vs-typescript.md) L27 | Preview ≠ TypeScript banner | Listed in §4.4 |
 | [treemap_mode_analysis.md](treemap_mode_analysis.md) L19, L77 | Stacked header bars, three parallel target trees | §4.6 continues this, per screen class |
 | [UI_ARCHITECTURE.md](../UI_ARCHITECTURE.md#target-users-and-screen-classes) | Target users and screen classes | Gives the priority order used in §4.6 |
+| #403 | Google Antigravity plugin as a release format (MCP server, skill, MCP App UI) | §4.8.3 Step 4 adopts it as the Antigravity half of the AI-first path, and adds the review panel and file viewer use cases |
+| #402, [integrated-ai-assist.md](../future/integrated-ai-assist.md) | VS Code Language Model API and other local models | §4.8 uses the IDE's own agent over MCP rather than `vscode.lm`; the two can coexist |
+| [vscode-file-projects.md](vscode-file-projects.md), [plugin-and-host-seams.md](plugin-and-host-seams.md) | File projects, Host adapters | §4.8.3 Step 1 adds an Agent API host to the VS Code adapter; it should follow the host seams proposed there |
+| #41 | Formal verification | Complements §4.8.5 review; the review state is human sign-off, not proof |
 
 ## 10. Phased plan
 
@@ -608,6 +756,7 @@ flowchart LR
 - Treemap search debounce; skip unchanged tree rebuilds (§5).
 - Layout, all classes: floating buttons into pane headers, status-bar segments, card clamp, readable Block details (§4.6).
 - Large screens: Test Run summary in the pane header; label and path width from the available pane width (with #416) (§4.6.1).
+- AI-first, works today (shipped with this change): the AI-first tutorial path with install links; the *Ask before guessing* step in the `intehrgrator-mapping` skill, with `confidence` and `note` on guesses and questions kept in `mapping/questions.md` (§4.8.4, §7.6).
 
 **Phase 2: flow.**
 
@@ -621,6 +770,8 @@ flowchart LR
 - Screen classes (`wide` / `laptop` / `stacked`) with their own saved ratios.
 - `wide`: Test Run split below Target schema, optional Spec-beside-canvas, UI size setting.
 - `laptop`: folded lower Mapping Editors pane with peek, pin and auto-open; AI chat overlay; zoom-control position; short tab labels (§4.6.1, §4.6.2).
+- AI-first: the VS Code extension serves the Agent API and MCP for the open file project; Create File Project writes the MCP and skill config; an extension smoke test in CI (§4.8.3).
+- AI-first: review state persisted per slot, the **Review run** (Accept & Next / Reject & Next, sharing the #411 iterator), reviewed-progress chip (§4.8.5).
 
 **Phase 3: power tools.**
 
@@ -630,7 +781,8 @@ flowchart LR
 - Keyboard-navigable trees and tiles (§4.1).
 - `wide`: slot inspector column, Source-next-to-canvas option, second-monitor pop-outs, side-by-side bottom tabs (§4.6.1).
 - `stacked`: source bottom sheet for click-to-map, touch equivalents for hover-only controls, iPad smoke tests (§4.6.3).
-- New expert lectures, the Learning group with *Compare with answer*, the guided tour, and the docs-drift CI check (§7.3–7.5, §6).
+- New expert lectures, the Learning group with *Compare with answer*, the guided tour, and the tighter docs-drift test (§7.3–7.5, §6).
+- AI-first: the Questions log with its agent tools and lower-pane tab; *changed since last review*; the Antigravity plugin with MCP App side panel and file viewer (#403) (§4.8.3–§4.8.5).
 
 ## 11. Open questions
 
@@ -641,3 +793,7 @@ flowchart LR
 5. **Screen setups.** What resolutions, OS scaling and monitor counts do Karolinska informaticians actually use? This sets the `wide` breakpoint (1800 px is a guess) and decides whether second-monitor pop-outs are worth Phase 3.
 6. **Laptop fold behaviour.** When the lower pane peeks, should it overlay the canvas (no reflow, faster) or push it (nothing hidden)? Should it fold back automatically after a Sheet edit?
 7. **Moderated sessions.** Who are 3–5 informaticians (Region Stockholm, Karolinska) available for a baseline and a follow-up session around Phase 2?
+8. **Which IDE agents matter first?** VS Code with GitHub Copilot, VS Code with the Antigravity extension, the standalone Antigravity IDE, or the Antigravity App? This decides whether Step 1 of [§4.8.3](#483-plugin-readiness-proposals) registers MCP through the VS Code API, through `.agents/mcp_config.json`, or both.
+9. **Where does the Questions log live?** A separate `mapping/questions.json` (easy to diff and review) or inside `main.mapping.json` (one file)? And should answers be shared across projects, for example as an organisation-wide *mapping conventions* file that agents read first?
+10. **Who may mark a slot reviewed?** Only a human (the agent can never set it), or also a second agent acting as reviewer, with a different badge?
+11. **Is the in-app AI chat needed inside an IDE?** Hide it when an IDE agent is connected, or keep it for users without IDE AI?
