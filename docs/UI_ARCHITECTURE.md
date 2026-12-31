@@ -29,6 +29,30 @@ This document details the split-screen mapping interface and its architectural c
 
 Resizable split dividers between all three panes (and within Source / Mapping / Output sections) persist layout sizes in `localStorage`.
 
+## Target users and screen classes
+
+Layout and interaction work is prioritised for three user groups, in this order:
+
+| Priority | User group | Typical screen and input | Layout |
+|----------|------------|--------------------------|--------|
+| **1 (main)** | Informaticians at Karolinska doing day-to-day mapping | Large desktop monitors, often two (for example 2560×1440, 3440×1440 ultrawide, 4K with OS scaling). Mouse and keyboard, Windows and Edge. | Three panes side by side (above) |
+| **2** | The same people, or occasional mappers, on a laptop | About 1280–1536 CSS px wide after OS scaling. Trackpad or mouse. | Three panes side by side; the canvas is the scarce resource |
+| **3 (lowest)** | Reviewing or making small edits on an older iPad or a modern iPad mini | Under 1100 px wide, touch, often portrait | Panes stacked in a column (`@media (max-width: 1100px)` in `web/styles.css`), with touch resize handles and long-press menus |
+
+**Rules:**
+
+- **Design for group 1 first.** Use the available width: do not shorten labels or paths while there is room, and keep results such as Test Run visible. Treat keyboard paths as first-class.
+- **Group 2 must not lose function.** Fold away secondary panes until needed rather than shrinking the canvas.
+- **Group 3 must keep working.** Prefer review and small edits, and give every control a touch equivalent. Mapping throughput is not optimised here.
+
+**Today**, two layouts exist: side by side, and stacked below 1100 px. One set of split ratios is shared across all side-by-side widths. Per-class layouts are proposed in [mapping-efficiency-and-tutorial-improvements.md § 4.6](design/mapping-efficiency-and-tutorial-improvements.md#46-layout-per-user-group):
+
+- **`wide`:** Test Run always visible; Mapping Spec beside the canvas; second-monitor pop-outs.
+- **`laptop`:** the lower Mapping Editors pane and the AI chat stay folded until clicked, or until a Sheet or decision-table edit needs them.
+- **`stacked`:** a source bottom sheet for Click-to-Map.
+
+**Work modes.** Across all three groups, a mapping is made either by hand or **AI-first**: in VS Code or Antigravity an IDE agent does the first pass and asks the user for missing background, and the user inspects, refines and validates in the workbench. AI-first users are mostly group 1, with the IDE's agent chat beside the workbench, so UI for reviewing agent work (what the agent did, why, what is still unreviewed) is as important as fast binding. See [§ 4.8 of the same design](design/mapping-efficiency-and-tutorial-improvements.md#48-ai-first-workflow-in-vs-code-and-antigravity).
+
 ## Pane Details
 
 ### Left Pane: Source Browser

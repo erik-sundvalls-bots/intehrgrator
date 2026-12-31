@@ -44,6 +44,7 @@ Read [docs/AI_SUGGESTION_FORMAT.md](../../../docs/AI_SUGGESTION_FORMAT.md) for t
    - `get_source_tree`
    - `get_sheets`, `get_product_stack`, `list_optional_rm`, `list_leases`, `list_constraint_warnings`
    Done when you can name the slot ids and source paths you will fill.
+   Then list what the files cannot tell you and ask (see **Ask before guessing**) before mapping those slots.
 5. **Lease** hot slots (`lease_slot`) when another agent may write the same slot. Foreign `map_slot` is 409; `import_suggestions` skips foreign-leased slots. Done when `list_leases` shows your slots (or none, if uncontested).
 6. **Map** — node-by-node is first-class (not a fallback). When a human is watching the GUI, **prefer `map_slot` one Target value slot at a time**: each write pulses the canvas, appends attributed history, and is easy to undo. That transparency is the point of desktop + Open observer.
    - `map_slot` for Click-to-Map-shaped source paths (`slotId` + `path` + `format`)
@@ -56,6 +57,17 @@ Read [docs/AI_SUGGESTION_FORMAT.md](../../../docs/AI_SUGGESTION_FORMAT.md) for t
 9. **`undo`** (`agent` / `user` / `global`) or `get_history` + `restore_at` if the user rejects work. `release_slot` when finished.
 
 HTTP table: [docs/AGENT_WORKFLOW.md](../../../docs/AGENT_WORKFLOW.md). HTTP and MCP names are 1:1.
+
+## Ask before guessing
+
+The user often knows background the files do not: local codes and code systems, units, which Example Instance is authoritative, default context (composer, facility, time), and what an ambiguous source field means. Guessing these costs the user more review time than a question does.
+
+- Read `mapping/BACKGROUND.md` and `mapping/questions.md` first when they exist (in the repository folder of a VS Code file project, or wherever the user keeps the mapping). Do not ask again what is already answered there.
+- After **Inspect**, collect the open points. Map the slots you are sure of meanwhile.
+- Ask **one question at a time**, with your recommended answer and the slot(s) it affects. Use the workbench question format: a `### Questions` heading, the question as `1. …?`, up to four options as indented `- ` sub-bullets, one ending in ` (recommended)`. Accept "don't know": then map your best guess with a low `confidence` and a `note` that says what you assumed.
+- On every `map_slot` that rests on an assumption, pass `confidence` (0–100) and a short `note`. The workbench shows them as review markers.
+- Keep the questions and answers: in a repository, append them to `mapping/questions.md` (question, slots, answer, who answered). Put answers that are general conventions in `mapping/BACKGROUND.md`. In the in-app chat, that question format makes them show in the Notes / Questions box with **Answer** buttons.
+- Do not mark your own work as reviewed. Reviewing is the user's step.
 
 ## Mapping choices
 
