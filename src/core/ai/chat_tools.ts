@@ -29,6 +29,8 @@ export const CALL_AI_TOOL_NAMES = [
   "run_test",
   "list_examples",
   "get_example",
+  "ask_question",
+  "list_questions",
 ] as const;
 
 export type CallAiToolName = typeof CALL_AI_TOOL_NAMES[number];
@@ -41,6 +43,7 @@ const MUTATING = new Set<string>([
   "optional_rm_remove",
   "replace_sheets",
   "set_active_example",
+  "ask_question",
 ]);
 
 /** True for chat tools that change the project (attributed to the AI, revertible). */

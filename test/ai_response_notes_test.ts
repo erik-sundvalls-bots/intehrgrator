@@ -288,10 +288,13 @@ Deno.test("import stores note + raw confidence on the mapped slot", () => {
     new Set(["t/a", "t/b"]),
   );
   assertEquals(next.slots.find((s) => s.slotId === "t/a")?.review, {
+    byAgent: "ai",
     confidence: 35,
     note: "Lossy",
   });
-  assertEquals(next.slots.find((s) => s.slotId === "t/b")?.review, undefined);
+  assertEquals(next.slots.find((s) => s.slotId === "t/b")?.review, {
+    byAgent: "ai",
+  });
 });
 
 Deno.test("import_suggestions call-level note/confidence are defaults only", () => {

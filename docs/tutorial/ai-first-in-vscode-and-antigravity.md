@@ -5,65 +5,95 @@ For people who work in VS Code or Antigravity and have an AI agent with plenty o
 Back to the [tutorial index](../TUTORIAL.md). If you would rather map by hand, start with [Basic mapping](basic-mapping.md).
 
 > [!NOTE]
-> Today the agent edits the canvas of the **desktop app** over MCP. The VS Code extension keeps a mapping as files in your repository, but an agent cannot yet edit the file project open in VS Code. Both are covered below.
+> The agent can edit either an open **desktop app** canvas over MCP, a **VS Code file project** directly through the extension's local Agent API, or a repository folder headlessly via `deno task mcp --project <folder>` / `intEHRgrator --headless --load <folder>`.
 
 ## 1. Install
 
 | You use | Install |
 |---------|---------|
-| Everyone | The desktop app from the [GitHub Releases](https://github.com/regionstockholm/intehrgrator/releases). The agent works through it. On Linux, see the WebKitGTK note in [Desktop and a local IDE](desktop-and-local-ai.md). |
+| Everyone | The desktop app from the [GitHub Releases](https://github.com/regionstockholm/intehrgrator/releases), or run from source with Deno (`deno task mcp --project <folder>`). |
 | VS Code | `intEHRgrator.vsix` from the same release, installed with **Extensions: Install from VSIX…**. Full instructions: [VS Code file projects](../VS_CODE.md). You also need an agent that can use MCP tools, for example GitHub Copilot in agent mode or the [Antigravity extension for VS Code](https://antigravity.google/docs/ide/extensions/vscode/). |
 | Antigravity IDE | Antigravity IDE is built on VS Code, so install the same VSIX the same way. If that fails, please report it as an issue. |
-| Antigravity App or CLI | Nothing extra yet. Use the desktop app. |
+| Antigravity App or CLI | Connect to the desktop app or directly to your repository folder with `deno task mcp --project <folder>`. |
 
-Then add the mapping skill, which tells the agent how to use intEHRgrator and when to ask you:
+Then add the mapping skill, which tells the agent how to use intEHRgrator and how to handle the AI guesswork level and questions log:
 
 ```bash
 npx skills@latest add regionstockholm/intehrgrator --skill intehrgrator-mapping
 ```
 
-It asks which agent to install for. Or copy the folder [`.agents/skills/intehrgrator-mapping`](https://github.com/regionstockholm/intehrgrator/tree/main/.agents/skills/intehrgrator-mapping) into `.agents/skills/` in your workspace, which Antigravity reads ([Antigravity skills](https://antigravity.google/docs/skills/)).
+Or copy the folder [`.agents/skills/intehrgrator-mapping`](https://github.com/regionstockholm/intehrgrator/tree/main/.agents/skills/intehrgrator-mapping) into `.agents/skills/` in your workspace, which Antigravity reads ([Antigravity skills](https://antigravity.google/docs/skills/)).
 
 ## 2. Connect the agent
 
+### File project (recommended for repositories)
+
+Run the project setup flag once on your mapping folder (or unpack an `.intehrgrator` bundle straight into a file project with `--from-bundle`):
+
+```bash
+deno task project:run path/to/intehrgrator.json --setup-ai
+# or convert a desktop bundle into a file project:
+deno run -A scripts/file-project.ts --from-bundle my.intehrgrator ./my-project --setup-ai
+```
+
+This writes:
+
+- `.vscode/mcp.json` (using the `servers` key for VS Code) pointing to `deno task mcp --project <dir>`;
+- `.agents/mcp_config.json` (using the `mcpServers` key for Antigravity) pointing to the same stdio server;
+- `.agents/skills/intehrgrator-mapping/SKILL.md`;
+- `mapping/BACKGROUND.md` for persistent project conventions.
+
+> [!IMPORTANT]
+> Antigravity ignores a workspace `.agents/mcp_config.json` until you *trust the workspace*.
+
+When a file project is open in VS Code, the extension also hosts a loopback Agent API (copy its URL and token with **intEHRgrator: Copy Agent API Connection**).
+
+### Desktop app (watch the live canvas)
+
 1. Start the desktop app and open **AI → Desktop → Local MCP server…**. Click **Copy configuration**.
-2. Paste it into your agent's MCP settings:
-   - VS Code: `.vscode/mcp.json` in your workspace. VS Code names the top-level key `servers`, so rename `mcpServers` to `servers`.
-   - Antigravity: `.agents/mcp_config.json` in your workspace, or `~/.gemini/config/mcp_config.json` for all projects ([Antigravity MCP](https://antigravity.google/docs/mcp/)). Antigravity ignores a workspace `mcp_config.json` until you trust the workspace.
-3. Ask the agent: *"Use the intehrgrator MCP server and tell me what is loaded."* It should answer from `get_snapshot`. Keep the desktop window open: that is the canvas the agent changes.
+2. Paste it into `.vscode/mcp.json` (rename `mcpServers` to `servers`) or `.agents/mcp_config.json` (or `~/.gemini/config/mcp_config.json` for all projects).
+3. Ask the agent: *"Use the intehrgrator MCP server and tell me what is loaded."* It should answer from `get_snapshot`.
 
 More detail, including tokens and headless mode: [Desktop and a local IDE](desktop-and-local-ai.md).
 
-## 3. Ask for a first pass
+## 3. Choose the AI guesswork level and ask for a first pass
 
-Load your source and target in the desktop app, or practise on an Example Set such as *Medication order data from Cytodos and TC via Karda (JSON → openEHR FLAT) — unmapped*. Then give the agent something like:
+Open the **AI** menu and pick **AI guesswork level**:
+
+- *Autonomous (default):* maximizes automation and minimizes upfront interruptions. The agent maps every plausible target slot with explicit `confidence` (0–100) and risk-focused notes, logging non-blocking ambiguities in the **Questions** tab with a proposed default.
+- **Balanced:** maps clear and moderate matches while logging genuine clinical or structural ambiguity.
+- **Cautious:** only maps high-confidence exact or near-exact matches, deferring uncertain slots to the **Questions** tab.
+
+Then prompt the agent:
 
 ```text
 Map the loaded target from the loaded source with intEHRgrator.
-Map one slot at a time with map_slot. Give a confidence and a note
-whenever you are not sure. Ask me before guessing local codes, units,
-defaults or what a source field means: one question at a time, with
-your recommended answer. Run the tests when you are done.
+Check get_snapshot for aiGuessworkLevel, read mapping/BACKGROUND.md,
+and map one slot at a time with map_slot. Include confidence (0-100)
+and a risk-focused note whenever uncertain. Log ambiguities with
+ask_question and proposedDefault. Run the tests when you are done.
 ```
 
 Click **Open viewer window** to watch the agent's edits arrive, each with its name and colour.
 
 ## 4. Answer the agent's questions
 
-Expect questions such as *which code system is `ordType`?*, *should a missing dose unit be mg?* or *who is the composer?*.
+Open the **Questions (? N)** tab in the lower Mapping Editors pane. Each logged question shows its linked slot, context, options, and proposed default:
 
-- Answer one at a time. "I don't know" is a fine answer: the agent then guesses, and marks the guess for review.
-- Ask the agent to keep the questions and answers in `mapping/questions.md` in your repository, and general rules (for example "composer is always the signing clinician") in `mapping/BACKGROUND.md`. The skill tells the agent to read both first next time, so you are not asked again.
+- Click **Answer** to reply (or use the suggested option / dismiss). Answers are saved in `mapping/questions.json` alongside the mapping so the next agent session or colleague sees them immediately.
+- Tick **Save as project convention** on general rules (for example *"composer is always the signing clinician"*). They are appended to `mapping/BACKGROUND.md` so future sessions read them first and stop asking again.
 
-## 5. Inspect and refine
+## 5. Review and sign off
 
-- Blocks the agent was unsure of have a dashed outline and an `NN%` badge, with its note as a comment. When you agree, right-click → **Mark as reviewed**. Editing the block also counts as reviewed.
+Every slot written by an AI agent starts **unreviewed** — even high-confidence writes without a note show a subtle **`✦ AI`** pill, while noted or `< 80%` confidence writes show the dashed outline, comment, and **`NN%`** badge. Agents cannot mark their own work reviewed; only a human signs off.
+
+- Click `✦ Review: done / total` in the progress strip to start a *Review run* (prioritizing failing examples, then mandatory slots, then lowest confidence).
+- Use **`A`** to accept (marks reviewed by human) and advance, or **`R`** to reject/revert and advance. Any subsequent agent edit reopens the slot as unreviewed.
 - Large templates: in Treemap Overview, the **✦ AI Draft** filter lists the agent's drafts and **⚠ Mandatory Missing** what is still empty ([Treemap](treemap.md)).
-- **History** shows who changed what, and lets you go back to before an agent edit. Or ask the agent to redo a part.
-- Fix things yourself with click-to-map, [value-set hints](value-set-hints.md) and [Sheets and decision tables](sheets-and-decision-tables.md), or tell the agent what is wrong.
+- **History** shows who changed what and lets you go back to before an agent edit.
 
-## 6. Validate and keep the result
+## 6. Validate and commit
 
-1. Read the Conversion Test Run for **every** Example Instance, not only the active one ([Tests and export](tests-and-export.md)). Add examples for edge cases you know of, and ask the agent to fix what fails.
-2. **Export to file (.intehrgrator)…** saves an `.intehrgrator` file you can commit. To keep the mapping as a VS Code file project instead (diffable files, `project:run --check` in CI), run **intEHRgrator: Create File Project** with the same target, Source Schema and examples. There is no automatic import of an exported project into a file project yet.
-3. Commit `mapping/questions.md` and `mapping/BACKGROUND.md` with the mapping, so a reviewer can see why it looks the way it does.
+1. Read the Conversion Test Run for **every** Example Instance, not only the active one ([Tests and export](tests-and-export.md)).
+2. Check `output/status.json`: its `reviewSummary` reports `totalAiMapped`, `humanReviewed`, `unreviewed`, and `lowConfidenceUnreviewed` for pull-request review and CI.
+3. Run `deno task project:run path/to/intehrgrator.json --check` and commit `mapping/mapping.blockly.json`, `mapping/questions.json`, `mapping/BACKGROUND.md`, and `output/`.

@@ -16,6 +16,7 @@
     "onCommand:intehrgrator.openWorkbench",
     "onCommand:intehrgrator.openFileProject",
     "onCommand:intehrgrator.createFileProject",
+    "onCommand:intehrgrator.copyAgentConnection",
     "onWebviewPanel:intehrgrator.workbench",
     "onCustomEditor:intehrgrator.fileProject"
   ],
@@ -29,6 +30,10 @@
       {
         "command": "intehrgrator.createFileProject",
         "title": "intEHRgrator: Create File Project"
+      },
+      {
+        "command": "intehrgrator.copyAgentConnection",
+        "title": "intEHRgrator: Copy Agent API Connection"
       },
       {
         "command": "intehrgrator.openWorkbench",

@@ -1,4 +1,5 @@
-import type { ImportSuggestionsReport, ProjectBundle, TestResult } from "../types/mod.ts";
+import type { AiGuessworkLevel, ImportSuggestionsReport, ProjectBundle, TestResult } from "../types/mod.ts";
+import type { AiReviewSummary } from "../core/ai/review_summary.ts";
 import type { SlotLease } from "./leases.ts";
 import type { ProductStackRow } from "./inspect.ts";
 
@@ -28,6 +29,12 @@ export interface AgentSnapshot {
   exampleCount?: number;
   activeExample?: string | null;
   constraintWarningCount?: number;
+  /** End-user policy controlling how aggressively AI maps before asking questions (default `autonomous`). */
+  aiGuessworkLevel?: AiGuessworkLevel;
+  /** Number of open AI->Human questions in the project questions log. */
+  openQuestions?: number;
+  /** Human-only AI review summary counts. */
+  reviewSummary?: AiReviewSummary;
 }
 
 export interface HumanWinsNotice {

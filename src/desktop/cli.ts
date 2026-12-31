@@ -34,8 +34,10 @@ Options:
                       Ignored when Deno desktop sets DENO_SERVE_ADDRESS
   --bind <addr>       Listen address (default: INTEHR_BIND, or 127.0.0.1).
                       Non-loopback requires --token or INTEHR_AGENT_TOKEN
-  --load <file>       Load a Project Bundle zip (.intehrgrator) or JSON at
-                      start (or INTEHR_LOAD)
+  --load <path>       Load a Project Bundle (.intehrgrator / JSON), an
+                      intehrgrator.json manifest, or a file-project folder
+                      at start (or INTEHR_LOAD). File-project mutations write
+                      back to disk.
   --token <secret>    Agent API shared secret (or INTEHR_AGENT_TOKEN)
   --mcp               Speak MCP on stdin/stdout and proxy tools to
                       INTEHR_AGENT_URL. Does not open a workbench window.

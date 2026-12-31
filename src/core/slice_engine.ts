@@ -268,7 +268,8 @@ function readAiReviewFromJson(
     }
     const confidence = typeof r.confidence === "number" ? r.confidence : undefined;
     const note = typeof r.note === "string" && r.note.trim() ? r.note.trim() : undefined;
-    if (confidence === undefined && !note) return { active: false };
+    const byAgent = typeof r.byAgent === "string" && r.byAgent.trim() ? r.byAgent.trim() : undefined;
+    if (confidence === undefined && !note && !byAgent) return { active: false };
     return { active: true, confidence, note };
   } catch {
     return { active: false };

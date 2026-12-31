@@ -13,7 +13,8 @@ import {
   type ChatStreamDelta,
 } from "./credentials.ts";
 import { isCallAiToolName, isMutatingCallAiTool, mappingAgentOpenAiTools } from "./chat_tools.ts";
-import type { ImportSuggestionsReport } from "../../types/mod.ts";
+import type { AiGuessworkLevel, ImportSuggestionsReport } from "../../types/mod.ts";
+import { aiGuessworkGuidance } from "./questions.ts";
 import { addUsage, effectiveCost, emptyUsageTotals, estimateTokens, type ModelRate, type TokenUsage, totalTokens, type UsageTotals } from "./token_usage.ts";
 import type { AgentClient } from "../../agent/client.ts";
 
@@ -95,6 +96,8 @@ export interface RunMappingAgentOptions {
   onEvent?: (event: MappingAgentEvent) => void;
   /** Per-request timeout in ms (each step gets its own; Stop is `signal`). Default 180 s. */
   stepTimeoutMs?: number;
+  /** End-user policy controlling how aggressively AI maps before asking questions (default `autonomous`). */
+  aiGuessworkLevel?: AiGuessworkLevel;
 }
 
 export const DEFAULT_STEP_TIMEOUT_MS = 180_000;
@@ -267,7 +270,10 @@ export async function runMappingAgent(options: RunMappingAgentOptions): Promise<
   const tools = mappingAgentOpenAiTools();
   const history = options.history ?? [];
   const messages: ChatMessage[] = [
-    { role: "system", content: withSystemPrefix(MAPPING_TOOLS_SYSTEM, options.systemPrefix) },
+    {
+      role: "system",
+      content: `${withSystemPrefix(MAPPING_TOOLS_SYSTEM, options.systemPrefix)}\n\n${aiGuessworkGuidance(options.aiGuessworkLevel)}`,
+    },
     ...history,
     {
       role: "user",

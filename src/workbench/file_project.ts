@@ -19,6 +19,7 @@ import {
   preferredInstanceEncoding,
 } from "../core/output/instance_encoding.ts";
 import { validateModel } from "../core/mapping_model/mod.ts";
+import { computeAiReviewSummary } from "../core/ai/review_summary.ts";
 import { WorkbenchController } from "./controller.ts";
 import {
   adoptBlocklyState,
@@ -312,6 +313,14 @@ export async function loadFileProject(
       metadata.target?.idLanguage,
     );
     const bundle = controller.exportDocumentSnapshot();
+    const questionsPath = questionsPathForMapping(manifest.mapping);
+    try {
+      const qText = await files.readText(questionsPath);
+      const parsed = JSON.parse(qText);
+      if (Array.isArray(parsed)) bundle.questions = parsed;
+    } catch {
+      // Optional file: ignore missing questions.json.
+    }
     bundle.examples = examples;
     bundle.activeExampleId = examples[0]?.id ?? null;
     // Session ids, timestamps and history do not belong in the mapping file.
@@ -554,6 +563,7 @@ export function generateProjectArtifacts(
       ? { targetWarnings: project.targetWarnings }
       : {}),
     mappingIssues: validateModel(model, bundle.target?.skeleton ?? []),
+    reviewSummary: computeAiReviewSummary(model.slots),
     examples: {},
   };
   try {
@@ -716,3 +726,38 @@ export async function writeProjectArtifacts(
   }
   return artifacts;
 }
+
+/** Relative path for the project's structured AI questions log beside the mapping file. */
+export function questionsPathForMapping(mappingPath: string): string {
+  const normalized = mappingPath.replaceAll("\\", "/").replace(/^\.\//, "");
+  const slash = normalized.lastIndexOf("/");
+  return slash === -1 ? "questions.json" : `${normalized.slice(0, slash)}/questions.json`;
+}
+
+/** Relative path for the project's human-readable conventions doc beside the mapping file. */
+export function backgroundPathForMapping(mappingPath: string): string {
+  const normalized = mappingPath.replaceAll("\\", "/").replace(/^\.\//, "");
+  const slash = normalized.lastIndexOf("/");
+  return slash === -1 ? "BACKGROUND.md" : `${normalized.slice(0, slash)}/BACKGROUND.md`;
+}
+
+/** Canonical JSON serialization for `mapping/questions.json`. */
+export function projectQuestionsJson(questions: readonly unknown[]): string {
+  return `${JSON.stringify(questions, null, 2)}\n`;
+}
+
+/** Append a convention line under `## Conventions` in `BACKGROUND.md` (creating the header if missing). */
+export function appendBackgroundConvention(existing: string, conventionLine: string): string {
+  const line = conventionLine.trim();
+  if (!line) return existing;
+  if (existing.includes(line)) return existing;
+  const trimmed = existing.trimEnd();
+  if (!trimmed) {
+    return `# Project Mapping Background & Conventions\n\n## Conventions\n\n${line}\n`;
+  }
+  if (!/^##\s+Conventions\b/m.test(trimmed)) {
+    return `${trimmed}\n\n## Conventions\n\n${line}\n`;
+  }
+  return `${trimmed}\n${line}\n`;
+}
+

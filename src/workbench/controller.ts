@@ -17,7 +17,9 @@ import type {
   OutputValidation,
   FileLanguageSettings,
   ProjectBundle,
+  ProjectQuestion,
   ProjectSettings,
+  AiGuessworkLevel,
   SchemaIssue,
   SchemaTreeNode,
   SkeletonNode,
@@ -25,6 +27,14 @@ import type {
   TargetFormatId,
   TestResult,
 } from "../types/mod.ts";
+import {
+  answerProjectQuestion,
+  createProjectQuestion,
+  DEFAULT_AI_GUESSWORK_LEVEL,
+  normalizeAiGuessworkLevel,
+  type CreateQuestionInput,
+} from "../core/ai/questions.ts";
+import { markReviewHumanAccepted } from "../core/ai/review_summary.ts";
 import { textSubtype } from "../core/openehr/coded_text.ts";
 import { pruneHintSettings } from "../core/hints/value_set_hint.ts";
 import {
@@ -235,6 +245,7 @@ export class WorkbenchController {
   private specText = "";
   private handlebarsTemplate = "";
   private sheets: SheetDocument[] = [];
+  private questions: ProjectQuestion[] = [];
   private generatedCode = "";
   private testResult: TestResult | null = null;
   private exampleTestResults = new Map<string, TestResult>();
@@ -453,6 +464,8 @@ export class WorkbenchController {
       blocklyReloadToken: this.blocklyReloadToken,
       handlebarsTemplate: this.handlebarsTemplate,
       sheets: this.getSheetsClonedCached(),
+      questions: this.questions,
+      aiGuessworkLevel: normalizeAiGuessworkLevel(this.settings.aiGuessworkLevel),
       generatedCode: this.generatedCode,
       testResult: this.testResult,
       outputValidations: Object.fromEntries(this.outputValidations),
@@ -1497,6 +1510,50 @@ export class WorkbenchController {
     this.notifyChange();
   }
 
+  getAiGuessworkLevel(): AiGuessworkLevel {
+    return normalizeAiGuessworkLevel(this.settings.aiGuessworkLevel ?? DEFAULT_AI_GUESSWORK_LEVEL);
+  }
+
+  setAiGuessworkLevel(level: AiGuessworkLevel): AiGuessworkLevel {
+    const normalized = normalizeAiGuessworkLevel(level);
+    this.settings = { ...this.settings, aiGuessworkLevel: normalized };
+    this.markDirty();
+    return normalized;
+  }
+
+  getQuestions(): ProjectQuestion[] {
+    return structuredClone(this.questions);
+  }
+
+  addQuestion(input: CreateQuestionInput): ProjectQuestion {
+    const created = createProjectQuestion(input);
+    this.questions = [...this.questions, created];
+    this.markDirty();
+    return structuredClone(created);
+  }
+
+  answerQuestion(
+    id: string,
+    answer: string,
+    options?: { persistAsConvention?: boolean; status?: "answered" | "dismissed" },
+  ): ProjectQuestion {
+    const { questions, updated } = answerProjectQuestion(this.questions, id, answer, options);
+    this.questions = questions;
+    this.markDirty();
+    return structuredClone(updated);
+  }
+
+  markSlotReviewedByHuman(slotId: string): void {
+    const found = this.model.slots.find((s) => s.slotId === slotId);
+    if (!found) return;
+    const review = markReviewHumanAccepted(found.review);
+    this.model = {
+      ...this.model,
+      slots: this.model.slots.map((s) => s.slotId === slotId ? { ...s, review } : s),
+    };
+    this.markDirty();
+  }
+
   private async yieldUi(): Promise<void> {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
   }
@@ -2005,6 +2062,7 @@ export class WorkbenchController {
       ? (slotId ?? this.listeningSlotId ?? undefined)
       : slotId;
     return buildPrompt({
+      aiGuessworkLevel: this.getAiGuessworkLevel(),
       scope,
       slotId: resolvedSlotId,
       targetId: this.templateId,
@@ -2783,6 +2841,7 @@ export class WorkbenchController {
     this.specText = "";
     this.handlebarsTemplate = "";
     this.sheets = [];
+    this.questions = [];
     this.generatedCode = "";
     this.testResult = null;
     this.outputValidations.clear();
@@ -2951,6 +3010,7 @@ export class WorkbenchController {
         handlebarsTemplate: this.handlebarsTemplate,
         sheets: cloneSheets(this.sheets),
       },
+      ...(this.questions.length ? { questions: structuredClone(this.questions) } : {}),
       settings: pruneHintSettings(this.skeleton, this.model, this.settings),
       urlHistory: this.captureUrlHistory(),
     };
@@ -2981,6 +3041,7 @@ export class WorkbenchController {
     this.blocklyState = migrateForEachSourceState(bundle.mapping.blocklyState);
     this.handlebarsTemplate = "";
     this.sheets = normalizeSheets(bundle.mapping.sheets ?? []);
+    this.questions = Array.isArray(bundle.questions) ? structuredClone(bundle.questions) : [];
     this.templateFilename = "";
     this.templateContent = "";
     this.templateId = "";

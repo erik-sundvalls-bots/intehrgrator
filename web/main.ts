@@ -44,6 +44,12 @@ import {
   type SlotInspectorController,
   type SlotInspectorData,
 } from "../src/ui/slot_inspector.ts";
+import {
+  mountQuestionsPanel,
+  type QuestionsPanelController,
+} from "../src/ui/questions_panel.ts";
+import { computeAiReviewSummary } from "../src/core/ai/review_summary.ts";
+import { countOpenQuestions, normalizeAiGuessworkLevel } from "../src/core/ai/questions.ts";
 import { scoreLexicalCandidates } from "../src/treemap/lexical_match.ts";
 import type { TreeHighlightState } from "../src/workbench/tree_views.ts";
 import type { BlockSvg } from "blockly/core";
@@ -473,6 +479,8 @@ const hintsTab = document.getElementById("tab-hints") as HTMLButtonElement;
 const hintsHost = document.getElementById("hints-host")!;
 const slotInspectorTab = document.getElementById("tab-slot-inspector") as HTMLButtonElement | null;
 const slotInspectorPanel = document.getElementById("slot-inspector-panel") as HTMLElement | null;
+const questionsTab = document.getElementById("tab-questions") as HTMLButtonElement | null;
+const questionsPanelEl = document.getElementById("questions-panel") as HTMLElement | null;
 const sourceUnusedOnlyBtn = document.getElementById("btn-source-unused-only") as HTMLButtonElement | null;
 const targetUnmappedOnlyBtn = document.getElementById("btn-target-unmapped-only") as HTMLButtonElement | null;
 const ADVANCE_AFTER_MAP_KEY = "intehrgrator.advanceAfterMap.v1";
@@ -482,10 +490,12 @@ let targetUnmappedOnly = false;
 let recentSourcePaths: string[] = [];
 let copiedSlotMapping: { expression: string; sourcePath?: string; rmType: string } | null = null;
 let mappingRunActive = false;
+let reviewRunActive = false;
 let mappingRunScope: "unmapped-mandatory" | "unmapped-all" = "unmapped-mandatory";
-let activeTextView: "mapping-json" | "sheets" | "hints" | "inspector" = "mapping-json";
+let activeTextView: "mapping-json" | "sheets" | "hints" | "inspector" | "questions" = "mapping-json";
 let commandPalette: CommandPaletteController | null = null;
 let slotInspector: SlotInspectorController | null = null;
+let questionsPanel: QuestionsPanelController | null = null;
 let lastInspectedSlotId: string | null = null;
 let lastSchemaTreeKey = "";
 let lastTargetTreeKey = "";
@@ -1276,32 +1286,37 @@ function flashSheetsChrome(): void {
   globalThis.setTimeout(() => tab.classList.remove("sheets-flash"), 4000);
 }
 
-function showTextView(view: "mapping-json" | "sheets" | "hints" | "inspector"): void {
+function showTextView(view: "mapping-json" | "sheets" | "hints" | "inspector" | "questions"): void {
   activeTextView = view;
   const showSheets = view === "sheets";
   const showHints = view === "hints";
   const showInspector = view === "inspector";
-  mappingJsonHost.hidden = showSheets || showHints || showInspector;
-  if (specEditorWrap) specEditorWrap.hidden = showSheets || showHints || showInspector;
+  const showQuestions = view === "questions";
+  mappingJsonHost.hidden = showSheets || showHints || showInspector || showQuestions;
+  if (specEditorWrap) specEditorWrap.hidden = showSheets || showHints || showInspector || showQuestions;
   sheetsHost.hidden = !showSheets;
   if (hintsHost) hintsHost.hidden = !showHints;
   if (slotInspectorPanel) slotInspectorPanel.hidden = !showInspector;
-  specBulkBar.hidden = showSheets || showHints || showInspector;
+  if (questionsPanelEl) questionsPanelEl.hidden = !showQuestions;
+  specBulkBar.hidden = showSheets || showHints || showInspector || showQuestions;
   if (sheetsActions) sheetsActions.hidden = !showSheets;
   mappingJsonTab.classList.toggle("active", view === "mapping-json");
   sheetsTab?.classList.toggle("active", showSheets);
   hintsTab?.classList.toggle("active", showHints);
   slotInspectorTab?.classList.toggle("active", showInspector);
-  if (uploadSpecBtn) uploadSpecBtn.hidden = showSheets || showHints || showInspector;
+  questionsTab?.classList.toggle("active", showQuestions);
+  if (uploadSpecBtn) uploadSpecBtn.hidden = showSheets || showHints || showInspector || showQuestions;
   if (showSheets) sheetsPanel?.refresh();
   if (showHints) hintsPanel?.refresh();
   if (showInspector) slotInspector?.refresh();
+  if (showQuestions) questionsPanel?.refresh();
 }
 
 mappingJsonTab.addEventListener("click", () => showTextView("mapping-json"));
 sheetsTab?.addEventListener("click", () => showTextView("sheets"));
 hintsTab?.addEventListener("click", () => showTextView("hints"));
 slotInspectorTab?.addEventListener("click", () => showTextView("inspector"));
+questionsTab?.addEventListener("click", () => showTextView("questions"));
 
 function blockForHintSlot(slotId: string): Blockly.Block | null {
   const matches = workspace.getAllBlocks(false).filter((block) => {
@@ -7457,6 +7472,7 @@ async function runAiChatTurnInner(request: AiChatTurnRequest): Promise<AiChatTur
       prompt: request.prompt,
       history: request.history,
       systemPrefix: controller.buildAiSystemPrefix("api"),
+      aiGuessworkLevel: controller.getAiGuessworkLevel(),
       proxyUrl,
       signal: request.signal,
       onEvent: request.onEvent,
@@ -9086,8 +9102,25 @@ function refreshProgressStripAndRunBar(
         chipErrs.hidden = errCount === 0;
         chipErrs.textContent = formatMessage(chrome.progressErrorsChip, { n: errCount });
       }
+      const chipReview = document.getElementById("chip-review-run");
+      if (chipReview) {
+        const rev = computeAiReviewSummary(s.model.slots);
+        chipReview.hidden = rev.totalAiMapped === 0;
+        chipReview.classList.toggle("active", reviewRunActive);
+        chipReview.textContent = formatMessage(chrome.reviewChip, {
+          done: rev.humanReviewed,
+          total: rev.totalAiMapped,
+        });
+      }
     }
   }
+  const qCountEl = document.getElementById("questions-count");
+  if (qCountEl) qCountEl.textContent = String(countOpenQuestions(s.questions));
+  const guessworkSel = document.getElementById("ai-guesswork-level") as HTMLSelectElement | null;
+  if (guessworkSel && guessworkSel.value !== s.aiGuessworkLevel) {
+    guessworkSel.value = s.aiGuessworkLevel;
+  }
+  if (activeTextView === "questions") questionsPanel?.refresh();
 
   if (runBtn) {
     runBtn.hidden = s.skeleton.length === 0;
@@ -9556,7 +9589,55 @@ function initWave2Ui(): void {
     });
   }
 
-  // Global Wave 2 keyboard shortcuts
+  // Wave 3: Questions (? N) panel
+  if (questionsPanelEl) {
+    questionsPanel = mountQuestionsPanel(questionsPanelEl, {
+      getQuestions: () => controller.getQuestions(),
+      onAnswer: (id, answer, opts) => {
+        controller.answerQuestion(id, answer, opts);
+        refreshProgressStripAndRunBar(controller.getState(), countActiveHints(currentActiveHintsCache));
+      },
+      onJumpToSlot: (slotId) => navigateToSlot(slotId, { armIfUnmapped: true }),
+    });
+  }
+
+  // Wave 3: AI guesswork level selector (default: autonomous)
+  const guessworkSel = document.getElementById("ai-guesswork-level") as HTMLSelectElement | null;
+  if (guessworkSel) {
+    guessworkSel.value = controller.getAiGuessworkLevel();
+    guessworkSel.addEventListener("change", () => {
+      controller.setAiGuessworkLevel(normalizeAiGuessworkLevel(guessworkSel.value));
+    });
+  }
+
+  // Wave 3: Review run chip (failing -> mandatory -> lowest confidence)
+  const stepReviewRun = (delta: 1 | -1 = 1) => {
+    const s = controller.getState();
+    const queue = collectNavigableSlots({
+      skeleton: s.skeleton,
+      model: s.model,
+      filter: "ai-unreviewed",
+      order: "confidence-asc",
+      failingSlotIds: currentErrorSlotIds,
+      errorSlotIds: currentErrorSlotIds,
+      hintSlotIds: currentHintSlotIds,
+    });
+    if (!queue.length) {
+      reviewRunActive = false;
+      controller.setStatusMessage(uiChrome().reviewRunDone);
+      refreshProgressStripAndRunBar(controller.getState(), countActiveHints(currentActiveHintsCache));
+      return;
+    }
+    const next = stepNavigableSlot(queue, activeSlotIdForInspector(), delta);
+    if (next) navigateToSlot(next.slotId);
+  };
+  document.getElementById("chip-review-run")?.addEventListener("click", () => {
+    reviewRunActive = !reviewRunActive;
+    if (reviewRunActive) stepReviewRun(1);
+    refreshProgressStripAndRunBar(controller.getState(), countActiveHints(currentActiveHintsCache));
+  });
+
+  // Global Wave 2 / Wave 3 keyboard shortcuts
   document.addEventListener("keydown", (ev) => {
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
       ev.preventDefault();
@@ -9577,6 +9658,48 @@ function initWave2Ui(): void {
     );
     if (isEditing || ev.ctrlKey || ev.metaKey || ev.altKey) return;
 
+    if (reviewRunActive && (ev.key === "a" || ev.key === "A" || ev.key === "r" || ev.key === "R")) {
+      const slotId = activeSlotIdForInspector();
+      if (slotId) {
+        ev.preventDefault();
+        const doc = getCanonicalBlocklyState() as BlocklyWorkspaceJson;
+        let bestNode: { id: string; slotId?: string } | undefined;
+        for (const n of indexDocument(doc).nodes.values()) {
+          if (n.slotId === slotId || Boolean(n.slotId && slotId.startsWith(`${n.slotId}/`))) {
+            if (!bestNode || (n.slotId?.length ?? 0) > (bestNode.slotId?.length ?? 0)) {
+              bestNode = n;
+            }
+          }
+        }
+        if (bestNode) {
+          const isAccept = ev.key === "a" || ev.key === "A";
+          const nextDoc = isAccept
+            ? acceptAiSuggestion(doc, bestNode.id)
+            : rejectAiSuggestion(doc, bestNode.id);
+          if (isAccept) controller.markSlotReviewedByHuman(slotId);
+          updateCanonicalStateAndSync(nextDoc, {
+            summary: `${isAccept ? "Accept" : "Reject"} AI on ${slotId}`,
+          });
+          if (editorMode === "full-blockly" && workspace) {
+            runWithoutBlocklyEvents(() => {
+              workspace.clear();
+              Blockly.serialization.workspaces.load(
+                nextDoc as Record<string, unknown>,
+                workspace,
+              );
+              refreshAiReviewMarkers(workspace);
+            });
+          }
+          stepReviewRun(1);
+          refreshProgressStripAndRunBar(
+            controller.getState(),
+            countActiveHints(currentActiveHintsCache),
+          );
+        }
+        return;
+      }
+    }
+
     if (ev.key === "?") {
       ev.preventDefault();
       shortcutsDialog?.showModal();
@@ -9594,8 +9717,9 @@ function initWave2Ui(): void {
     } else if (ev.key === "Tab" && mappingRunActive && !treemapPopover?.isOpen()) {
       ev.preventDefault();
       stepNavFilter(mappingRunScope, ev.shiftKey ? -1 : 1);
-    } else if (ev.key === "Escape" && mappingRunActive && !controller.getState().listeningSlotId && !treemapPopover?.isOpen()) {
+    } else if (ev.key === "Escape" && (mappingRunActive || reviewRunActive) && !controller.getState().listeningSlotId && !treemapPopover?.isOpen()) {
       mappingRunActive = false;
+      reviewRunActive = false;
       refreshProgressStripAndRunBar(controller.getState(), countActiveHints(currentActiveHintsCache));
     }
   });

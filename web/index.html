@@ -55,6 +55,15 @@
           <span class="split-btn-menu-icon" aria-hidden="true">💬</span>
           <span data-i18n="menuAiLanguages">Languages…</span>
         </button>
+        <label class="split-btn-menu-item split-btn-menu-item--icon split-btn-menu-check" data-i18n-title="aiGuessworkTitle" title="How much inference AI may apply before asking upfront questions">
+          <span class="split-btn-menu-icon" aria-hidden="true">✦</span>
+          <span data-i18n="aiGuessworkLabel">AI guesswork</span>
+          <select id="ai-guesswork-level" class="ai-guesswork-select" aria-label="AI guesswork level">
+            <option value="autonomous" selected data-i18n="aiGuessworkAutonomous">Autonomous (default)</option>
+            <option value="balanced" data-i18n="aiGuessworkBalanced">Balanced</option>
+            <option value="cautious" data-i18n="aiGuessworkCautious">Cautious</option>
+          </select>
+        </label>
         <button id="btn-import-ai" class="split-btn-menu-item split-btn-menu-item--icon" type="button" role="menuitem">
           <span class="material-symbols-outlined split-btn-menu-icon" aria-hidden="true">content_paste</span>
           <span data-i18n="importAi">Import AI suggestions</span>
@@ -347,6 +356,7 @@
             <button type="button" id="chip-jump-mandatory" class="progress-jump-chip progress-jump-chip--warn" hidden>⚠ 0 mandatory ▸</button>
             <button type="button" id="chip-jump-hints" class="progress-jump-chip progress-jump-chip--hint" hidden>💡 0 hints ▸</button>
             <button type="button" id="chip-jump-errors" class="progress-jump-chip progress-jump-chip--err" hidden>✕ 0 errors ▸</button>
+            <button type="button" id="chip-review-run" class="progress-jump-chip progress-jump-chip--ai" hidden title="Start Review run (failing → mandatory → lowest confidence)">✦ Review: 0 / 0</button>
             <span class="mapping-run-spacer"></span>
             <button type="button" id="btn-open-command-palette" class="progress-jump-chip" title="Command palette (Ctrl+K / Cmd+K)">⌘K</button>
             <button type="button" id="btn-open-shortcuts" class="progress-jump-chip" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
@@ -448,6 +458,7 @@
               <button id="tab-sheets" class="mapping-editor-tab" type="button">Tables & Sheets</button>
               <button id="tab-hints" class="mapping-editor-tab" type="button"><span data-i18n="hints">Hints</span> <span class="hints-count-chip" aria-hidden="true">💡 <span id="hints-count">0</span></span></button>
               <button id="tab-slot-inspector" class="mapping-editor-tab" type="button" data-i18n="tabSlotInspector">Inspector</button>
+              <button id="tab-questions" class="mapping-editor-tab" type="button"><span data-i18n="tabQuestions">Questions</span> <span class="hints-count-chip" aria-hidden="true">? <span id="questions-count">0</span></span></button>
             </div>
             <button
               id="btn-upload-spec"
@@ -543,6 +554,7 @@
           <div id="sheets-host" class="sheets-host" hidden></div>
           <div id="hints-host" class="hints-host" hidden></div>
           <div id="slot-inspector-panel" class="slot-inspector-panel" hidden></div>
+          <div id="questions-panel" class="questions-panel" hidden></div>
         </div>
       </div>
     </section>

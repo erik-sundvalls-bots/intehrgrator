@@ -22,6 +22,7 @@ export const AI_MARK_REVIEWED_MENU_ID = "intehrgrator_ai_mark_reviewed";
 const BADGE_CLASS = "ai-review-badge";
 const MARKER_CLASSES = [
   "ai-review-marker",
+  "ai-review-subtle",
   "ai-review--low",
   "ai-review--medium",
   "ai-review--high",
@@ -47,28 +48,43 @@ export function readAiReview(block: Block): MappingSlotReview | undefined {
   const note = typeof r.note === "string" && r.note.trim()
     ? r.note.trim()
     : undefined;
-  if (confidence === undefined && !note) return undefined;
+  const byAgent = typeof r.byAgent === "string" && r.byAgent.trim()
+    ? r.byAgent.trim()
+    : undefined;
+  if (confidence === undefined && !note && !byAgent) return undefined;
   const outcome = r.outcome === "reviewed" || r.outcome === "edited"
     ? r.outcome as AiReviewOutcome
     : undefined;
+  const reviewedBy = r.reviewedBy === "human" ? "human" as const : undefined;
   return {
+    ...(byAgent ? { byAgent } : {}),
     ...(confidence !== undefined ? { confidence } : {}),
     ...(note ? { note } : {}),
     ...(outcome ? { outcome } : {}),
+    ...(outcome && reviewedBy ? { reviewedBy } : {}),
     ...(outcome && typeof r.outcomeAt === "string"
       ? { outcomeAt: r.outcomeAt }
       : {}),
   };
 }
 
-/** The canvas marker is shown for an unreviewed note or a confidence below the medium band. */
-export function isAiReviewActive(
+/** True when a review marker should render with the prominent dashed outline + comment + % badge. */
+export function isAiReviewProminent(
   review: MappingSlotReview | undefined,
 ): boolean {
   if (!review || review.outcome) return false;
   if (review.note) return true;
   return review.confidence !== undefined &&
     confidenceBand(review.confidence) !== "high";
+}
+
+/** The canvas marker is active for any unreviewed note, low/medium confidence, or agent-written block. */
+export function isAiReviewActive(
+  review: MappingSlotReview | undefined,
+): boolean {
+  if (!review || review.outcome) return false;
+  if (review.byAgent) return true;
+  return isAiReviewProminent(review);
 }
 
 export interface AiReviewLabels {
@@ -113,6 +129,7 @@ function setOutcome(block: Block, outcome: AiReviewOutcome): void {
   writeAiReview(block, {
     ...review,
     outcome,
+    ...(outcome === "reviewed" ? { reviewedBy: "human" as const } : {}),
     outcomeAt: new Date().toISOString(),
   });
 }
@@ -124,6 +141,7 @@ export function renderAiReviewMarker(
 ): void {
   const review = readAiReview(block);
   const active = isAiReviewActive(review);
+  const prominent = isAiReviewProminent(review);
   const ownComment = (r: MappingSlotReview | undefined) =>
     r ? commentText(r) : null;
   const current = block.getCommentText?.() ?? null;
@@ -133,7 +151,7 @@ export function renderAiReviewMarker(
         ownComment(previous ? { ...previous, outcome: undefined } : undefined));
   Blockly.Events.disable();
   try {
-    if (active) {
+    if (prominent) {
       if (current === null || ours) block.setCommentText(commentText(review!));
     } else if (ours) {
       block.setCommentText(null);
@@ -146,12 +164,35 @@ export function renderAiReviewMarker(
   svg.classList.remove(...MARKER_CLASSES);
   svg.querySelector(`:scope > .${BADGE_CLASS}`)?.remove();
   if (!active) return;
+  const ns = "http://www.w3.org/2000/svg";
+  if (!prominent) {
+    svg.classList.add("ai-review-subtle");
+    const g = document.createElementNS(ns, "g");
+    g.setAttribute("class", `${BADGE_CLASS} ${BADGE_CLASS}--subtle`);
+    g.setAttribute("transform", "translate(-6,-11)");
+    const text = "✦ AI";
+    const rect = document.createElementNS(ns, "rect");
+    rect.setAttribute("width", String(10 + text.length * 5.6));
+    rect.setAttribute("height", "14");
+    rect.setAttribute("rx", "7");
+    const label = document.createElementNS(ns, "text");
+    label.setAttribute("x", String((10 + text.length * 5.6) / 2));
+    label.setAttribute("y", "10.5");
+    label.setAttribute("text-anchor", "middle");
+    label.textContent = text;
+    const title = document.createElementNS(ns, "title");
+    title.textContent = review!.byAgent
+      ? `Mapped by AI (${review!.byAgent}) — right-click → Mark as reviewed`
+      : "Mapped by AI — right-click → Mark as reviewed";
+    g.append(rect, label, title);
+    svg.append(g);
+    return;
+  }
   const band = review!.confidence !== undefined
     ? confidenceBand(review!.confidence)
     : "high";
   svg.classList.add("ai-review-marker", `ai-review--${band}`);
   if (review!.confidence === undefined) return;
-  const ns = "http://www.w3.org/2000/svg";
   const g = document.createElementNS(ns, "g");
   g.setAttribute("class", `${BADGE_CLASS} ${BADGE_CLASS}--${band}`);
   g.setAttribute("transform", "translate(-6,-11)");

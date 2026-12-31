@@ -81,6 +81,7 @@ Deno.test({
         s.slotId === slotId
       )?.review;
       assertEquals(review, {
+        byAgent: "ai",
         confidence: 30,
         note: "Guessed path: systolic may be in $.bp.sys",
       });

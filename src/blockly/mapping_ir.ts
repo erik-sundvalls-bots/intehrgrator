@@ -158,12 +158,27 @@ function collectSlots(workspace: Workspace): {
   const slots: MappingModelExtract["slots"] = [];
   const blocks = new Map<string, Block>();
   const seen = new Set<string>();
-  const record = (slot: MappingModelExtract["slots"][number], exprBlock: Block | null | undefined) => {
-    if (exprBlock) {
-      blocks.set(slot.slotId, exprBlock);
-      const review = readAiReview(exprBlock);
-      if (review) slot.review = review;
+  const record = (
+    slot: MappingModelExtract["slots"][number],
+    exprBlock: Block | null | undefined,
+    shell?: Block | null,
+  ) => {
+    let review = exprBlock ? readAiReview(exprBlock) : undefined;
+    if (!review && shell) {
+      review = readAiReview(shell);
+      if (!review) {
+        for (const inp of shell.inputList) {
+          const target = inp.connection?.targetBlock();
+          if (target) {
+            review = readAiReview(target);
+            if (review) break;
+          }
+        }
+      }
     }
+    if (exprBlock) blocks.set(slot.slotId, exprBlock);
+    else if (shell) blocks.set(slot.slotId, shell);
+    if (review) slot.review = review;
     slots.push(slot);
   };
   for (const block of workspace.getAllBlocks(false)) {
@@ -258,7 +273,7 @@ function collectSlots(workspace: Workspace): {
         ...(unitsExpression ? { unitsExpression } : {}),
         ...(fieldExpressions ? { fieldExpressions } : {}),
         ...(shellFragments ? { shellFragments } : {}),
-      }, exprBlock);
+      }, exprBlock, shell);
     }
   }
   return { slots, blocks };

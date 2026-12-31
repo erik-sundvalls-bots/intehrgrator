@@ -1099,6 +1099,7 @@ function markAiReviewedOnBlock(block: BlocklyBlockJson, nowIso: string): boolean
     const review = parsed.aiReview as Record<string, unknown>;
     if (review.outcome) return false;
     review.outcome = "reviewed";
+    review.reviewedBy = "human";
     review.outcomeAt = nowIso;
     block.data = JSON.stringify(parsed);
     return true;

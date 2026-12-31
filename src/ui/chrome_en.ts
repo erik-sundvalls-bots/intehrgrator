@@ -856,6 +856,23 @@ export const en = {
   progressHintsChip: "💡 {n} hints ▸",
   progressErrorsChip: "✕ {n} errors ▸",
   unmappedVsValidationNotice: "{n} unmapped mandatory slot(s) remain — output validation only checks generated nodes.",
+  aiGuessworkLabel: "AI guesswork",
+  aiGuessworkTitle: "How much inference AI may apply before asking upfront questions",
+  aiGuessworkAutonomous: "Autonomous (default)",
+  aiGuessworkBalanced: "Balanced",
+  aiGuessworkCautious: "Cautious",
+  reviewChip: "✦ Review: {done} / {total}",
+  reviewChipTitle: "Start Review run (failing → mandatory → lowest confidence)",
+  reviewRunStart: "Review run",
+  reviewRunStop: "Stop review",
+  reviewAcceptNext: "✓ Accept (A)",
+  reviewRejectNext: "✕ Reject (R)",
+  reviewRunDone: "All AI-mapped slots reviewed",
+  tabQuestions: "Questions",
+  questionsEmpty: "No AI questions yet. Ambiguous decisions logged by AI agents appear here.",
+  questionsSaveConvention: "Save as project convention",
+  questionsAnswerBtn: "Answer",
+  questionsDismissBtn: "Dismiss",
 } as const;
 
 export type ChromeMessages = { [K in keyof typeof en]: string };
