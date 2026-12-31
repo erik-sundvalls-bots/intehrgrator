@@ -40,9 +40,15 @@ When a slot is selected on the Blockly canvas, block keys also work directly:
 - Hold `Alt` and click (or use the context menu *Re-map from source…*) to replace an existing binding cleanly.
 - In the **Source** tree, toggle **Unused only** to see fields you have not wired yet; in **Target**, toggle **Unmapped only** to focus strictly on remaining work.
 
-## 3. Slot Inspector and bulk reuse
+## 3. Slot Inspector, bulk mapping, and pop-out panes
 
-Open **Slot Inspector** in the lower Mapping Editors pane to inspect a single slot's path, datatype, live value across Example Instances, and AI review state. Use **Copy**, **Paste**, and *Map siblings like this…* (one undoable step) when repeating branches share the same mapping pattern.
+Open **Inspector** in the lower Mapping Editors pane to inspect a single slot's path, datatype, live value across Example Instances, and AI review state. Use **Copy**, **Paste**, and *Map siblings like this…* (one undoable step) when repeating branches share the same mapping pattern.
+
+In **Treemap Overview**, right-click any container header and choose **Bulk-map subtree…** to review lexical match proposals for unmapped leaves and apply selected bindings in a single undoable step. On dual-monitor setups, click **Pop out Test Run** or **Pop out Mapping Spec** (`↗`) to keep live previews open in a separate browser window synchronized via `BroadcastChannel`.
+
+<img src="../assets/tutorial/wide-layout-test-run.png" alt="Wide desktop layout showing Source, Treemap Overview, and Test Run side by side" />
+
+*On wide monitors (`>= 1800 px`), **Conversion Test Run(s)** stays visible below Target & Previews without switching tabs.*
 
 ## 4. Review pass for AI-generated drafts
 
@@ -50,6 +56,7 @@ Every agent write stays unreviewed until a human confirms it. Click `✦ Review:
 
 - Press **`A`** to accept (records human review) and jump to the next draft.
 - Press **`R`** to reject/revert and jump to the next draft.
+- Click **Set checkpoint** after a review pass; newer agent writes light up the `Δ Since review` chip.
 - Answer logged questions in the **Questions** tab and check **Save as project convention** for rules that apply across future sessions.
 
 ## Check yourself

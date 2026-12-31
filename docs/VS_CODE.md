@@ -129,10 +129,20 @@ only after review; the generated `output` directory is the current result.
 
 ## Using an AI agent
 
-The extension does not yet serve the Agent API or MCP, so an IDE agent (GitHub Copilot,
-Antigravity, …) cannot edit the open file project. Today the agent works on the desktop
-app's canvas: see the [AI-first tutorial path](tutorial/ai-first-in-vscode-and-antigravity.md)
-for installing, connecting and reviewing in VS Code and Antigravity.
+The VS Code extension automatically hosts a loopback Agent API and **Streamable HTTP MCP** server for the active file project:
+
+- Auto-registered with VS Code via `mcpServerDefinitionProviders` (`intehrgrator.agent`) at `http://127.0.0.1:<port>/mcp` with a per-session Bearer token.
+- Run **intEHRgrator: Copy Agent API Connection** to copy `mcpUrl`, `headers`, `INTEHR_AGENT_URL`, and `INTEHR_AGENT_TOKEN` for external tools (or to proxy `src/agent/mcp_stdio.ts`).
+- REST endpoints remain under `http://127.0.0.1:<port>/api/v1/*`, and Streamable HTTP JSON-RPC 2.0 requests (`initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`) run on `POST /mcp` (`GET /mcp` returns `405`, `DELETE /mcp` returns `204`).
+- For standalone folders without VS Code running, generate portable `.vscode/mcp.json` and `.agents/mcp_config.json` files with:
+
+  ```sh
+  deno task project:run path/to/intehrgrator.json --setup-ai
+  ```
+
+See the [AI-first tutorial path](tutorial/ai-first-in-vscode-and-antigravity.md) for the full VS Code and Antigravity workflow, review pass, and `plugins/intehrgrator/` setup.
+
+<img src="assets/tutorial/ai-first-questions-and-review.png" alt="Questions tab and Treemap view for reviewing AI-assisted mappings" />
 
 ## Running without VS Code
 

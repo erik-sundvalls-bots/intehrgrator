@@ -54,7 +54,7 @@ export function activate(context: vscode.ExtensionContext): void {
           provideMcpServerDefinitions: () => [
             new McpHttp(
               "intEHRgrator",
-              vscode.Uri.parse(`${baseUrl}/api/v1`),
+              vscode.Uri.parse(`${baseUrl}/mcp`),
               { Authorization: `Bearer ${host.token}` },
             ),
           ],
@@ -70,12 +70,14 @@ export function activate(context: vscode.ExtensionContext): void {
       async () => {
         const baseUrl = await host.start();
         const snippet = JSON.stringify({
+          mcpUrl: `${baseUrl}/mcp`,
+          headers: { Authorization: `Bearer ${host.token}` },
           INTEHR_AGENT_URL: baseUrl,
           INTEHR_AGENT_TOKEN: host.token,
         }, null, 2);
         await vscode.env.clipboard.writeText(snippet);
         void vscode.window.showInformationMessage(
-          `intEHRgrator Agent API listening at ${baseUrl} (connection JSON copied to clipboard).`,
+          `intEHRgrator Agent API listening at ${baseUrl} (MCP: ${baseUrl}/mcp — connection JSON copied to clipboard).`,
         );
       },
     ),

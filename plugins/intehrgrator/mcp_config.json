@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "intehrgrator": {
+      "command": "deno",
+      "args": [
+        "run",
+        "-A",
+        "src/agent/mcp_stdio.ts"
+      ],
+      "env": {
+        "INTEHR_AGENT_URL": "${INTEHR_AGENT_URL}",
+        "INTEHR_AGENT_TOKEN": "${INTEHR_AGENT_TOKEN}"
+      }
+    }
+  }
+}
