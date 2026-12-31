@@ -48,7 +48,18 @@ import {
   mountQuestionsPanel,
   type QuestionsPanelController,
 } from "../src/ui/questions_panel.ts";
-import { computeAiReviewSummary } from "../src/core/ai/review_summary.ts";
+import {
+  computeAiReviewSummary,
+  countChangedSinceCheckpoint,
+  isSlotChangedSinceCheckpoint,
+} from "../src/core/ai/review_summary.ts";
+import {
+  type BulkMapProposal,
+  type BulkMapTargetSlot,
+  proposeSubtreeBulkMappings,
+} from "../src/core/bulk_map.ts";
+import { installDialogLightDismissFallback } from "../src/ui/answer_compare.ts";
+import { openPopoutPane, updatePopoutPane } from "../src/web/popout_panes.ts";
 import { countOpenQuestions, normalizeAiGuessworkLevel } from "../src/core/ai/questions.ts";
 import { scoreLexicalCandidates } from "../src/treemap/lexical_match.ts";
 import type { TreeHighlightState } from "../src/workbench/tree_views.ts";
@@ -605,6 +616,11 @@ function refreshMappingSpecView(blocklyState?: unknown): void {
     ? null
     : (layout === "tabs" ? specChromeUi?.getActiveRootId() ?? null : null);
   setMappingSpecFromBlockly(specEditor, projectedState, specChrome(), { rootId });
+  updatePopoutPane("mapping-spec", {
+    title: uiChrome().mappingSpec,
+    subtitle: scopedLabel ? `Scoped: ${scopedLabel}` : controller.getState().templateFilename || undefined,
+    content: specEditor.state.doc.toString(),
+  });
   updateSpecBulkButtons();
 }
 
@@ -805,6 +821,11 @@ function showRawCodeInTestOutput(s: ReturnType<WorkbenchController["getState"]>)
     testDownloadBtn.disabled = s.testResult?.output === undefined && !s.testResult?.error;
   }
   testOutputEditor.requestMeasure();
+  updatePopoutPane("test-run", {
+    title: uiChrome().testRuns,
+    subtitle: s.examples.find((ex) => ex.id === s.activeExampleId)?.filename || undefined,
+    content: lastRawTestOutputText,
+  });
 }
 
 function showZipehrEmpty(message: string, hideCodeEditor: boolean): void {
@@ -3855,6 +3876,11 @@ function initTreemapUi(): void {
           id: "toggle-collapse",
           label: helpers.isCollapsed ? "Expand container" : "Collapse container",
           action: () => helpers.toggleCollapse(),
+        });
+        items.push({
+          id: "bulk-map-subtree",
+          label: uiChrome().bulkMapSubtreeAction,
+          action: () => openBulkMapDialog(datum),
         });
       }
 
@@ -9209,14 +9235,27 @@ function refreshProgressStripAndRunBar(
         chipErrs.textContent = formatMessage(chrome.progressErrorsChip, { n: errCount });
       }
       const chipReview = document.getElementById("chip-review-run");
+      const rev = computeAiReviewSummary(s.model.slots);
       if (chipReview) {
-        const rev = computeAiReviewSummary(s.model.slots);
         chipReview.hidden = rev.totalAiMapped === 0;
         chipReview.classList.toggle("active", reviewRunActive);
         chipReview.textContent = formatMessage(chrome.reviewChip, {
           done: rev.humanReviewed,
           total: rev.totalAiMapped,
         });
+      }
+      const deltaCount = countChangedSinceCheckpoint(
+        s.model.slots,
+        s.viewState?.lastReviewCheckpointAt,
+      );
+      const chipDelta = document.getElementById("btn-since-last-review");
+      if (chipDelta) {
+        chipDelta.hidden = deltaCount === 0;
+        chipDelta.textContent = formatMessage(chrome.sinceLastReviewChip, { n: deltaCount });
+      }
+      const btnCheckpoint = document.getElementById("btn-mark-review-checkpoint");
+      if (btnCheckpoint) {
+        btnCheckpoint.hidden = rev.totalAiMapped === 0 && deltaCount === 0;
       }
     }
   }
@@ -9966,6 +10005,161 @@ function initWave8Ui(): void {
   });
 }
 
+let activeBulkMapProposals: BulkMapProposal[] = [];
+let activeBulkMapLabel = "";
+
+function collectBulkMapTargets(root: TreemapDatum, parentLabels: string[] = []): BulkMapTargetSlot[] {
+  const out: BulkMapTargetSlot[] = [];
+  const nextLabels = [...parentLabels, root.label];
+  if (root.isLeaf && !root.isEmptyContainer && !root.isControlFlow) {
+    out.push({
+      slotId: root.slotId || root.id,
+      blockId: root.id,
+      label: root.label,
+      contextLabels: parentLabels,
+      rmType: root.valueRmType || root.rmType || "DV_TEXT",
+      mapped: root.status === "mapped" || root.status === "ai-draft" || Boolean(root.mappingSummary),
+    });
+    return out;
+  }
+  for (const child of root.children) {
+    out.push(...collectBulkMapTargets(child, nextLabels));
+  }
+  return out;
+}
+
+function openBulkMapDialog(datum: TreemapDatum): void {
+  const dialog = document.getElementById("dialog-bulk-map") as HTMLDialogElement | null;
+  const desc = document.getElementById("dialog-bulk-map-desc");
+  const list = document.getElementById("dialog-bulk-map-list");
+  const applyBtn = document.getElementById("btn-bulk-map-apply") as HTMLButtonElement | null;
+  if (!dialog || !desc || !list) return;
+  const chrome = uiChrome();
+  activeBulkMapLabel = datum.label;
+  const targets = collectBulkMapTargets(datum);
+  const proposals = proposeSubtreeBulkMappings({
+    slots: targets,
+    sourceFields: collectSourceFieldOptions(),
+  });
+  activeBulkMapProposals = proposals;
+  desc.textContent = formatMessage(chrome.bulkMapDialogDesc, { label: datum.label });
+  list.replaceChildren();
+  if (proposals.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "dialog-hint";
+    empty.textContent = chrome.bulkMapEmpty;
+    list.append(empty);
+    if (applyBtn) applyBtn.disabled = true;
+  } else {
+    if (applyBtn) applyBtn.disabled = false;
+    proposals.forEach((p, idx) => {
+      const row = document.createElement("label");
+      row.className = "bulk-map-row";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = true;
+      cb.dataset.bulkIdx = String(idx);
+      const meta = document.createElement("div");
+      meta.className = "bulk-map-meta";
+      const primary = document.createElement("div");
+      primary.textContent = `${p.targetLabel} ← `;
+      const code = document.createElement("code");
+      code.textContent = p.sourcePath;
+      primary.append(code);
+      const reason = document.createElement("span");
+      reason.className = "bulk-map-reason";
+      reason.textContent = `${p.rmType} · ${p.reason}`;
+      meta.append(primary, reason);
+      const score = document.createElement("span");
+      score.className = "bulk-map-score";
+      score.textContent = `${Math.round(p.score * 100)}%`;
+      row.append(cb, meta, score);
+      list.append(row);
+    });
+  }
+  if (!dialog.open) dialog.showModal();
+}
+
+function initWave9Ui(): void {
+  const bulkDialog = document.getElementById("dialog-bulk-map") as HTMLDialogElement | null;
+  if (bulkDialog) installDialogLightDismissFallback(bulkDialog);
+  document.getElementById("btn-bulk-map-cancel")?.addEventListener("click", () => {
+    bulkDialog?.close();
+  });
+  document.getElementById("form-bulk-map")?.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const list = document.getElementById("dialog-bulk-map-list");
+    const doc = (canonicalBlocklyState ?? getCanonicalBlocklyState()) as BlocklyWorkspaceJson | null;
+    if (!doc || !list) {
+      bulkDialog?.close();
+      return;
+    }
+    const checked = Array.from(list.querySelectorAll<HTMLInputElement>("input[type='checkbox']:checked"));
+    let nextDoc = doc;
+    let applied = 0;
+    const fmt = controller.getState().sourceFormat ?? "json";
+    const handler = getSourceFormatHandler(fmt);
+    for (const cb of checked) {
+      const idx = Number(cb.dataset.bulkIdx ?? "-1");
+      const p = activeBulkMapProposals[idx];
+      if (!p) continue;
+      const expr = handler.pathToExpression(p.sourcePath);
+      nextDoc = setSourceBinding(nextDoc, p.blockId, expr, p.rmType);
+      applied += 1;
+    }
+    bulkDialog?.close();
+    if (applied > 0) {
+      updateCanonicalStateAndSync(nextDoc, {
+        summary: `Bulk-map ${applied} slot(s) in ${activeBulkMapLabel}`,
+      });
+      controller.setStatusMessage(
+        formatMessage(uiChrome().bulkMapApplied, { n: applied, label: activeBulkMapLabel }),
+      );
+    }
+  });
+
+  document.getElementById("btn-since-last-review")?.addEventListener("click", () => {
+    const s = controller.getState();
+    const checkpointAt = s.viewState?.lastReviewCheckpointAt;
+    const changed = s.model.slots.filter((sl) => isSlotChangedSinceCheckpoint(sl, checkpointAt));
+    if (!changed.length) {
+      controller.setStatusMessage(uiChrome().reviewRunDone);
+      return;
+    }
+    const current = activeSlotIdForInspector();
+    const idx = changed.findIndex((sl) => sl.slotId === current);
+    const next = changed[(idx + 1) % changed.length];
+    if (next) navigateToSlot(next.slotId);
+  });
+
+  document.getElementById("btn-mark-review-checkpoint")?.addEventListener("click", () => {
+    controller.setProjectViewState({ lastReviewCheckpointAt: new Date().toISOString() });
+    controller.setStatusMessage(uiChrome().reviewCheckpointSaved);
+    refreshProgressStripAndRunBar(controller.getState(), countActiveHints(currentActiveHintsCache));
+  });
+
+  document.getElementById("btn-popout-test-run")?.addEventListener("click", () => {
+    const s = controller.getState();
+    const ok = openPopoutPane(
+      "test-run",
+      uiChrome().testRuns,
+      lastRawTestOutputText,
+      s.examples.find((ex) => ex.id === s.activeExampleId)?.filename || undefined,
+    );
+    if (!ok) controller.setStatusMessage(uiChrome().popoutBlocked);
+  });
+
+  document.getElementById("btn-popout-mapping-spec")?.addEventListener("click", () => {
+    const ok = openPopoutPane(
+      "mapping-spec",
+      uiChrome().mappingSpec,
+      specEditor.state.doc.toString(),
+      controller.getState().templateFilename || undefined,
+    );
+    if (!ok) controller.setStatusMessage(uiChrome().popoutBlocked);
+  });
+}
+
 async function main(): Promise<void> {
   // NOTE: `testMode` is intentionally *not* used for gating here.
   // The web app bundle is tree-shaken by esbuild in a way that can cause
@@ -9983,6 +10177,7 @@ async function main(): Promise<void> {
   initWave5Ui();
   initWave6Ui();
   initWave8Ui();
+  initWave9Ui();
   if (host instanceof VsCodeWebviewHostAdapter) connectFileProjectEditor(controller, host);
   await wasmReady;
   render();

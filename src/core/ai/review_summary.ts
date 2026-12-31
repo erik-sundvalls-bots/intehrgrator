@@ -100,3 +100,30 @@ export function computeAiReviewSummary(
     lowConfidenceUnreviewed,
   };
 }
+
+/**
+ * True when an AI-written slot was written after the last review checkpoint
+ * (or has not yet been reviewed and no checkpoint exists yet).
+ */
+export function isSlotChangedSinceCheckpoint(
+  slot: MappingSlot,
+  checkpointAt: string | undefined,
+): boolean {
+  const r = slot.review;
+  if (!r?.writtenAt) return false;
+  if (r.outcome === "reviewed") return false;
+  if (!checkpointAt) return true;
+  return r.writtenAt > checkpointAt;
+}
+
+/** Count slots changed by an agent since `checkpointAt`. */
+export function countChangedSinceCheckpoint(
+  slots: readonly MappingSlot[],
+  checkpointAt: string | undefined,
+): number {
+  let count = 0;
+  for (const slot of slots) {
+    if (isSlotChangedSinceCheckpoint(slot, checkpointAt)) count += 1;
+  }
+  return count;
+}

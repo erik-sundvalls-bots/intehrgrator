@@ -906,6 +906,20 @@ export const en = {
   sourceFirstItemOnly: "1st item",
   sourceFirstItemOnlyTitle: "Collapse repeating array siblings after the first item",
   sourceArrayMoreItems: "… +{n} more items",
+  sinceLastReviewChip: "Δ Since review: {n}",
+  sinceLastReviewChipTitle: "Jump through AI-written slots changed since your last review checkpoint",
+  markReviewCheckpoint: "Set checkpoint",
+  markReviewCheckpointTitle: "Record the current time as the review checkpoint so only newer AI writes appear in the delta",
+  reviewCheckpointSaved: "Review checkpoint saved",
+  bulkMapSubtreeAction: "Bulk-map subtree…",
+  bulkMapDialogTitle: "Bulk-map subtree",
+  bulkMapDialogDesc: "Proposed lexical matches for unmapped slots in \"{label}\". Uncheck any to skip; applied in one undoable step.",
+  bulkMapEmpty: "No high-confidence matches found for unmapped slots in this subtree.",
+  bulkMapApply: "Apply selected",
+  bulkMapApplied: "Applied {n} bulk mapping(s) in \"{label}\"",
+  popoutTestRun: "Pop out Test Run",
+  popoutMappingSpec: "Pop out Mapping Spec",
+  popoutBlocked: "Pop-out window was blocked by the browser. Allow pop-ups for this site and try again.",
 } as const;
 
 export type ChromeMessages = { [K in keyof typeof en]: string };

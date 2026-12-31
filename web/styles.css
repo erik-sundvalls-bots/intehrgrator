@@ -5792,3 +5792,52 @@ body[data-screen-class="stacked"] #btn-stacked-pick-source {
 
 
 
+
+/* Wave 9: review delta chip & bulk-map subtree dialog */
+.progress-jump-chip--delta {
+  border-color: #7e57c2;
+  color: #4a2d82;
+  background: #f5f0ff;
+}
+.progress-jump-chip--delta.active {
+  background: #7e57c2;
+  color: #fff;
+}
+.bulk-map-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 52vh;
+  overflow: auto;
+  padding: 6px 2px;
+}
+.bulk-map-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid #d5dfe6;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 12.5px;
+}
+.bulk-map-row code {
+  color: #005c53;
+  font-size: 12px;
+}
+.bulk-map-score {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #365056;
+}
+.bulk-map-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.bulk-map-reason {
+  font-size: 11px;
+  color: #5b7278;
+}
