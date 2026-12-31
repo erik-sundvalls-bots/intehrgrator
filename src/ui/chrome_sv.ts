@@ -719,4 +719,12 @@ export const sv: ChromeMessages = {
   answerCompareHeading: "Jämför med facit",
   answerCompareSummary: "{matched} matchade · {diff} avviker · {missing} omappade",
   answerCompareClose: "Stäng",
+  uiSizeLegend: "Gränssnittsstorlek",
+  uiSizeCompact: "Kompakt",
+  uiSizeNormal: "Normal (standard)",
+  uiSizeLarge: "Stor",
+  specBesideCanvas: "Mapping Spec bredvid arbetsytan",
+  foldBottomPane: "Fäll ihop / fäll ut nedre panelen",
+  pinBottomPane: "Fäst nedre panelen öppen",
+  stackedPickSource: "Välj källa ▴",
 };

@@ -1,4 +1,5 @@
 /** Drag-to-resize flex split groups for arbitrary pane/section layouts. */
+import { classifyScreenWidth, screenClassStorageKey } from "./screen_class.ts";
 
 export type SplitAxis = "row" | "column";
 
@@ -165,7 +166,14 @@ export function initSplitGroup(
   container.classList.add("split-group", axis === "row" ? "split-group--row" : "split-group--column");
   for (const pane of panes) pane.classList.add("split-pane");
 
+  const activeStorageKey = options.storageKey
+    ? screenClassStorageKey(
+      options.storageKey,
+      classifyScreenWidth(globalThis.innerWidth ?? 1280),
+    )
+    : undefined;
   let sizes =
+    (activeStorageKey ? loadSizes(activeStorageKey, panes.length) : null) ??
     (options.storageKey ? loadSizes(options.storageKey, panes.length) : null) ??
     (options.sizes?.length === panes.length ? normalize(options.sizes) : equalSizes(panes.length));
 
@@ -244,7 +252,15 @@ export function initSplitGroup(
         handle.removeEventListener("pointermove", onMove);
         handle.removeEventListener("pointerup", onUp);
         handle.removeEventListener("pointercancel", onUp);
-        if (options.storageKey) saveSizes(options.storageKey, sizes);
+        if (options.storageKey) {
+          saveSizes(
+            screenClassStorageKey(
+              options.storageKey,
+              classifyScreenWidth(globalThis.innerWidth ?? 1280),
+            ),
+            sizes,
+          );
+        }
       };
 
       handle.addEventListener("pointermove", onMove);

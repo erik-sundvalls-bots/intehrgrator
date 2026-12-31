@@ -667,4 +667,12 @@ export const ca: ChromeMessages = {
   answerCompareHeading: "Comparació amb la solució",
   answerCompareSummary: "{matched} coincideixen · {diff} diferents · {missing} sense mapar",
   answerCompareClose: "Tanca",
+  uiSizeLegend: "Mida de la interfície",
+  uiSizeCompact: "Compacta",
+  uiSizeNormal: "Normal (predeterminat)",
+  uiSizeLarge: "Gran",
+  specBesideCanvas: "Mapping Spec al costat del llenç",
+  foldBottomPane: "Replega / desplega el panell inferior",
+  pinBottomPane: "Fixa el panell inferior obert",
+  stackedPickSource: "Tria origen ▴",
 };
