@@ -198,6 +198,10 @@ import { mountFunctionLibraryDialog } from "../src/ui/function_library_dialog.ts
 import { mountSheetsPanel } from "../src/ui/sheets_panel.ts";
 import { sheetsChrome } from "../src/ui/sheets_i18n.ts";
 import {
+  diffSlotsAgainstReference,
+  installDialogLightDismissFallback,
+} from "../src/ui/answer_compare.ts";
+import {
   optionalRmInputName,
   presentAttributeNames,
   rmAttributeInputName,
@@ -6015,14 +6019,20 @@ function installExampleSetsMenu(): void {
     return confirm(uiChrome().confirmLoadExampleSet);
   };
 
+  let filterQuery = "";
+
   const loadSet = (set: ExampleSet) => {
     if (!confirmReplace()) return;
+    currentLoadedExampleSet = set;
+    currentExampleCatalog = catalog;
     void (async () => {
       try {
         await replaceProjectWithFreshHistory(
           () => controller.loadExampleSet(set),
           `Load example set ${set.id}`,
         );
+        updateOnboardingCardVisibility();
+        updateCompareAnswerButton();
       } catch {
         // Status bar already has the error.
       }
@@ -6030,20 +6040,74 @@ function installExampleSetsMenu(): void {
   };
 
   const renderMenu = () => {
+    const prevScroll = menu.scrollTop;
     menu.replaceChildren();
     if (loading) {
       appendItem(uiChrome().loadingCatalog, () => {}, "split-btn-menu-item", true);
       return;
     }
     if (catalog?.sets.length) {
-      const heading = document.createElement("div");
-      heading.className = "split-btn-menu-heading";
-      heading.textContent = uiChrome().exampleSetsHeading;
-      menu.append(heading);
-      for (const set of catalog.sets) {
-        const item = appendItem(set.title, () => loadSet(set));
+      const filterInput = document.createElement("input");
+      filterInput.type = "search";
+      filterInput.className = "example-sets-filter-input";
+      filterInput.placeholder = uiChrome().exampleSetsFilterPlaceholder;
+      filterInput.value = filterQuery;
+      filterInput.setAttribute("aria-label", uiChrome().exampleSetsFilterPlaceholder);
+      filterInput.addEventListener("click", (ev) => ev.stopPropagation());
+      filterInput.addEventListener("keydown", (ev) => {
+        if (ev.key !== "Escape") ev.stopPropagation();
+      });
+      filterInput.addEventListener("input", () => {
+        filterQuery = filterInput.value;
+        renderMenu();
+        const nextInput = menu.querySelector(".example-sets-filter-input") as HTMLInputElement | null;
+        if (nextInput) {
+          nextInput.focus();
+          nextInput.setSelectionRange(filterQuery.length, filterQuery.length);
+        }
+      });
+      menu.append(filterInput);
+
+      const q = filterQuery.trim().toLowerCase();
+      const matches = (set: ExampleSet) =>
+        !q ||
+        set.title.toLowerCase().includes(q) ||
+        set.id.toLowerCase().includes(q) ||
+        (set.lesson?.toLowerCase().includes(q) ?? false) ||
+        (set.family?.toLowerCase().includes(q) ?? false);
+
+      const learningSets = catalog.sets
+        .filter((s) => s.level !== undefined && matches(s))
+        .sort((a, b) => (a.level ?? 99) - (b.level ?? 99) || (a.mapping ? 1 : 0) - (b.mapping ? 1 : 0));
+      const otherSets = catalog.sets.filter((s) => s.level === undefined && matches(s));
+
+      const appendSetButton = (set: ExampleSet) => {
+        const item = appendItem("", () => loadSet(set));
         item.dataset.exampleSetId = set.id;
-        if (set.description) item.title = set.description;
+        if (set.level !== undefined) {
+          const badge = document.createElement("span");
+          badge.className = "example-set-level-badge";
+          badge.textContent = `L${set.level}`;
+          item.append(badge);
+        }
+        item.append(document.createTextNode(set.title));
+        const tipParts = [set.lesson, set.description].filter(Boolean);
+        if (tipParts.length) item.title = tipParts.join(" — ");
+      };
+
+      if (learningSets.length) {
+        const lpHeading = document.createElement("div");
+        lpHeading.className = "split-btn-menu-heading";
+        lpHeading.textContent = uiChrome().learningPathHeading;
+        menu.append(lpHeading);
+        for (const set of learningSets) appendSetButton(set);
+      }
+      if (otherSets.length) {
+        const heading = document.createElement("div");
+        heading.className = "split-btn-menu-heading";
+        heading.textContent = uiChrome().exampleSetsHeading;
+        menu.append(heading);
+        for (const set of otherSets) appendSetButton(set);
       }
     } else {
       appendItem(uiChrome().noExampleSets, () => {}, "split-btn-menu-item", true);
@@ -6066,6 +6130,7 @@ function installExampleSetsMenu(): void {
       if (!next?.trim()) return;
       void fetchCatalog(next.trim());
     });
+    menu.scrollTop = prevScroll;
     handle?.refresh();
   };
 
@@ -6075,6 +6140,7 @@ function installExampleSetsMenu(): void {
     try {
       catalog = await controller.loadExampleSetCatalog(url);
       catalogUrl = catalog.catalogUrl;
+      currentExampleCatalog = catalog;
     } catch {
       // Keep the previous catalog, if any; status bar already has the error.
     } finally {
@@ -9725,6 +9791,121 @@ function initWave2Ui(): void {
   });
 }
 
+const ONBOARDING_DISMISSED_KEY = "intehrgrator.onboardingDismissed.v1";
+const SHOW_ONBOARDING_URL = new URLSearchParams(location.search).get("showOnboarding") === "1";
+let currentLoadedExampleSet: ExampleSet | null = null;
+let currentExampleCatalog: ExampleSetCatalog | null = null;
+
+function isOnboardingDismissed(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(ONBOARDING_DISMISSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function updateOnboardingCardVisibility(): void {
+  const card = document.getElementById("onboarding-welcome-card");
+  if (!card) return;
+  const suppressedByTest = IS_TEST_MODE_URL && !SHOW_ONBOARDING_URL;
+  const hasContent = controller.hasWorkspaceContent();
+  card.hidden = suppressedByTest || isOnboardingDismissed() || hasContent;
+}
+
+function updateCompareAnswerButton(): void {
+  const btn = document.getElementById("btn-compare-answer");
+  if (!btn) return;
+  const answerId = currentLoadedExampleSet?.answerSetId;
+  const hasAnswer = Boolean(answerId && currentExampleCatalog?.sets.some((s) => s.id === answerId));
+  btn.hidden = !hasAnswer;
+}
+
+async function openAnswerCompareDialog(): Promise<void> {
+  const answerId = currentLoadedExampleSet?.answerSetId;
+  const answerSet = answerId ? currentExampleCatalog?.sets.find((s) => s.id === answerId) : undefined;
+  const dialog = document.getElementById("dialog-answer-compare") as HTMLDialogElement | null;
+  const summaryEl = document.getElementById("answer-compare-summary");
+  const listEl = document.getElementById("answer-compare-list");
+  if (!answerSet?.mapping || !dialog || !summaryEl || !listEl) return;
+  try {
+    const file = await host.fetchTextUrl(answerSet.mapping);
+    const refDoc = JSON.parse(file.text) as BlocklyWorkspaceJson;
+    const s = controller.getState();
+    const refDerived = extractModelFromBlocklyJson(refDoc, s.skeleton);
+    const diff = diffSlotsAgainstReference(s.model.slots, refDerived.slots);
+    summaryEl.textContent = formatMessage(uiChrome().answerCompareSummary, {
+      matched: diff.matched,
+      diff: diff.different,
+      missing: diff.missing,
+    });
+    listEl.replaceChildren();
+    for (const row of diff.rows) {
+      const el = document.createElement("div");
+      el.className = "answer-compare-row";
+      const badge = document.createElement("span");
+      badge.className = `answer-compare-badge answer-compare-badge--${row.kind}`;
+      badge.textContent = row.kind === "matched" ? "✓" : row.kind === "different" ? "≠" : "○";
+      const body = document.createElement("div");
+      const label = document.createElement("div");
+      label.textContent = row.slotId.split("/").slice(-2).join(" / ");
+      label.title = row.slotId;
+      body.append(label);
+      const expr = document.createElement("div");
+      expr.className = "answer-compare-expr";
+      expr.textContent = row.kind === "matched"
+        ? row.yours
+        : row.kind === "different"
+        ? `yours: ${row.yours} | ref: ${row.reference}`
+        : `ref: ${row.reference}`;
+      body.append(expr);
+      const goBtn = document.createElement("button");
+      goBtn.type = "button";
+      goBtn.className = "example-validation-action-btn";
+      goBtn.textContent = "→";
+      goBtn.title = row.slotId;
+      goBtn.addEventListener("click", () => {
+        dialog.close();
+        navigateToSlot(row.slotId, { armIfUnmapped: true });
+      });
+      el.append(badge, body, goBtn);
+      listEl.append(el);
+    }
+    dialog.showModal();
+  } catch (err) {
+    controller.setStatusMessage(
+      `Compare with answer failed: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+}
+
+function initWave4Ui(): void {
+  document.getElementById("btn-onboarding-example")?.addEventListener("click", () => {
+    (document.getElementById("btn-example-sets") as HTMLButtonElement | null)?.click();
+  });
+  document.getElementById("btn-onboarding-load-own")?.addEventListener("click", () => {
+    (document.getElementById("btn-load-schema") as HTMLButtonElement | null)?.click();
+  });
+  document.getElementById("btn-onboarding-dismiss")?.addEventListener("click", () => {
+    try {
+      globalThis.localStorage?.setItem(ONBOARDING_DISMISSED_KEY, "1");
+    } catch {
+      // Ignore storage access errors.
+    }
+    updateOnboardingCardVisibility();
+  });
+  const compareDialog = document.getElementById("dialog-answer-compare") as HTMLDialogElement | null;
+  if (compareDialog) installDialogLightDismissFallback(compareDialog);
+  document.getElementById("btn-compare-answer")?.addEventListener("click", () => {
+    void openAnswerCompareDialog();
+  });
+  controller.subscribe(() => {
+    updateOnboardingCardVisibility();
+    updateCompareAnswerButton();
+  });
+  updateOnboardingCardVisibility();
+  updateCompareAnswerButton();
+}
+
 async function main(): Promise<void> {
   // NOTE: `testMode` is intentionally *not* used for gating here.
   // The web app bundle is tree-shaken by esbuild in a way that can cause
@@ -9738,6 +9919,7 @@ async function main(): Promise<void> {
   });
   await bootBlockly();
   initWave2Ui();
+  initWave4Ui();
   if (host instanceof VsCodeWebviewHostAdapter) connectFileProjectEditor(controller, host);
   await wasmReady;
   render();

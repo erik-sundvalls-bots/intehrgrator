@@ -132,7 +132,7 @@
         <a
           class="split-btn-menu-item split-btn-menu-link"
           role="menuitem"
-          href="https://github.com/regionstockholm/intehrgrator/blob/main/docs/TUTORIAL.md"
+          href="./tutorial.html"
           target="_blank"
           rel="noopener noreferrer"
           data-i18n="userTutorial"
@@ -357,10 +357,23 @@
             <button type="button" id="chip-jump-hints" class="progress-jump-chip progress-jump-chip--hint" hidden>💡 0 hints ▸</button>
             <button type="button" id="chip-jump-errors" class="progress-jump-chip progress-jump-chip--err" hidden>✕ 0 errors ▸</button>
             <button type="button" id="chip-review-run" class="progress-jump-chip progress-jump-chip--ai" hidden title="Start Review run (failing → mandatory → lowest confidence)">✦ Review: 0 / 0</button>
+            <button type="button" id="btn-compare-answer" class="progress-jump-chip" hidden data-i18n="compareWithAnswer" data-i18n-title="compareWithAnswerTitle">Compare with answer</button>
             <span class="mapping-run-spacer"></span>
             <button type="button" id="btn-open-command-palette" class="progress-jump-chip" title="Command palette (Ctrl+K / Cmd+K)">⌘K</button>
             <button type="button" id="btn-open-shortcuts" class="progress-jump-chip" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
           </div>
+          <section id="onboarding-welcome-card" class="onboarding-welcome-card" hidden aria-labelledby="onboarding-welcome-title">
+            <div class="onboarding-welcome-body">
+              <h2 id="onboarding-welcome-title" data-i18n="onboardingTitle">Welcome to intEHRgrator</h2>
+              <p data-i18n="onboardingDesc">Map source data (JSON / XML) onto openEHR templates, JSON Schemas, or XSDs visually or with an AI agent.</p>
+              <div class="onboarding-welcome-actions">
+                <button type="button" id="btn-onboarding-example" class="pane-btn pane-btn-primary" data-i18n="onboardingTryExample">Load an Example Set</button>
+                <button type="button" id="btn-onboarding-load-own" class="pane-btn" data-i18n="onboardingLoadOwn">Load your own source &amp; target</button>
+                <a href="./tutorial.html" target="_blank" rel="noopener noreferrer" class="pane-btn onboarding-tutorial-link" data-i18n="onboardingOpenTutorial">Open user tutorial</a>
+                <button type="button" id="btn-onboarding-dismiss" class="pane-btn onboarding-dismiss-btn" data-i18n="onboardingDismiss">Dismiss</button>
+              </div>
+            </div>
+          </section>
           <div id="mapping-run-bar" class="mapping-run-bar" hidden role="region" aria-label="Mapping run">
             <span id="mapping-run-label" class="mapping-run-label"></span>
             <span id="mapping-run-count" class="mapping-run-count"></span>
@@ -459,6 +472,7 @@
               <button id="tab-hints" class="mapping-editor-tab" type="button"><span data-i18n="hints">Hints</span> <span class="hints-count-chip" aria-hidden="true">💡 <span id="hints-count">0</span></span></button>
               <button id="tab-slot-inspector" class="mapping-editor-tab" type="button" data-i18n="tabSlotInspector">Inspector</button>
               <button id="tab-questions" class="mapping-editor-tab" type="button"><span data-i18n="tabQuestions">Questions</span> <span class="hints-count-chip" aria-hidden="true">? <span id="questions-count">0</span></span></button>
+              <a class="pane-tutorial-link" href="./tutorial.html?doc=tutorial/basic-mapping.md" target="_blank" rel="noopener noreferrer" title="Open tutorial" aria-label="Open tutorial">i</a>
             </div>
             <button
               id="btn-upload-spec"
@@ -1354,6 +1368,16 @@
       <div class="dialog-actions">
         <button type="button" id="btn-map-siblings-cancel" class="pane-btn" data-i18n="cancel">Cancel</button>
         <button type="submit" id="btn-map-siblings-apply" class="pane-btn pane-btn-primary" data-i18n="mapSiblingsApply">Apply to selected</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="dialog-answer-compare" class="app-dialog app-dialog--wide" closedby="any" aria-labelledby="answer-compare-title">
+    <form method="dialog" class="dialog-form">
+      <h1 id="answer-compare-title" data-i18n="answerCompareHeading">Compare with reference answer</h1>
+      <p id="answer-compare-summary" class="dialog-hint"></p>
+      <div id="answer-compare-list" class="answer-compare-list"></div>
+      <div class="dialog-actions">
+        <button type="submit" value="close" class="pane-btn pane-btn-primary" autofocus data-i18n="answerCompareClose">Close</button>
       </div>
     </form>
   </dialog>

@@ -127,6 +127,18 @@ await esbuild.build({
 await esbuild.build({
   absWorkingDir: root,
   plugins: [...denoPlugins({ configPath })],
+  entryPoints: ["web/tutorial_viewer.ts"],
+  bundle: true,
+  outfile: "dist/tutorial_viewer.js",
+  format: "esm",
+  target: "es2022",
+  platform: "browser",
+  sourcemap: true,
+});
+
+await esbuild.build({
+  absWorkingDir: root,
+  plugins: [...denoPlugins({ configPath })],
   entryPoints: ["src/core/semantic/embeddinggemma_worker.ts"],
   bundle: true,
   outfile: "dist/semantic_worker.js",
@@ -231,6 +243,11 @@ await copy(join(root, "web", "wasm"), join(outDir, "wasm"), { overwrite: true })
 await copy(
   join(root, "web", "better-form-viewer.html"),
   join(outDir, "better-form-viewer.html"),
+  { overwrite: true },
+);
+await copy(
+  join(root, "web", "tutorial.html"),
+  join(outDir, "tutorial.html"),
   { overwrite: true },
 );
 await copy(join(root, "docs"), join(outDir, "docs"), { overwrite: true, recursive: true });

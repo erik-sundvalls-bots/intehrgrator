@@ -873,6 +873,19 @@ export const en = {
   questionsSaveConvention: "Save as project convention",
   questionsAnswerBtn: "Answer",
   questionsDismissBtn: "Dismiss",
+  onboardingTitle: "Welcome to intEHRgrator",
+  onboardingDesc: "Map source data (JSON / XML) onto openEHR templates, JSON Schemas, or XSDs visually or with an AI agent.",
+  onboardingTryExample: "Load an Example Set",
+  onboardingLoadOwn: "Load your own source & target",
+  onboardingOpenTutorial: "Open user tutorial",
+  onboardingDismiss: "Dismiss",
+  learningPathHeading: "🎓 Learning Path (Levels 1–7)",
+  exampleSetsFilterPlaceholder: "Filter example sets…",
+  compareWithAnswer: "Compare with answer",
+  compareWithAnswerTitle: "Diff your mapping against the reference answer without overwriting your canvas",
+  answerCompareHeading: "Compare with reference answer",
+  answerCompareSummary: "{matched} matched · {diff} different · {missing} unmapped",
+  answerCompareClose: "Close",
 } as const;
 
 export type ChromeMessages = { [K in keyof typeof en]: string };

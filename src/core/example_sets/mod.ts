@@ -42,6 +42,16 @@ export interface ExampleSet {
   sheets?: string;
   /** Optional Defaults Map (`maps_create_with` Blockly JSON) URI. */
   defaults?: string;
+  /** Optional graded Learning Path level (1–7). */
+  level?: number;
+  /** Optional Learning Path track ("A" | "B" | "C" | "D"). */
+  track?: "A" | "B" | "C" | "D";
+  /** Optional short lesson summary for the Learning Path menu. */
+  lesson?: string;
+  /** Optional problem-family label grouping unmapped/mapped variants. */
+  family?: string;
+  /** Optional id of the mapped reference ExampleSet for Compare with answer. */
+  answerSetId?: string;
 }
 
 export interface ExampleSetCatalog {
@@ -125,6 +135,15 @@ function parseSet(item: unknown, catalogUrl: string, index: number): ExampleSet 
   const defaults = raw.defaults === undefined
     ? undefined
     : resolveCatalogUri(requiredString(raw.defaults, `${prefix}.defaults`), catalogUrl);
+  const level = typeof raw.level === "number" && Number.isInteger(raw.level) && raw.level >= 1 && raw.level <= 7
+    ? raw.level
+    : undefined;
+  const track = raw.track === "A" || raw.track === "B" || raw.track === "C" || raw.track === "D"
+    ? raw.track
+    : undefined;
+  const lesson = optionalString(raw.lesson, `${prefix}.lesson`);
+  const family = optionalString(raw.family, `${prefix}.family`);
+  const answerSetId = optionalString(raw.answerSetId, `${prefix}.answerSetId`);
 
   return {
     id,
@@ -135,6 +154,11 @@ function parseSet(item: unknown, catalogUrl: string, index: number): ExampleSet 
     ...(mapping ? { mapping } : {}),
     ...(sheets ? { sheets } : {}),
     ...(defaults ? { defaults } : {}),
+    ...(level !== undefined ? { level } : {}),
+    ...(track ? { track } : {}),
+    ...(lesson ? { lesson } : {}),
+    ...(family ? { family } : {}),
+    ...(answerSetId ? { answerSetId } : {}),
   };
 }
 

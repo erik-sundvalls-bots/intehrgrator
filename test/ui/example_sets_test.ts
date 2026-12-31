@@ -22,13 +22,21 @@ Deno.test({
       const item = page.locator('[data-example-set-id="dummy-json-vitals"]');
       await item.waitFor({ timeout: 10_000 });
       assertEquals(
-        (await item.innerText()).trim(),
+        (await item.locator(".example-set-level-badge").innerText()).trim(),
+        "L1",
+      );
+      assertEquals(
+        (await item.innerText()).replace(/^L\d+\s*/, "").trim(),
         "Dummy vitals (JSON Schema → JSON Schema) — unmapped",
       );
       const mappedItem = page.locator('[data-example-set-id="dummy-json-vitals-mapped"]');
       await mappedItem.waitFor({ timeout: 10_000 });
       assertEquals(
-        (await mappedItem.innerText()).trim(),
+        (await mappedItem.locator(".example-set-level-badge").innerText()).trim(),
+        "L1",
+      );
+      assertEquals(
+        (await mappedItem.innerText()).replace(/^L\d+\s*/, "").trim(),
         "Dummy vitals (JSON Schema → JSON Schema) — mapped",
       );
       await item.click();
@@ -83,7 +91,11 @@ Deno.test({
       const item = page.locator('[data-example-set-id="dummy-json-vitals-mapped"]');
       await item.waitFor({ timeout: 10_000 });
       assertEquals(
-        (await item.innerText()).trim(),
+        (await item.locator(".example-set-level-badge").innerText()).trim(),
+        "L1",
+      );
+      assertEquals(
+        (await item.innerText()).replace(/^L\d+\s*/, "").trim(),
         "Dummy vitals (JSON Schema → JSON Schema) — mapped",
       );
       await item.click();
