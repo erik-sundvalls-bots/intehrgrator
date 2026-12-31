@@ -55,8 +55,8 @@ function readLayout(): Layout {
   const panes = document.querySelector(".panes");
   const panel = document.querySelector("sl-tab-panel[active]");
   return {
-    vw: window.innerWidth,
-    vh: window.innerHeight,
+    vw: globalThis.innerWidth,
+    vh: globalThis.innerHeight,
     dir: panes ? getComputedStyle(panes).flexDirection : "",
     bodyScroll: document.body.scrollHeight,
     bodyClient: document.body.clientHeight,

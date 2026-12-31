@@ -265,8 +265,7 @@ export function registerDefaultContextMapBlock(): void {
     ...contextMapMutator,
     init: function (this: ContextMapBlock) {
       this.itemCount_ = 0;
-      let infoField: Blockly.FieldImage;
-      infoField = new Blockly.FieldImage(
+      const infoField: Blockly.FieldImage = new Blockly.FieldImage(
         INFO_SVG,
         18,
         18,

@@ -14,7 +14,6 @@ import {
   expressionBlockFromDataValueShell,
   isDataValueBlock,
   isEventFamilyType,
-  isItemStructureFamilyType,
   presentAttributeNames,
   RM_ATTR_INPUT_PREFIX,
   OPTIONAL_INPUT_PREFIX,
@@ -34,7 +33,7 @@ import { DECISION_TABLE_BLOCK } from "./blocks/decision_table_blocks.ts";
 import { workspaceSheet } from "./sheets_bridge.ts";
 import { lintDecisionTable } from "../core/sheets/decision_table.ts";
 import { DEFAULT_CONTEXT_MAP_TYPE, runtimeKeyWarnings } from "../core/defaults/mod.ts";
-import { FieldScaffoldTargets } from "./field_scaffold_targets.ts";
+import type { FieldScaffoldTargets } from "./field_scaffold_targets.ts";
 import { parseTargetsField } from "../core/defaults/context_map.ts";
 import { contextMapItemCount } from "./blocks/default_context_map.ts";
 

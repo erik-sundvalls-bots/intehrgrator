@@ -197,16 +197,8 @@ import { SHEET_CHANGE_EVENT_TYPE } from "../src/workbench/sheet_undo.ts";
 import { mountFunctionLibraryDialog } from "../src/ui/function_library_dialog.ts";
 import { mountSheetsPanel } from "../src/ui/sheets_panel.ts";
 import { sheetsChrome } from "../src/ui/sheets_i18n.ts";
-import {
-  diffSlotsAgainstReference,
-  installDialogLightDismissFallback,
-} from "../src/ui/answer_compare.ts";
-import {
-  classifyScreenWidth,
-  normalizeUiSize,
-  shouldAutoFoldLowerPane,
-  type ScreenClass,
-} from "../src/ui/screen_class.ts";
+import { initOnboardingController } from "../src/ui/onboarding_controller.ts";
+import { initScreenLayoutController } from "../src/ui/screen_layout_controller.ts";
 import {
   optionalRmInputName,
   presentAttributeNames,
@@ -404,10 +396,9 @@ import {
   createBetterFormBridge,
   type BetterFormBridge,
 } from "../src/core/output/better_form_bridge.ts";
-import {
-  isTestMode,
-  type IntehrgratorTestApi,
-  type WorkbenchTestSnapshot,
+import type {
+  IntehrgratorTestApi,
+  WorkbenchTestSnapshot,
 } from "../src/ui_test/test_api.ts";
 import { maybeShowRecommendedVersionPopup } from "../src/ui/recommended_version_popup.ts";
 import { createLanguageWidget, type LanguageWidget } from "../src/ui/language_widget.ts";
@@ -418,7 +409,6 @@ if (host.embedTexts) {
   setSharedSemanticProvider(new HostEmbeddingGemmaProvider(host));
 }
 const controller = new WorkbenchController(host, { urlStorage: localStorage });
-const testMode = isTestMode();
 let workbenchReadyResolve!: () => void;
 const workbenchReady = new Promise<void>((resolve) => {
   workbenchReadyResolve = resolve;
@@ -5708,8 +5698,6 @@ installHelpMenu();
 
 const HELP_TUTORIAL_URL =
   "https://github.com/regionstockholm/intehrgrator/blob/main/docs/TUTORIAL.md";
-const HELP_ISSUES_URL =
-  "https://github.com/regionstockholm/intehrgrator/issues/new/choose";
 const HELP_README_URL =
   "https://github.com/regionstockholm/intehrgrator/blob/main/README.md";
 
@@ -9838,322 +9826,63 @@ function initWave2Ui(): void {
   });
 }
 
-const ONBOARDING_DISMISSED_KEY = "intehrgrator.onboardingDismissed.v1";
 const SHOW_ONBOARDING_URL = new URLSearchParams(location.search).get("showOnboarding") === "1";
+const STACKED_SHEET_URL = new URLSearchParams(location.search).get("stackedSheet") === "1";
 let currentLoadedExampleSet: ExampleSet | null = null;
 let currentExampleCatalog: ExampleSetCatalog | null = null;
-
-function isOnboardingDismissed(): boolean {
-  try {
-    return globalThis.localStorage?.getItem(ONBOARDING_DISMISSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
+let onboardingControllerHandle: ReturnType<typeof initOnboardingController> | null = null;
 
 function updateOnboardingCardVisibility(): void {
-  const card = document.getElementById("onboarding-welcome-card");
-  if (!card) return;
-  const suppressedByTest = IS_TEST_MODE_URL && !SHOW_ONBOARDING_URL;
-  const hasContent = controller.hasWorkspaceContent();
-  card.hidden = suppressedByTest || isOnboardingDismissed() || hasContent;
+  onboardingControllerHandle?.updateOnboardingCardVisibility();
 }
 
 function updateCompareAnswerButton(): void {
-  const btn = document.getElementById("btn-compare-answer");
-  if (!btn) return;
-  const answerId = currentLoadedExampleSet?.answerSetId;
-  const hasAnswer = Boolean(answerId && currentExampleCatalog?.sets.some((s) => s.id === answerId));
-  btn.hidden = !hasAnswer;
-}
-
-async function openAnswerCompareDialog(): Promise<void> {
-  const answerId = currentLoadedExampleSet?.answerSetId;
-  const answerSet = answerId ? currentExampleCatalog?.sets.find((s) => s.id === answerId) : undefined;
-  const dialog = document.getElementById("dialog-answer-compare") as HTMLDialogElement | null;
-  const summaryEl = document.getElementById("answer-compare-summary");
-  const listEl = document.getElementById("answer-compare-list");
-  if (!answerSet?.mapping || !dialog || !summaryEl || !listEl) return;
-  try {
-    const file = await host.fetchTextUrl(answerSet.mapping);
-    const refDoc = JSON.parse(file.text) as BlocklyWorkspaceJson;
-    const s = controller.getState();
-    const refDerived = extractModelFromBlocklyJson(refDoc, s.skeleton);
-    const diff = diffSlotsAgainstReference(s.model.slots, refDerived.slots);
-    summaryEl.textContent = formatMessage(uiChrome().answerCompareSummary, {
-      matched: diff.matched,
-      diff: diff.different,
-      missing: diff.missing,
-    });
-    listEl.replaceChildren();
-    for (const row of diff.rows) {
-      const el = document.createElement("div");
-      el.className = "answer-compare-row";
-      const badge = document.createElement("span");
-      badge.className = `answer-compare-badge answer-compare-badge--${row.kind}`;
-      badge.textContent = row.kind === "matched" ? "✓" : row.kind === "different" ? "≠" : "○";
-      const body = document.createElement("div");
-      const label = document.createElement("div");
-      label.textContent = row.slotId.split("/").slice(-2).join(" / ");
-      label.title = row.slotId;
-      body.append(label);
-      const expr = document.createElement("div");
-      expr.className = "answer-compare-expr";
-      expr.textContent = row.kind === "matched"
-        ? row.yours
-        : row.kind === "different"
-        ? `yours: ${row.yours} | ref: ${row.reference}`
-        : `ref: ${row.reference}`;
-      body.append(expr);
-      const goBtn = document.createElement("button");
-      goBtn.type = "button";
-      goBtn.className = "example-validation-action-btn";
-      goBtn.textContent = "→";
-      goBtn.title = row.slotId;
-      goBtn.addEventListener("click", () => {
-        dialog.close();
-        navigateToSlot(row.slotId, { armIfUnmapped: true });
-      });
-      el.append(badge, body, goBtn);
-      listEl.append(el);
-    }
-    dialog.showModal();
-  } catch (err) {
-    controller.setStatusMessage(
-      `Compare with answer failed: ${err instanceof Error ? err.message : String(err)}`,
-    );
-  }
+  onboardingControllerHandle?.updateCompareAnswerButton();
 }
 
 function initWave4Ui(): void {
-  document.getElementById("btn-onboarding-example")?.addEventListener("click", () => {
-    (document.getElementById("btn-example-sets") as HTMLButtonElement | null)?.click();
+  onboardingControllerHandle = initOnboardingController({
+    isTestModeUrl: IS_TEST_MODE_URL,
+    showOnboardingUrl: SHOW_ONBOARDING_URL,
+    hasWorkspaceContent: () => controller.hasWorkspaceContent(),
+    getAnswerSetMappingUrl: () => {
+      const answerId = currentLoadedExampleSet?.answerSetId;
+      const answerSet = answerId
+        ? currentExampleCatalog?.sets.find((s) => s.id === answerId)
+        : undefined;
+      return answerSet?.mapping ?? null;
+    },
+    fetchText: async (url) => (await host.fetchTextUrl(url)).text,
+    getCurrentSlots: () => controller.getState().model.slots,
+    extractReferenceSlots: (refDoc) => {
+      const s = controller.getState();
+      return extractModelFromBlocklyJson(refDoc as BlocklyWorkspaceJson, s.skeleton)
+        .slots as unknown as readonly import("../src/types/mod.ts").MappingSlot[];
+    },
+    formatSummary: (counts) => formatMessage(uiChrome().answerCompareSummary, counts),
+    navigateToSlot: (slotId) => navigateToSlot(slotId, { armIfUnmapped: true }),
+    setStatusMessage: (msg) => controller.setStatusMessage(msg),
+    subscribe: (fn) => controller.subscribe(fn),
   });
-  document.getElementById("btn-onboarding-load-own")?.addEventListener("click", () => {
-    (document.getElementById("btn-load-schema") as HTMLButtonElement | null)?.click();
-  });
-  document.getElementById("btn-onboarding-dismiss")?.addEventListener("click", () => {
-    try {
-      globalThis.localStorage?.setItem(ONBOARDING_DISMISSED_KEY, "1");
-    } catch {
-      // Ignore storage access errors.
-    }
-    updateOnboardingCardVisibility();
-  });
-  const compareDialog = document.getElementById("dialog-answer-compare") as HTMLDialogElement | null;
-  if (compareDialog) installDialogLightDismissFallback(compareDialog);
-  document.getElementById("btn-compare-answer")?.addEventListener("click", () => {
-    void openAnswerCompareDialog();
-  });
-  controller.subscribe(() => {
-    updateOnboardingCardVisibility();
-    updateCompareAnswerButton();
-  });
-  updateOnboardingCardVisibility();
-  updateCompareAnswerButton();
-}
-
-const UI_SIZE_KEY = "intehrgrator.uiSize";
-const SPEC_BESIDE_KEY = "intehrgrator.specBesideCanvas";
-const STACKED_SHEET_URL = new URLSearchParams(location.search).get("stackedSheet") === "1";
-
-function collectSourceLeafItems(
-  nodes: ReadonlyArray<{ name?: string; label?: string; path: string; children?: ReadonlyArray<unknown> }>,
-  out: Array<{ label: string; path: string }> = [],
-): Array<{ label: string; path: string }> {
-  for (const n of nodes) {
-    if (!n.children?.length && n.path) {
-      out.push({ label: n.name || n.label || n.path, path: n.path });
-    } else if (n.children?.length) {
-      collectSourceLeafItems(
-        n.children as ReadonlyArray<{ name?: string; label?: string; path: string; children?: ReadonlyArray<unknown> }>,
-        out,
-      );
-    }
-  }
-  return out;
 }
 
 function initWave5Ui(): void {
-  const outputTabs = document.getElementById("output-tabs") as
-    | (HTMLElement & { show?: (name: string) => void; activeTab?: string })
-    | null;
-  const testPanel = outputTabs?.querySelector('sl-tab-panel[name="test"]') as HTMLElement | null;
-  const mappingBottom = document.querySelector(".mapping-bottom") as HTMLElement | null;
-  const sectionsContainer = document.querySelector(
-    '.mapping-pane [data-split-storage="layout-mapping-sections-v2"]',
-  ) as HTMLElement | null;
-  const foldBtn = document.getElementById("btn-fold-bottom-pane") as HTMLButtonElement | null;
-  const pinBtn = document.getElementById("btn-pin-bottom-pane") as HTMLButtonElement | null;
-  const uiSizeSelect = document.getElementById("select-ui-size") as HTMLSelectElement | null;
-  const specBesideCb = document.getElementById("chk-settings-spec-beside") as HTMLInputElement | null;
-  const sheetEl = document.getElementById("stacked-source-sheet") as HTMLElement | null;
-  const sheetFilter = document.getElementById("stacked-source-filter") as HTMLInputElement | null;
-  const sheetList = document.getElementById("stacked-source-sheet-list") as HTMLElement | null;
-
-  let lastWideTopTab: "target-schema" | "script" = "target-schema";
-  let bottomPinned = false;
-  let bottomFolded = shouldAutoFoldLowerPane(
-    globalThis.innerWidth ?? 1280,
-    globalThis.innerHeight ?? 800,
-    IS_TEST_MODE_URL,
-  );
-  let lastArmedForSheet: string | null = null;
-
-  const applyBottomFold = (folded: boolean) => {
-    bottomFolded = folded;
-    mappingBottom?.classList.toggle("mapping-bottom--folded", folded);
-    sectionsContainer?.classList.toggle("mapping-pane-sections--bottom-folded", folded);
-    if (foldBtn) {
-      foldBtn.setAttribute("aria-expanded", String(!folded));
-      foldBtn.textContent = folded ? "▴" : "▾";
-    }
-    if (workspace) {
-      requestAnimationFrame(() => Blockly.svgResize(workspace));
-    }
-  };
-  applyBottomFold(bottomFolded);
-
-  foldBtn?.addEventListener("click", () => applyBottomFold(!bottomFolded));
-  pinBtn?.addEventListener("click", () => {
-    bottomPinned = !bottomPinned;
-    pinBtn.setAttribute("aria-pressed", String(bottomPinned));
-    if (bottomPinned && bottomFolded) applyBottomFold(false);
-  });
-
-  for (
-    const tabId of [
-      "tab-mapping-json",
-      "tab-sheets",
-      "tab-hints",
-      "tab-slot-inspector",
-      "tab-questions",
-    ]
-  ) {
-    document.getElementById(tabId)?.addEventListener("click", () => {
-      if (bottomFolded) applyBottomFold(false);
-    });
-  }
-
-  // UI size density setting
-  const applyUiSize = (raw: string) => {
-    const size = normalizeUiSize(raw);
-    document.documentElement.dataset.uiSize = size;
-    if (uiSizeSelect && uiSizeSelect.value !== size) uiSizeSelect.value = size;
-    try {
-      globalThis.localStorage?.setItem(UI_SIZE_KEY, size);
-    } catch {
-      // ignore storage errors
-    }
-  };
-  try {
-    applyUiSize(globalThis.localStorage?.getItem(UI_SIZE_KEY) ?? "normal");
-  } catch {
-    applyUiSize("normal");
-  }
-  uiSizeSelect?.addEventListener("change", () => applyUiSize(uiSizeSelect.value));
-
-  // Mapping Spec beside canvas toggle
-  const applySpecBeside = (enabled: boolean) => {
-    if (enabled) document.body.dataset.specBesideCanvas = "1";
-    else delete document.body.dataset.specBesideCanvas;
-    if (specBesideCb) specBesideCb.checked = enabled;
-    try {
-      globalThis.localStorage?.setItem(SPEC_BESIDE_KEY, enabled ? "1" : "0");
-    } catch {
-      // ignore storage errors
-    }
-    globalThis.dispatchEvent(new Event("resize"));
-    if (workspace) {
-      requestAnimationFrame(() => Blockly.svgResize(workspace));
-    }
-  };
-  try {
-    applySpecBeside(globalThis.localStorage?.getItem(SPEC_BESIDE_KEY) === "1");
-  } catch {
-    applySpecBeside(false);
-  }
-  specBesideCb?.addEventListener("change", () => applySpecBeside(specBesideCb.checked));
-
-  // Screen-class sync (wide >= 1800 must-have: Test Run simultaneously visible below Target/Script)
-  const syncScreenClassLayout = () => {
-    const sc: ScreenClass = classifyScreenWidth(globalThis.innerWidth ?? 1280);
-    document.body.dataset.screenClass = sc;
-    if (testPanel) {
-      if (sc === "wide") {
-        testPanel.setAttribute("aria-hidden", "false");
-        const activePanel = outputTabs?.querySelector("sl-tab-panel[active]")?.getAttribute("name");
-        if (activePanel === "test") outputTabs?.show?.(lastWideTopTab);
-      } else {
-        testPanel.setAttribute("aria-hidden", testPanel.hasAttribute("active") ? "false" : "true");
-      }
-    }
-  };
-
-  outputTabs?.addEventListener("sl-tab-show", (ev) => {
-    const name = (ev as CustomEvent<{ name?: string }>).detail?.name;
-    if (name === "target-schema" || name === "script") {
-      lastWideTopTab = name;
-    } else if (name === "test" && document.body.dataset.screenClass === "wide") {
-      outputTabs.show?.(lastWideTopTab);
-    }
-  });
-
-  syncScreenClassLayout();
-  globalThis.addEventListener("resize", syncScreenClassLayout);
-
-  // Stacked (<= 1100 px) armed-slot Source quick-picker bottom sheet
-  const renderSheetItems = () => {
-    if (!sheetList) return;
-    const s = controller.getState();
-    const q = (sheetFilter?.value ?? "").trim().toLowerCase();
-    const rootNodes = s.schemaTree ? [s.schemaTree] : [];
-    const leaves = collectSourceLeafItems(rootNodes).filter((item) =>
-      !q || item.label.toLowerCase().includes(q) || item.path.toLowerCase().includes(q)
-    );
-    sheetList.replaceChildren();
-    for (const item of leaves.slice(0, 100)) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "stacked-source-sheet-item";
-      btn.dataset.sourcePath = item.path;
-      btn.textContent = `${item.label} — ${item.path}`;
-      btn.addEventListener("click", () => {
-        const cur = controller.getState();
-        const slotId = cur.listeningSlotId;
-        if (slotId && cur.schemaFormat) {
-          controller.mapNodeToSlot(slotId, item.path, cur.schemaFormat);
-        }
-        if (sheetEl) sheetEl.hidden = true;
-      });
-      sheetList.append(btn);
-    }
-  };
-
-  const openStackedSheet = () => {
-    if (!sheetEl) return;
-    renderSheetItems();
-    sheetEl.hidden = false;
-    sheetFilter?.focus();
-  };
-
-  document.getElementById("btn-stacked-pick-source")?.addEventListener("click", openStackedSheet);
-  document.getElementById("btn-stacked-sheet-close")?.addEventListener("click", () => {
-    if (sheetEl) sheetEl.hidden = true;
-  });
-  sheetFilter?.addEventListener("input", renderSheetItems);
-
-  controller.subscribe(() => {
-    const armed = controller.getState().listeningSlotId ?? null;
-    if (armed !== lastArmedForSheet) {
-      lastArmedForSheet = armed;
-      const sc = classifyScreenWidth(globalThis.innerWidth ?? 1280);
-      if (armed && sc === "stacked" && (!IS_TEST_MODE_URL || STACKED_SHEET_URL)) {
-        openStackedSheet();
-      } else if (!armed && sheetEl) {
-        sheetEl.hidden = true;
-      }
-    }
+  initScreenLayoutController({
+    getState: () => {
+      const s = controller.getState();
+      return {
+        schemaTree: s.schemaTree,
+        schemaFormat: s.schemaFormat,
+        listeningSlotId: s.listeningSlotId,
+      };
+    },
+    mapNodeToSlot: (slotId, path, format) => controller.mapNodeToSlot(slotId, path, format),
+    subscribe: (fn) => controller.subscribe(fn),
+    resizeWorkspace: () => {
+      if (workspace) Blockly.svgResize(workspace);
+    },
+    isTestModeUrl: IS_TEST_MODE_URL,
+    stackedSheetUrl: STACKED_SHEET_URL,
   });
 }
 

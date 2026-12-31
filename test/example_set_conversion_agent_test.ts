@@ -56,7 +56,7 @@ function outputText(output: unknown): string {
   }
 }
 
-function sheetsArg(raw: unknown): unknown[] {
+function _sheetsArg(raw: unknown): unknown[] {
   if (Array.isArray(raw)) return raw;
   if (raw && typeof raw === "object" && Array.isArray((raw as { sheets?: unknown }).sheets)) {
     return (raw as { sheets: unknown[] }).sheets;

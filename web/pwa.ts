@@ -5,7 +5,7 @@ export function registerServiceWorker(): void {
   if (location.protocol !== "https:" && location.hostname !== "localhost") return;
   const params = new URLSearchParams(location.search);
   if (params.has("testMode") || params.get("nopwa") === "1") return;
-  window.addEventListener("load", () => {
+  globalThis.addEventListener("load", () => {
     void navigator.serviceWorker.register(new URL("./sw.js", location.href), {
       scope: "./",
     }).catch((err) => {

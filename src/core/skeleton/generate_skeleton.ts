@@ -69,6 +69,7 @@ import {
 } from "./template_terms.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+// deno-lint-ignore no-explicit-any
 type AmObject = any;
 
 export interface GenerateSkeletonOptions {

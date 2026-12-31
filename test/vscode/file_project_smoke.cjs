@@ -5,7 +5,7 @@ const root = process.env.INTEHRGRATOR_TEST_PROJECT;
 const reportPath = path.join(root, 'test-result.json');
 const waitFor = async (check, description) => {
   const deadline = Date.now() + 45000;
-  while (Date.now() < deadline) { try { if (check()) return; } catch {} await new Promise(r => setTimeout(r, 200)); }
+  while (Date.now() < deadline) { try { if (check()) return; } catch { /* retry */ } await new Promise(r => setTimeout(r, 200)); }
   throw new Error('Timed out: ' + description);
 };
 // Opening does not regenerate output, so rewrite an input until the editor (once ready) reacts to it.
@@ -13,7 +13,7 @@ const writeUntil = async (file, content, check, description) => {
   const deadline = Date.now() + 45000;
   while (Date.now() < deadline) {
     fs.writeFileSync(file, content);
-    for (let i = 0; i < 15; i++) { try { if (check()) return; } catch {} await new Promise(r => setTimeout(r, 200)); }
+    for (let i = 0; i < 15; i++) { try { if (check()) return; } catch { /* retry */ } await new Promise(r => setTimeout(r, 200)); }
   }
   throw new Error('Timed out: ' + description);
 };
