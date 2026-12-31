@@ -182,9 +182,10 @@ export function createTreemapInlinePopover(
       12,
       Math.min(vw - Math.min(popW, vw - 24) - 12, dragState.origLeft + (e.clientX - dragState.startX)),
     );
+    const minTop = topToolbarBoundary();
     const nextTop = Math.max(
-      12,
-      Math.min(vh - Math.min(popH, vh - 24) - 12, dragState.origTop + (e.clientY - dragState.startY)),
+      minTop,
+      Math.min(vh - Math.min(popH, vh - minTop - 12) - 12, dragState.origTop + (e.clientY - dragState.startY)),
     );
     el.style.left = `${Math.round(nextLeft)}px`;
     el.style.top = `${Math.round(nextTop)}px`;
@@ -221,19 +222,27 @@ export function createTreemapInlinePopover(
     dragState = null;
   }
 
+  function topToolbarBoundary(): number {
+    const margin = 12;
+    const tb = document.querySelector(".toolbar.menubar");
+    const bottom = tb ? tb.getBoundingClientRect().bottom : 0;
+    return Math.max(margin, Math.ceil(bottom + 6));
+  }
+
   function clampPosition(): void {
     if (el.hidden) return;
     const vw = globalThis.innerWidth || 1200;
     const vh = globalThis.innerHeight || 800;
     const margin = 12;
+    const minTop = topToolbarBoundary();
     const popW = Math.min(el.offsetWidth || 440, vw - margin * 2);
-    const popH = Math.min(el.offsetHeight || 340, vh - margin * 2);
+    const popH = Math.min(el.offsetHeight || 340, vh - minTop - margin);
 
     if (userDragged) {
       const curLeft = parseFloat(el.style.left) || margin;
-      const curTop = parseFloat(el.style.top) || margin;
+      const curTop = parseFloat(el.style.top) || minTop;
       el.style.left = `${Math.round(Math.max(margin, Math.min(vw - popW - margin, curLeft)))}px`;
-      el.style.top = `${Math.round(Math.max(margin, Math.min(vh - popH - margin, curTop)))}px`;
+      el.style.top = `${Math.round(Math.max(minTop, Math.min(vh - popH - margin, curTop)))}px`;
       return;
     }
 
@@ -250,12 +259,12 @@ export function createTreemapInlinePopover(
       : vw - popW - margin;
     left = Math.max(minLeft, Math.min(maxLeft, left));
 
-    // Vertically use the full viewport height (never clipped by the treemap pane).
+    // Vertically use the viewport below the menubar (never overlapping the top toolbar).
     let top = anchorRect.bottom + 6;
-    if (top + popH > vh - margin && anchorRect.top - popH - 6 >= margin) {
+    if (top + popH > vh - margin && anchorRect.top - popH - 6 >= minTop) {
       top = anchorRect.top - popH - 6;
     }
-    top = Math.max(margin, Math.min(vh - popH - margin, top));
+    top = Math.max(minTop, Math.min(vh - popH - margin, top));
     el.style.left = `${Math.round(left)}px`;
     el.style.top = `${Math.round(top)}px`;
   }

@@ -58,29 +58,40 @@ export function hasPlaceholderSourceQuery(block: Block): boolean {
   return false;
 }
 
+export interface ListeningTargetOptions {
+  /** When true, return the owning slot even if already mapped (for Alt+click re-map). */
+  allowMapped?: boolean;
+}
+
 /**
  * Where Click-to-Map should bind if this block is selected.
- * Mapped blocks (real paths) return null — Selection only.
+ * Mapped blocks (real paths) return null unless `options.allowMapped` is true.
  */
-export function listeningTargetFromBlock(block: Block): ListeningTarget | null {
+export function listeningTargetFromBlock(
+  block: Block,
+  options?: ListeningTargetOptions,
+): ListeningTarget | null {
+  const allowMapped = Boolean(options?.allowMapped);
   if (isSourceQueryBlockType(block.type)) {
-    if (!isPlaceholderSourcePath(block.getFieldValue("EXPRESSION"))) return null;
+    if (!allowMapped && !isPlaceholderSourcePath(block.getFieldValue("EXPRESSION"))) return null;
     const slotId = owningValueSlotId(block);
     if (slotId) return { kind: "slot", slotId };
     return { kind: "source_block", blockId: block.id };
   }
   if (isDataValueBlock(block)) {
-    const expr = expressionBlockFromDataValueShell(block);
-    const unmapped = !expr || (
-      isSourceQueryBlockType(expr.type) &&
-      isPlaceholderSourcePath(expr.getFieldValue("EXPRESSION"))
-    );
-    if (!unmapped) return null;
+    if (!allowMapped) {
+      const expr = expressionBlockFromDataValueShell(block);
+      const unmapped = !expr || (
+        isSourceQueryBlockType(expr.type) &&
+        isPlaceholderSourcePath(expr.getFieldValue("EXPRESSION"))
+      );
+      if (!unmapped) return null;
+    }
     const slotId = owningValueSlotId(block);
     return slotId ? { kind: "slot", slotId } : null;
   }
   if (block.type === "element" || isGenericValueBlockType(block.type)) {
-    if (!isUnmappedValueBlock(block) && !hasPlaceholderSourceQuery(block)) {
+    if (!allowMapped && !isUnmappedValueBlock(block) && !hasPlaceholderSourceQuery(block)) {
       return null;
     }
     const slotId = block.getFieldValue("SLOT_ID") as string;

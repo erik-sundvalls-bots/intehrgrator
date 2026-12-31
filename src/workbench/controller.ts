@@ -1194,6 +1194,7 @@ export class WorkbenchController {
       const total = set.source.instances.length;
       if (!total) {
         this.statusMessage = `Loaded example set "${set.title}"`;
+        this.dirty = false;
         this.schedulePostLoadOutput();
         this.notifyChange();
         options.onInteractive?.();
@@ -1245,8 +1246,7 @@ export class WorkbenchController {
       throw firstError instanceof Error ? firstError : new Error(detail);
     }
     this.statusMessage = `Loaded example set "${set.title}"`;
-    this.dirty = true;
-    this.scheduleAutosave();
+    this.dirty = false;
     this.schedulePostLoadOutput();
     this.notifyChange();
   }
@@ -1610,15 +1610,19 @@ export class WorkbenchController {
       instanceEncodings?: InstanceEncoding[];
       functions?: MappingFunction[];
       includes?: MappingModel["includes"];
+      markDirty?: boolean;
     },
   ): void {
+    const shouldMarkDirty = options?.markDirty !== false;
     if (!this.templateId) {
       this.blocklyState = blocklyState;
       if (options?.functions) {
         this.model = { ...this.model, functions: [...options.functions] };
       }
-      this.dirty = true;
-      this.scheduleAutosave();
+      if (shouldMarkDirty) {
+        this.dirty = true;
+        this.scheduleAutosave();
+      }
       if (options?.notify !== false) this.notifyChange();
       if (this.settings.autoplay) this.scheduleTestRun();
       return;
@@ -1669,8 +1673,10 @@ export class WorkbenchController {
     this.model = next;
     this.skeleton = skeleton;
     this.refreshDerived();
-    this.dirty = true;
-    this.scheduleAutosave();
+    if (shouldMarkDirty) {
+      this.dirty = true;
+      this.scheduleAutosave();
+    }
     if (options?.notify !== false) this.notifyChange();
     if (this.settings.autoplay) this.scheduleTestRun();
   }
@@ -1880,7 +1886,11 @@ export class WorkbenchController {
   exportProject(): void {
     const bundle = this.toBundle();
     const bytes = exportBundle(bundle);
-    this.host.downloadBytes(bundleFilename(this.projectId), bytes, "application/zip");
+    const name = this.templateId || this.templateFilename || undefined;
+    const filename = bundleFilename(this.projectId, { name });
+    this.host.downloadBytes(filename, bytes, "application/zip");
+    this.statusMessage = `Exported ${filename}`;
+    this.notifyChange();
   }
 
   async importProject(): Promise<void> {

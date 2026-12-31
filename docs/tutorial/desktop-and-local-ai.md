@@ -9,7 +9,7 @@ Back to the [tutorial index](../TUTORIAL.md). Calling a model from inside the ap
 1. Install and run a [desktop release](https://github.com/regionstockholm/intehrgrator/releases). On Linux the AppImage needs WebKitGTK 4.1 on the system (`sudo apt install libwebkit2gtk-4.1-0` on Debian/Ubuntu, `sudo dnf install webkit2gtk4.1` on Fedora), also when started with `--headless`.
 2. Open **AI → Desktop → Local MCP server…**. This item is not in the web app on GitHub Pages.
 3. The panel shows **Running** or **Stopped**, the Agent API URL, a token if you started the app with one, and an `mcp.json` snippet.
-4. **Stop** makes agent tools refuse new calls. **Start** allows them again. Call AI and your own edits keep working either way.
+4. **Stop** makes agent tools refuse new calls. **Start** allows them again. **AI chat** (**Send**) and your own edits keep working either way.
 5. **Copy configuration** and paste it into the IDE’s MCP settings (for Cursor, `.cursor/mcp.json`).
 
 The snippet uses this app as the MCP command (`intEHRgrator --mcp`) and sets `INTEHR_AGENT_URL` to the URL in the panel. Leave the workbench open. The IDE process only proxies; the canvas you are looking at is the one that changes.
@@ -63,4 +63,4 @@ Full API reference: [AGENT_WORKFLOW.md](../AGENT_WORKFLOW.md).
 | **openEHR assistant** | Archetype and template lookup, terminology, spec guidance |
 | **DeepWiki** | Questions about ehrtslib and openEHR libraries |
 
-The web app does not expose this server. Use the **AI chat** panel (**Call AI**) or copy-and-paste there, or install the desktop build. The VS Code extension and the headless app (`intEHRgrator --headless`) are the other ways to run the workbench.
+The web app does not expose this server. Use the **AI chat** panel (**Send**) or copy-and-paste there, or install the desktop build. The VS Code extension and the headless app (`intEHRgrator --headless`) are the other ways to run the workbench.

@@ -173,6 +173,9 @@ Deno.test("Export / Import Project round-trip includes URL history", async () =>
 
   controller.exportProject();
   assert(host.exported);
+  assertStringIncludes(host.exported.filename, ".intehrgrator");
+  assert(host.exported.filename.includes("blood_pressure"), `expected readable filename, got ${host.exported.filename}`);
+  assertStringIncludes(controller.getState().statusMessage, "Exported ");
   const bundle = importBundle(host.exported.bytes);
   assertEquals(bundle.urlHistory?.schema, ["https://example.test/from-github.t.json"]);
 

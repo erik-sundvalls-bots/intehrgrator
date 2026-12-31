@@ -4516,3 +4516,209 @@ html[data-animations="off"] progress.ai-local-model-spinner.loading-spinner:inde
   }
 }
 
+/* ── Wave 1 UX quick wins ─────────────────────────────────────────────── */
+.listening-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: #fff4e5;
+  border-bottom: 1px solid #f0b265;
+  color: #5d3600;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  flex: 0 0 auto;
+}
+.listening-chip[hidden] { display: none; }
+.listening-chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e87722;
+  flex: 0 0 auto;
+}
+.listening-chip-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.listening-chip-cancel {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  font-size: 11px;
+  border: 1px solid #c9863a;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #5d3600;
+  cursor: pointer;
+}
+.listening-chip-cancel:hover { background: #ffe4c2; }
+.listening-chip-cancel:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+.tm-filter-chip--errors {
+  border-color: #d97a7a;
+  color: #8f1d1d;
+  background: #fff5f5;
+}
+.tm-filter-chip--errors.active {
+  background: #c62828;
+  border-color: #c62828;
+  color: #ffffff;
+}
+
+.test-run-summary-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.test-run-summary-badge.has-errors {
+  background: #ffebee;
+  color: #b71c1c;
+  border-color: #ef9a9a;
+}
+
+/* Segmented clickable status bar */
+.status-bar #status-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.status-bar .status-seg {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 0 1 auto;
+}
+.status-bar .status-seg--msg {
+  flex: 1 1 120px;
+  min-width: 60px;
+}
+.status-bar .status-sep {
+  flex: 0 0 auto;
+  opacity: 0.65;
+  white-space: pre;
+}
+.status-bar .status-chip {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0 4px;
+  border-radius: 3px;
+  cursor: pointer;
+  text-decoration: underline dotted transparent;
+}
+.status-bar .status-chip:hover {
+  background: rgba(0, 92, 83, 0.1);
+  text-decoration-color: currentColor;
+}
+.status-bar .status-chip:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.status-bar .status-chip--warn { color: #b25000; font-weight: 600; }
+.status-bar .status-chip--info { color: #005c53; font-weight: 600; }
+.status-bar button#status-save {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  padding: 0 4px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.status-bar button#status-save:hover { background: rgba(0, 92, 83, 0.08); }
+.status-bar button#status-save:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+/* Readable Block details popup in Mapping Spec */
+.spec-block-details {
+  max-width: min(440px, 85vw);
+  max-height: min(65vh, 480px);
+  overflow: auto;
+  white-space: normal;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.spec-details-title {
+  font-weight: 700;
+  color: var(--primary-dark, #003b49);
+  margin-bottom: 6px;
+}
+.spec-details-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 10px;
+  margin: 0 0 8px 0;
+}
+.spec-details-list dt {
+  font-weight: 600;
+  color: #4f5f5c;
+}
+.spec-details-list dd {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  word-break: break-word;
+}
+.spec-details-warning {
+  padding: 4px 6px;
+  margin-bottom: 6px;
+  background: #fff3e0;
+  border-left: 3px solid #e65100;
+  color: #6b2900;
+  font-size: 11px;
+}
+.spec-details-raw summary {
+  cursor: pointer;
+  color: #005c53;
+  font-weight: 600;
+  font-size: 11px;
+}
+.spec-details-json {
+  margin: 6px 0 0 0;
+  padding: 6px;
+  max-height: 220px;
+  overflow: auto;
+  background: #f5f5f0;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  font: 10.5px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Merged overview ruler tick count badge */
+.cm-spec-overview-tick--group {
+  height: 13px !important;
+  font-size: 8.5px;
+  line-height: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  text-align: center;
+  left: 0 !important;
+  right: 0 !important;
+  min-width: 14px;
+}
+
+/* Right gutter clearance so floating search/copy/download buttons never overlap top rows */
+.tree-pane {
+  padding-right: 76px;
+}
+.cm-editor .cm-content {
+  padding-right: 84px;
+}
+
+/* Move Blockly zoom controls toward bottom-left so right-side magnitude slots stay visible at 1280px */
+#blockly-mount .blocklyZoom {
+  opacity: 0.72;
+  transition: opacity 120ms ease;
+}
+#blockly-mount .blocklyZoom:hover {
+  opacity: 1;
+}
+

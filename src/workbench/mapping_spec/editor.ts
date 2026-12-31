@@ -15,7 +15,7 @@ import {
   type SpecLine,
 } from "./project.ts";
 import { MappingSpecWidget, SPEC_LINE_HEIGHT, type SpecFieldEditHandler, type SpecBlockSelectHandler, type SpecBlockCheckHandler, type SpecSearchPaint } from "./widgets.ts";
-import { specOverviewTickTopPx, specWarningMarkers } from "./overview.ts";
+import { groupSpecOverviewTicks, specOverviewTickTopPx, specWarningMarkers } from "./overview.ts";
 import {
   editorFindExtensions,
   type EditorCopyAllHandler,
@@ -732,21 +732,37 @@ function specOverview(onSelect?: SpecBlockSelectHandler) {
       this.dom.replaceChildren();
       if (!scrollHeight || !trackHeight || !markers.length) return;
 
-      for (const marker of markers) {
+      const positioned = markers.map((marker) => {
         const lineBlock = this.view.lineBlockAt(marker.from);
-        const tick = document.createElement("button");
-        tick.type = "button";
-        tick.className = "cm-spec-overview-tick";
-        tick.style.top = `${
-          specOverviewTickTopPx(
+        return {
+          marker,
+          topPx: specOverviewTickTopPx(
             lineBlock.top,
             lineBlock.height,
             scrollHeight,
             trackHeight,
-          )
-        }px`;
-        tick.title = marker.message;
-        tick.setAttribute("aria-label", marker.message);
+          ),
+        };
+      });
+      const groups = groupSpecOverviewTicks(positioned, 10);
+      for (const group of groups) {
+        const first = group.markers[0]!;
+        const tick = document.createElement("button");
+        tick.type = "button";
+        tick.className = group.count > 1
+          ? "cm-spec-overview-tick cm-spec-overview-tick--group"
+          : "cm-spec-overview-tick";
+        tick.style.top = `${group.topPx}px`;
+        if (group.count > 1) {
+          tick.textContent = `×${group.count}`;
+          const tip = `${group.count} warnings:\n` +
+            group.markers.map((m) => `• ${m.message}`).join("\n");
+          tick.title = tip;
+          tick.setAttribute("aria-label", tip);
+        } else {
+          tick.title = first.message;
+          tick.setAttribute("aria-label", first.message);
+        }
         tick.addEventListener("mousedown", (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -755,9 +771,9 @@ function specOverview(onSelect?: SpecBlockSelectHandler) {
           event.preventDefault();
           event.stopPropagation();
           this.view.dispatch({
-            effects: EditorView.scrollIntoView(marker.from, { y: "center" }),
+            effects: EditorView.scrollIntoView(first.from, { y: "center" }),
           });
-          onSelect?.(marker.blockId);
+          onSelect?.(first.blockId);
         });
         this.dom.appendChild(tick);
       }
@@ -816,10 +832,26 @@ export function setMappingSpecFromBlockly(
     setMappingSpecChrome(view, chrome);
     return;
   }
+  // Preserve the reader's scroll position across edits/re-renders so binding a
+  // field does not jump the Mapping Spec back to DEFAULT CONTEXT MAP.
+  const prevScrollTop = view.scrollDOM.scrollTop;
+  const prevScrollLeft = view.scrollDOM.scrollLeft;
   view.dispatch({
     changes: { from: 0, to: view.state.doc.length, insert: next.text },
     effects: [setJsonDocEffect.of(next), setSpecChromeEffect.of(chrome)],
   });
+  if (prevScrollTop > 0 || prevScrollLeft > 0) {
+    view.scrollDOM.scrollTop = prevScrollTop;
+    view.scrollDOM.scrollLeft = prevScrollLeft;
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => {
+        if (!view.isDestroyed) {
+          view.scrollDOM.scrollTop = prevScrollTop;
+          view.scrollDOM.scrollLeft = prevScrollLeft;
+        }
+      });
+    }
+  }
 }
 
 export function setMappingSpecChrome(view: EditorView, chrome: SpecChrome): void {

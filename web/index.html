@@ -25,8 +25,8 @@
       <div id="menu-file" class="split-btn-menu" hidden role="menu">
         <button id="btn-new-project" class="split-btn-menu-item" type="button" role="menuitem" data-i18n="newProject">New Project</button>
         <button id="btn-load-project" class="split-btn-menu-item" type="button" role="menuitem" data-i18n="loadProject">Load Project</button>
-        <button id="btn-save-project" class="split-btn-menu-item" type="button" role="menuitem" data-i18n="saveAs">Save as</button>
-        <button id="btn-export-project" class="split-btn-menu-item" type="button" role="menuitem" data-i18n="exportProject">Export Project</button>
+        <button id="btn-save-project" class="split-btn-menu-item" type="button" role="menuitem" data-i18n="saveAs">Save snapshot…</button>
+        <button id="btn-export-project" class="split-btn-menu-item" type="button" role="menuitem" data-i18n="exportProject">Export to file (.intehrgrator)…</button>
         <button id="btn-import-project" class="split-btn-menu-item" type="button" role="menuitem" data-i18n="importProject">Import Project</button>
         <button id="btn-better-form" class="split-btn-menu-item" type="button" role="menuitem" title="The licensed renderer stays in this browser. Upload it in the viewer if it is missing." data-i18n="betterForm" data-i18n-title="betterFormTitle">Open Better form</button>
       </div>
@@ -94,12 +94,12 @@
         <fieldset class="settings-fieldset">
           <legend>Animations</legend>
           <label class="settings-radio-row">
-            <input type="radio" name="settings-animations" value="system" />
-            <span>Follow system</span>
+            <input type="radio" name="settings-animations" value="system" checked />
+            <span>Follow system (default)</span>
           </label>
           <label class="settings-radio-row">
-            <input type="radio" name="settings-animations" value="on" checked />
-            <span>Always on (default)</span>
+            <input type="radio" name="settings-animations" value="on" />
+            <span>Always on</span>
           </label>
           <label class="settings-radio-row">
             <input type="radio" name="settings-animations" value="off" />
@@ -121,6 +121,7 @@
           rel="noopener noreferrer"
           data-i18n="userTutorial"
         >User tutorial</a>
+        <div class="split-btn-menu-heading" data-i18n="helpForDevelopers">For developers</div>
         <a
           class="split-btn-menu-item split-btn-menu-link"
           role="menuitem"
@@ -324,6 +325,11 @@
         data-split-preferred="0"
       >
         <div id="mapping-top-stage" class="mapping-top-stage">
+          <div id="listening-chip" class="listening-chip" hidden role="status" aria-live="polite">
+            <span class="listening-chip-dot" aria-hidden="true"></span>
+            <span id="listening-chip-text" class="listening-chip-text"></span>
+            <button type="button" id="listening-chip-cancel" class="listening-chip-cancel" aria-label="Cancel listening (Esc)" data-i18n-aria="listeningChipCancel" title="Cancel listening (Esc)">× Esc</button>
+          </div>
           <div id="editor-mode-bar" class="editor-mode-bar" hidden>
             <div id="treemap-controls" class="treemap-controls" hidden>
               <div class="tm-search-wrap">
@@ -348,6 +354,7 @@
                 <button type="button" class="tm-filter-chip" data-tm-filter="ai-draft" data-i18n="treemapFilterAiDraft">✦ AI Draft</button>
                 <button type="button" class="tm-filter-chip" data-tm-filter="mapped" data-i18n="treemapFilterMapped">✓ Mapped</button>
                 <button type="button" class="tm-filter-chip" data-tm-filter="logic" data-i18n="treemapFilterLogic">ƒx Logic</button>
+                <button type="button" class="tm-filter-chip tm-filter-chip--errors" data-tm-filter="validation-error" data-i18n="treemapFilterErrors" hidden>✕ Errors</button>
               </div>
               <div id="treemap-layout-switch" class="tm-layout-switch" role="group" aria-label="Outermost layer layout">
                 <button type="button" class="tm-layout-btn active" data-tm-layout="columns" aria-pressed="true" title="List outermost blocks top-to-bottom in left-aligned columns (scroll sideways)" data-i18n="treemapColumns" data-i18n-title="treemapColumnsTitle">Columns</button>
@@ -558,6 +565,13 @@
             </select>
           </label>
           </span>
+          <button
+            type="button"
+            id="test-run-summary-badge"
+            class="pane-btn pane-btn-on-dark test-run-summary-badge"
+            hidden
+            title="Show Conversion Test Run(s)"
+          ></button>
         </div>
         <button
           type="button"
@@ -800,7 +814,7 @@
   <footer id="status-bar" class="status-bar">
     <span id="status-main" data-i18n="ready">Ready</span>
     <span id="status-hover" class="status-hover" hidden></span>
-    <span id="status-save" class="status-save"></span>
+    <button id="status-save" type="button" class="status-save" title="Open saved snapshots or History"></button>
     <span id="status-build" class="status-build"></span>
   </footer>
 

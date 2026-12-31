@@ -6,6 +6,32 @@ export interface SpecWarningMarker {
   message: string;
 }
 
+export interface SpecOverviewTickGroup {
+  topPx: number;
+  count: number;
+  markers: SpecWarningMarker[];
+}
+
+/** Merge overview ticks whose top positions are within `minGapPx` so stacked warnings stay clickable. */
+export function groupSpecOverviewTicks(
+  items: ReadonlyArray<{ marker: SpecWarningMarker; topPx: number }>,
+  minGapPx = 10,
+): SpecOverviewTickGroup[] {
+  if (!items.length) return [];
+  const sorted = [...items].sort((a, b) => a.topPx - b.topPx);
+  const groups: SpecOverviewTickGroup[] = [];
+  for (const item of sorted) {
+    const prev = groups[groups.length - 1];
+    if (prev && item.topPx - prev.topPx < minGapPx) {
+      prev.count += 1;
+      prev.markers.push(item.marker);
+    } else {
+      groups.push({ topPx: item.topPx, count: 1, markers: [item.marker] });
+    }
+  }
+  return groups;
+}
+
 /** Tick top (px) on the overview track from document layout coordinates. */
 export function specOverviewTickTopPx(
   lineTop: number,

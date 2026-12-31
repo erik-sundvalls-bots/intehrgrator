@@ -73,14 +73,16 @@ export const en = {
   functionsTitle: "Save, load, or contribute Blockly Functions; browse the GitHub Function library",
   newProject: "New Project",
   loadProject: "Load Project",
-  saveAs: "Save as",
-  exportProject: "Export Project",
+  saveAs: "Save snapshot…",
+  saveDisabledNoTarget: "Load a target first",
+  exportProject: "Export to file (.intehrgrator)…",
   importProject: "Import Project",
   betterForm: "Open Better form",
   betterFormTitle: "The licensed renderer stays in this browser. Upload it in the viewer if it is missing.",
   help: "Help",
   helpTitle: "Tutorial and issue reporting",
   helpMenuAria: "Help menu",
+  helpForDevelopers: "For developers",
   userTutorial: "User tutorial",
   fhirconnectPlan: "FHIRconnect design plan",
   designDocs: "Design plans & architecture",
@@ -173,7 +175,10 @@ export const en = {
   markWarnedTitle: "Mark unmapped optional scaffold trees that show a constraint warning",
   deleteMarked: "Delete marked",
   deleteMarkedTitle: "Delete checked nodes and their children from the canvas",
-  undoHistoryHint: "Tip: Open canvas (observer) for the full agent timeline and attributed history.",
+  undoHistoryHint: "Tip: Use Open viewer window and History for the full agent timeline and attributed history.",
+  remapFromSource: "Re-map from source…",
+  listeningChipPrefix: "Listening:",
+  listeningChipCancel: "Cancel listening (Esc)",
   undoLastEdit: "Undo last canvas edit.",
   redoLastEdit: "Redo canvas edit.",
   railTarget: "Target schema",
@@ -602,7 +607,7 @@ export const en = {
     "<strong>AI chat — API mode</strong><br>" +
     "<strong>Send</strong> talks to your configured AI. The first message carries a compact project context (slot manifest, source paths, example list; the AI fetches more with its tools); later ones only your text and new context chips.<br>" +
     "<strong>Prompts ▾</strong> stored prompts: insert, save or remove reusable texts.<br>" +
-    "<strong>Streaming</strong>: the answer and any model reasoning stream in as they arrive; each mapping the AI applies through its mapping tools shows as a short ✓ line. Changes land on the canvas right away; <em>Revert last AI turn</em> undoes the whole turn.<br>" +
+    "<strong>Streaming</strong>: the answer and any model reasoning stream in as they arrive; each mapping the AI applies through its mapping tools shows as a short ✓ line. Changes land on the canvas right away; <em>Undo</em> or <em>History → Revert</em> takes back the turn.<br>" +
     "<strong>Stop</strong> (or Esc in the input) ends a run that seems to go wrong; mappings made before Stop stay and can be reverted.<br>" +
     "<strong>Trash</strong> clears this project's chat history and starts a fresh context: the next message resends the full project context.<br>" +
     "<strong>Toggle</strong> (right) collapses or expands the chat; the state is remembered.<br>" +
@@ -722,7 +727,7 @@ export const en = {
   aiUsageSave: "Save",
   aiUsageClose: "Close",
   aiChatToolsFallback:
-    "The provider rejected the mapping tools, so this answer was requested as suggestions JSON and applied directly (Revert last AI turn undoes it).",
+    "The provider rejected the mapping tools, so this answer was requested as suggestions JSON and applied directly (Undo or History → Revert takes it back).",
   aiChatEmpty: "No messages yet.",
   addToAiChat: "Add to AI chat",
   aiChatChipRemove: "Remove",
@@ -765,6 +770,7 @@ export const en = {
   treemapFilterAiDraft: "✦ AI Draft",
   treemapFilterMapped: "✓ Mapped",
   treemapFilterLogic: "ƒx Logic",
+  treemapFilterErrors: "✕ Errors",
   treemapHelpersLabel: "Helpers",
   treemapHelperDefaults: "Defaults",
   treemapHelperAddFn: "+ fn",

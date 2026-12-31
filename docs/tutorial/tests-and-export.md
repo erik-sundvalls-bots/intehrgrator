@@ -12,7 +12,7 @@ Back to the [tutorial index](../TUTORIAL.md). Assumes an example tab and some ma
 
 **Conversion Test Run(s)** shows the produced instance. For openEHR targets, ✅ or ⚠ is template validation. A ⚠ on a named-invalid example (filename contains `invalid` or `broken`) is expected. A mapped Dummy vitals example should show the clinical magnitudes you mapped (`120`, `80`, `mm[Hg]` on `instance-1`).
 
-Switching example tabs shows that tab’s last result. **Run Test** refreshes the active tab.
+Switching example tabs shows that tab’s last result. **Run Test** refreshes the active tab. Use the **Code** / **Document** switch in the Test Run header (and the format dropdown for **Raw** or ZipEHR variants) to inspect either the raw output or a compact clinical document view.
 
 ## Export a conversion script
 
@@ -32,4 +32,4 @@ In the VS Code extension a mapping is a **file project**. Saving (Ctrl+S / Cmd+S
 
 ## Project bundles
 
-**Export Project** (File menu) is a different file: a `.intehrgrator` bundle of the whole project, not the conversion script. That is covered in [Basic mapping](basic-mapping.md).
+**Export to file (.intehrgrator)…** (File menu) is a different file: a `.intehrgrator` bundle of the whole project (named after the target and date), not the conversion script. That is covered in [Basic mapping](basic-mapping.md).

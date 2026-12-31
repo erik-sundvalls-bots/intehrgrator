@@ -53,7 +53,24 @@ export function formatSaveTime(iso: string): string {
   return `${hours}:${minutes}`;
 }
 
-export function bundleFilename(projectId: string): string {
+export function sanitizeBundleBaseName(name: string): string {
+  return name
+    .trim()
+    .replace(/\.(opt|opt2|json|xml|xsd|adl|adls|hbs|handlebars|intehrgrator)$/i, "")
+    .replace(/[^a-zA-Z0-9._-]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 80);
+}
+
+export function bundleFilename(
+  projectId: string,
+  options?: { name?: string | null; date?: Date },
+): string {
+  const safeName = options?.name ? sanitizeBundleBaseName(options.name) : "";
+  if (safeName) {
+    const date = (options?.date ?? new Date()).toISOString().slice(0, 10);
+    return `${safeName}_${date}.intehrgrator`;
+  }
   return `${projectId}.intehrgrator`;
 }
 
