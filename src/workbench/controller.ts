@@ -2845,6 +2845,7 @@ export class WorkbenchController {
     this.handlebarsTemplate = "";
     this.sheets = [];
     this.questions = [];
+    this.viewState = null;
     this.generatedCode = "";
     this.testResult = null;
     this.outputValidations.clear();
