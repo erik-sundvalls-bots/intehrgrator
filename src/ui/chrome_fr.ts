@@ -680,4 +680,11 @@ export const fr: ChromeMessages = {
   defaultEditorViewAuto: "Auto (>400 blocs)",
   defaultEditorViewFull: "Blockly complet",
   treemapDropHint: "Déposez un champ source sur une feuille pour le mapper",
+  autoRunScopeLabel: "Portée d'exécution auto",
+  autoRunScopeAuto: "Auto (actif sur grands modèles)",
+  autoRunScopeActive: "Exemple actif uniquement",
+  autoRunScopeAll: "Tous les exemples",
+  sourceFirstItemOnly: "1er élém.",
+  sourceFirstItemOnlyTitle: "Replier les éléments répétés après le premier",
+  sourceArrayMoreItems: "… +{n} éléments de plus",
 };

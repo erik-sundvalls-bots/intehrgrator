@@ -680,4 +680,11 @@ export const es: ChromeMessages = {
   defaultEditorViewAuto: "Auto (>400 bloques)",
   defaultEditorViewFull: "Blockly completo",
   treemapDropHint: "Suelta un campo de origen sobre una hoja para mapearlo",
+  autoRunScopeLabel: "Alcance de ejecución automática",
+  autoRunScopeAuto: "Auto (activo en plantillas grandes)",
+  autoRunScopeActive: "Solo ejemplo activo",
+  autoRunScopeAll: "Todos los ejemplos",
+  sourceFirstItemOnly: "1.er elem.",
+  sourceFirstItemOnlyTitle: "Contraer elementos repetidos del array tras el primero",
+  sourceArrayMoreItems: "… +{n} elementos más",
 };

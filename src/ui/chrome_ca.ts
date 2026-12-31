@@ -680,4 +680,11 @@ export const ca: ChromeMessages = {
   defaultEditorViewAuto: "Auto (>400 blocs)",
   defaultEditorViewFull: "Blockly complet",
   treemapDropHint: "Deixa anar un camp d'origen sobre una fulla per mapejar-lo",
+  autoRunScopeLabel: "Abast d'execució automàtica",
+  autoRunScopeAuto: "Auto (actiu en plantilles grans)",
+  autoRunScopeActive: "Només exemple actiu",
+  autoRunScopeAll: "Tots els exemples",
+  sourceFirstItemOnly: "1r elem.",
+  sourceFirstItemOnlyTitle: "Replega elements repetits de la matriu després del primer",
+  sourceArrayMoreItems: "… +{n} elements més",
 };

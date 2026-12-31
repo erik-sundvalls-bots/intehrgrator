@@ -5757,6 +5757,38 @@ body[data-screen-class="stacked"] #btn-stacked-pick-source {
   z-index: 26;
 }
 
+/* Wave 8: Collapsible Source & Example trees + 1st-array-item-only */
+.tree-disclosure {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #4a6168;
+  cursor: pointer;
+  padding: 0 3px 0 0;
+  font-size: 11px;
+  line-height: 1;
+  width: 14px;
+  flex-shrink: 0;
+}
+.tree-disclosure:hover {
+  color: #005c53;
+}
+.tree-array-more {
+  appearance: none;
+  border: 1px dashed #9fb8b5;
+  background: #f4f9f8;
+  color: #005c53;
+  border-radius: 4px;
+  padding: 1px 8px;
+  margin: 2px 0 2px 0;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.tree-array-more:hover {
+  background: #e1f3ee;
+  border-color: #005c53;
+}
+
 
 
 

@@ -482,10 +482,12 @@ const slotInspectorPanel = document.getElementById("slot-inspector-panel") as HT
 const questionsTab = document.getElementById("tab-questions") as HTMLButtonElement | null;
 const questionsPanelEl = document.getElementById("questions-panel") as HTMLElement | null;
 const sourceUnusedOnlyBtn = document.getElementById("btn-source-unused-only") as HTMLButtonElement | null;
+const sourceFirstItemOnlyBtn = document.getElementById("btn-source-first-item-only") as HTMLButtonElement | null;
 const targetUnmappedOnlyBtn = document.getElementById("btn-target-unmapped-only") as HTMLButtonElement | null;
 const ADVANCE_AFTER_MAP_KEY = "intehrgrator.advanceAfterMap.v1";
 const IS_TEST_MODE_URL = new URLSearchParams(globalThis.location?.search ?? "").get("testMode") === "1";
 let sourceUnusedOnly = false;
+let sourceFirstItemOnly = false;
 let targetUnmappedOnly = false;
 let recentSourcePaths: string[] = [];
 let copiedSlotMapping: { expression: string; sourcePath?: string; rmType: string } | null = null;
@@ -8179,7 +8181,7 @@ function render(): void {
   if (s.exampleTree && s.activeExample) {
     const format = s.activeExample.format;
     const valSig = s.activeExampleValidation.map((i) => `${i.path}:${i.message}`).join("|");
-    const instKey = `${s.activeExample.id}|${format}|${sourceUnusedOnly ? 1 : 0}|${usedSig}|${valSig}|${s.exampleTree.children?.length ?? 0}`;
+    const instKey = `${s.activeExample.id}|${format}|${sourceUnusedOnly ? 1 : 0}|${sourceFirstItemOnly ? 1 : 0}|${usedSig}|${valSig}|${s.exampleTree.children?.length ?? 0}`;
     if (instKey !== lastInstanceTreeKey || !exampleTreeEl.childNodes.length) {
       lastInstanceTreeKey = instKey;
       renderInstanceTree(
@@ -8193,6 +8195,9 @@ function render(): void {
           ...treeHighlightOptions(),
           usedPaths: currentUsedSourcePaths,
           unusedOnly: sourceUnusedOnly,
+          firstArrayItemOnly: sourceFirstItemOnly,
+          arrayMoreLabel: (hiddenCount) =>
+            formatMessage(uiChrome().sourceArrayMoreItems, { n: hiddenCount }),
           invalidByPath: Object.fromEntries(
             s.activeExampleValidation.map((issue) => [issue.path, issue.message]),
           ),
@@ -9938,6 +9943,29 @@ function initWave6Ui(): void {
   });
 }
 
+function initWave8Ui(): void {
+  const autoRunSel = document.getElementById("select-autorun-scope") as HTMLSelectElement | null;
+  if (autoRunSel) {
+    const syncScope = () => {
+      const cur = controller.getState().settings.autoRunScope ?? "auto";
+      if (autoRunSel.value !== cur) autoRunSel.value = cur;
+    };
+    syncScope();
+    autoRunSel.addEventListener("change", () => {
+      const val = autoRunSel.value;
+      if (val === "auto" || val === "active" || val === "all") {
+        controller.setAutoRunScope(val);
+      }
+    });
+    controller.subscribe(syncScope);
+  }
+  sourceFirstItemOnlyBtn?.addEventListener("click", () => {
+    sourceFirstItemOnly = !sourceFirstItemOnly;
+    sourceFirstItemOnlyBtn.setAttribute("aria-pressed", String(sourceFirstItemOnly));
+    render();
+  });
+}
+
 async function main(): Promise<void> {
   // NOTE: `testMode` is intentionally *not* used for gating here.
   // The web app bundle is tree-shaken by esbuild in a way that can cause
@@ -9954,6 +9982,7 @@ async function main(): Promise<void> {
   initWave4Ui();
   initWave5Ui();
   initWave6Ui();
+  initWave8Ui();
   if (host instanceof VsCodeWebviewHostAdapter) connectFileProjectEditor(controller, host);
   await wasmReady;
   render();
