@@ -38,15 +38,17 @@ deno run -A scripts/file-project.ts --from-bundle my.intehrgrator ./my-project -
 
 This writes:
 
-- `.vscode/mcp.json` (using the `servers` key for VS Code) pointing to `deno task mcp --project <dir>`;
-- `.agents/mcp_config.json` (using the `mcpServers` key for Antigravity) pointing to the same stdio server;
+- `.vscode/mcp.json` (using the `servers` key for VS Code) pointing to `deno run -A --config <repo>/deno.json <repo>/src/agent/mcp_stdio.ts --project <dir>`;
+- `.agents/mcp_config.json` (using the `mcpServers` key for Antigravity) pointing to the same portable stdio server (works from any folder, even outside this repository);
 - `.agents/skills/intehrgrator-mapping/SKILL.md`;
 - `mapping/BACKGROUND.md` for persistent project conventions.
 
 > [!IMPORTANT]
 > Antigravity ignores a workspace `.agents/mcp_config.json` until you *trust the workspace*.
 
-When a file project is open in VS Code, the extension also hosts a loopback Agent API (copy its URL and token with **intEHRgrator: Copy Agent API Connection**).
+You can also install the bundled Antigravity plugin from [`plugins/intehrgrator/`](https://github.com/regionstockholm/intehrgrator/tree/main/plugins/intehrgrator), which packages `plugin.json`, `mcp_config.json`, `rules/AGENTS.md`, and the `intehrgrator-mapping` skill together.
+
+When a file project is open in VS Code, the extension automatically registers a Streamable HTTP MCP server at `http://127.0.0.1:<port>/mcp` (via `mcpServerDefinitionProviders`, authenticated with a per-session Bearer token). Run **intEHRgrator: Copy Agent API Connection** to copy `mcpUrl`, `headers`, `INTEHR_AGENT_URL`, and `INTEHR_AGENT_TOKEN` for external clients.
 
 ### Desktop app (watch the live canvas)
 
@@ -61,8 +63,12 @@ More detail, including tokens and headless mode: [Desktop and a local IDE](deskt
 Open the **AI** menu and pick **AI guesswork level**:
 
 - *Autonomous (default):* maximizes automation and minimizes upfront interruptions. The agent maps every plausible target slot with explicit `confidence` (0–100) and risk-focused notes, logging non-blocking ambiguities in the **Questions** tab with a proposed default.
-- **Balanced:** maps clear and moderate matches while logging genuine clinical or structural ambiguity.
-- **Cautious:** only maps high-confidence exact or near-exact matches, deferring uncertain slots to the **Questions** tab.
+- *Balanced:* maps clear and moderate matches while logging genuine clinical or structural ambiguity.
+- *Cautious:* only maps high-confidence exact or near-exact matches, deferring uncertain slots to the **Questions** tab.
+
+<img src="../assets/tutorial/ai-menu.png" alt="AI menu showing AI guesswork level selector" />
+
+*The **AI** menu includes the **AI guesswork** level selector before you copy a prompt or connect an IDE agent.*
 
 Then prompt the agent:
 
@@ -78,22 +84,27 @@ Click **Open viewer window** to watch the agent's edits arrive, each with its na
 
 ## 4. Answer the agent's questions
 
-Open the **Questions (? N)** tab in the lower Mapping Editors pane. Each logged question shows its linked slot, context, options, and proposed default:
+Open the **Questions** tab (`? N`) in the lower Mapping Editors pane. Each logged question shows its linked slot, context, options, and proposed default:
 
 - Click **Answer** to reply (or use the suggested option / dismiss). Answers are saved in `mapping/questions.json` alongside the mapping so the next agent session or colleague sees them immediately.
 - Tick **Save as project convention** on general rules (for example *"composer is always the signing clinician"*). They are appended to `mapping/BACKGROUND.md` so future sessions read them first and stop asking again.
 
+<img src="../assets/tutorial/ai-first-questions-and-review.png" alt="Questions tab and Treemap view in intEHRgrator" />
+
+*The **Questions** tab sits right alongside **Mapping Spec**, **Tables & Sheets**, **Hints**, and **Inspector** so you can answer ambiguities and review AI-written slots without leaving the workbench.*
+
 ## 5. Review and sign off
 
-Every slot written by an AI agent starts **unreviewed** — even high-confidence writes without a note show a subtle **`✦ AI`** pill, while noted or `< 80%` confidence writes show the dashed outline, comment, and **`NN%`** badge. Agents cannot mark their own work reviewed; only a human signs off.
+Every slot written by an AI agent starts *unreviewed* — even high-confidence writes without a note show a subtle **`✦ AI`** pill, while noted or `< 80%` confidence writes show the dashed outline, comment, and `NN%` badge. Agents cannot mark their own work reviewed; only a human signs off.
 
 - Click `✦ Review: done / total` in the progress strip to start a *Review run* (prioritizing failing examples, then mandatory slots, then lowest confidence).
+- Click **Set checkpoint** after a review pass so future agent edits light up the `Δ Since review` chip.
 - Use **`A`** to accept (marks reviewed by human) and advance, or **`R`** to reject/revert and advance. Any subsequent agent edit reopens the slot as unreviewed.
 - Large templates: in Treemap Overview, the **✦ AI Draft** filter lists the agent's drafts and **⚠ Mandatory Missing** what is still empty ([Treemap](treemap.md)).
 - **History** shows who changed what and lets you go back to before an agent edit.
 
 ## 6. Validate and commit
 
-1. Read the Conversion Test Run for **every** Example Instance, not only the active one ([Tests and export](tests-and-export.md)).
+1. Read the Conversion Test Run for *every* Example Instance, not only the active one ([Tests and export](tests-and-export.md)).
 2. Check `output/status.json`: its `reviewSummary` reports `totalAiMapped`, `humanReviewed`, `unreviewed`, and `lowConfidenceUnreviewed` for pull-request review and CI.
 3. Run `deno task project:run path/to/intehrgrator.json --check` and commit `mapping/mapping.blockly.json`, `mapping/questions.json`, `mapping/BACKGROUND.md`, and `output/`.

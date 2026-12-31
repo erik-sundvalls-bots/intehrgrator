@@ -18,7 +18,8 @@
     "onCommand:intehrgrator.createFileProject",
     "onCommand:intehrgrator.copyAgentConnection",
     "onWebviewPanel:intehrgrator.workbench",
-    "onCustomEditor:intehrgrator.fileProject"
+    "onCustomEditor:intehrgrator.fileProject",
+    "onMcpServerDefinitionProvider:intehrgrator.agent"
   ],
   "main": "./dist/extension.js",
   "contributes": {
@@ -38,6 +39,12 @@
       {
         "command": "intehrgrator.openWorkbench",
         "title": "intEHRgrator: Open Integration Workbench"
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "intehrgrator.agent",
+        "label": "intEHRgrator"
       }
     ],
     "customEditors": [{

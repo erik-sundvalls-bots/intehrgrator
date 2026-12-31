@@ -1,0 +1,16 @@
+{
+  "name": "intehrgrator",
+  "version": "0.14.0",
+  "description": "Map source schemas (JSON / XML) to openEHR templates, JSON Schemas, or XSDs via the intEHRgrator MCP server, mapping skill, and human-in-the-loop review rules.",
+  "author": "Region Stockholm / intEHRgrator contributors",
+  "repository": "https://github.com/regionstockholm/intehrgrator",
+  "license": "Apache-2.0",
+  "keywords": [
+    "openehr",
+    "healthcare",
+    "integration",
+    "mapping",
+    "mcp",
+    "fhir"
+  ]
+}

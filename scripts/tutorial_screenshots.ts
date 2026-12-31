@@ -28,7 +28,7 @@ async function openApp(page: Page): Promise<void> {
 async function loadExampleSet(page: Page, title: string): Promise<void> {
   page.once("dialog", (d) => void d.accept());
   await page.click("#btn-example-sets");
-  await page.locator("#menu-example-sets").getByText(title, { exact: true }).click();
+  await page.locator("#menu-example-sets").getByText(title, { exact: false }).click();
   await page.waitForFunction(
     (t) => document.body.innerText.includes(`Loaded example set "${t}"`),
     title,

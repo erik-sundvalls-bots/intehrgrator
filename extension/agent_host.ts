@@ -13,9 +13,12 @@ import type { ProjectBundle } from "../src/types/mod.ts";
 import { agentApiUnauthorized } from "../src/agent/auth.ts";
 import {
   AGENT_TOOL_HTTP,
+  AGENT_TOOLS,
   callAgentTool,
   findAgentToolForHttp,
 } from "../src/agent/tools.ts";
+import { APP_VERSION } from "../src/core/persistence/mod.ts";
+import { pinnedDocUrl } from "../src/core/ai/pinned_links.ts";
 import {
   AgentRevisionConflictError,
   AgentSlotLeasedError,
@@ -141,6 +144,11 @@ export class ExtensionAgentHost {
         return;
       }
 
+      if (url.pathname === "/mcp" || url.pathname === "/api/v1/mcp") {
+        await this.handleMcpHttp(method, rawBody, webReq, res, sendJson);
+        return;
+      }
+
       if (!url.pathname.startsWith("/api/v1/")) {
         sendJson({ error: "Not found" }, 404);
         return;
@@ -209,6 +217,154 @@ export class ExtensionAgentHost {
       }
       sendJson({ error: err instanceof Error ? err.message : String(err) }, 400);
     }
+  }
+
+  private async handleMcpHttp(
+    method: string,
+    rawBody: string,
+    webReq: Request,
+    res: ServerResponse,
+    sendJson: (body: unknown, status?: number) => void,
+  ): Promise<void> {
+    if (method === "GET") {
+      res.writeHead(405, {
+        "content-type": "application/json; charset=utf-8",
+        "allow": "POST, DELETE",
+        "cache-control": "no-store",
+      });
+      res.end(JSON.stringify({
+        error: "Use POST for MCP Streamable HTTP JSON-RPC requests",
+      }));
+      return;
+    }
+    if (method === "DELETE") {
+      res.writeHead(204, { "cache-control": "no-store" });
+      res.end();
+      return;
+    }
+    if (method !== "POST") {
+      res.writeHead(405, {
+        "content-type": "application/json; charset=utf-8",
+        "allow": "POST, DELETE",
+      });
+      res.end(JSON.stringify({ error: "Method not allowed" }));
+      return;
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = rawBody ? JSON.parse(rawBody) : null;
+    } catch {
+      sendJson({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400);
+      return;
+    }
+
+    const actor = this.service.setActorFromHeaders(webReq.headers);
+    const dispatchOne = async (
+      req: Record<string, unknown>,
+    ): Promise<Record<string, unknown> | null> => {
+      const id = req.id === undefined ? undefined : req.id as string | number | null;
+      const rpcMethod = typeof req.method === "string" ? req.method : "";
+      const params = (req.params && typeof req.params === "object" && !Array.isArray(req.params))
+        ? req.params as Record<string, unknown>
+        : {};
+      if (rpcMethod === "notifications/initialized" || (id === undefined && rpcMethod.startsWith("notifications/"))) {
+        return null;
+      }
+      if (rpcMethod === "initialize") {
+        const clientName = (params.clientInfo as { name?: unknown } | undefined)?.name;
+        if (typeof clientName === "string" && clientName.trim()) {
+          this.service.setActorFromHeaders(new Headers([["x-agent-name", clientName.trim()]]));
+        }
+        return {
+          jsonrpc: "2.0",
+          id: id ?? null,
+          result: {
+            protocolVersion: "2024-11-05",
+            capabilities: { tools: {} },
+            serverInfo: { name: "intehrgrator", version: APP_VERSION },
+            instructions: [
+              "intEHRgrator maps a source (JSON / XML, with schema and examples) onto a target (openEHR template, JSON Schema, XSD) on one shared canvas.",
+              "Check get_snapshot first for aiGuessworkLevel, openQuestions, and reviewSummary. Read mapping/BACKGROUND.md before asking new questions.",
+              `Full guide: ${pinnedDocUrl("docs/AGENT_WORKFLOW.md")}`,
+            ].join("\n"),
+          },
+        };
+      }
+      if (rpcMethod === "ping") {
+        return { jsonrpc: "2.0", id: id ?? null, result: {} };
+      }
+      if (rpcMethod === "tools/list") {
+        return { jsonrpc: "2.0", id: id ?? null, result: { tools: AGENT_TOOLS } };
+      }
+      if (rpcMethod === "tools/call") {
+        if (!this.hasActiveProject) {
+          return {
+            jsonrpc: "2.0",
+            id: id ?? null,
+            result: {
+              content: [{ type: "text", text: NO_PROJECT_ERROR }],
+              isError: true,
+            },
+          };
+        }
+        const toolName = String(params.name ?? "");
+        const toolArgs = (params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments))
+          ? params.arguments as Record<string, unknown>
+          : {};
+        try {
+          const result = await callAgentTool(this.service, toolName, toolArgs, { actor });
+          return {
+            jsonrpc: "2.0",
+            id: id ?? null,
+            result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] },
+          };
+        } catch (err) {
+          return {
+            jsonrpc: "2.0",
+            id: id ?? null,
+            result: {
+              content: [{ type: "text", text: err instanceof Error ? err.message : String(err) }],
+              isError: true,
+            },
+          };
+        }
+      }
+      return {
+        jsonrpc: "2.0",
+        id: id ?? null,
+        error: { code: -32601, message: `Method not found: ${rpcMethod}` },
+      };
+    };
+
+    if (Array.isArray(parsed)) {
+      const replies: Record<string, unknown>[] = [];
+      for (const item of parsed) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+        const reply = await dispatchOne(item as Record<string, unknown>);
+        if (reply) replies.push(reply);
+      }
+      if (replies.length === 0) {
+        res.writeHead(202, { "cache-control": "no-store" });
+        res.end();
+        return;
+      }
+      sendJson(replies, 200);
+      return;
+    }
+
+    if (!parsed || typeof parsed !== "object") {
+      sendJson({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } }, 400);
+      return;
+    }
+
+    const reply = await dispatchOne(parsed as Record<string, unknown>);
+    if (!reply) {
+      res.writeHead(202, { "cache-control": "no-store" });
+      res.end();
+      return;
+    }
+    sendJson(reply, 200);
   }
 }
 

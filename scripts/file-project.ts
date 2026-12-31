@@ -1,4 +1,4 @@
-import { dirname, join, resolve } from "@std/path";
+import { dirname, fromFileUrl, join, resolve } from "@std/path";
 import { walk } from "@std/fs";
 import {
   generateProjectArtifacts,
@@ -7,6 +7,10 @@ import {
 } from "../src/workbench/file_project.ts";
 import { assertInsideProject } from "../src/workbench/file_project_paths.ts";
 import { importBundle } from "../src/core/persistence/mod.ts";
+
+const repoRoot = resolve(dirname(fromFileUrl(import.meta.url)), "..");
+const denoConfigPath = join(repoRoot, "deno.json");
+const mcpEntryPath = join(repoRoot, "src", "agent", "mcp_stdio.ts");
 
 const rawArgs = [...Deno.args];
 const hasFlag = (f: string) => rawArgs.includes(f);
@@ -17,13 +21,17 @@ function flagValue(flag: string): string | undefined {
   return rawArgs[idx + 1];
 }
 
+function mcpStdioArgs(projectDir: string): string[] {
+  return ["run", "-A", "--config", denoConfigPath, mcpEntryPath, "--project", projectDir];
+}
+
 function buildVscodeMcpJson(projectDir: string): string {
   return JSON.stringify({
     servers: {
       intehrgrator: {
         type: "stdio",
         command: "deno",
-        args: ["task", "mcp", "--project", projectDir],
+        args: mcpStdioArgs(projectDir),
       },
     },
   }, null, 2) + "\n";
@@ -34,7 +42,7 @@ function buildAntigravityMcpJson(projectDir: string): string {
     mcpServers: {
       intehrgrator: {
         command: "deno",
-        args: ["task", "mcp", "--project", projectDir],
+        args: mcpStdioArgs(projectDir),
       },
     },
   }, null, 2) + "\n";

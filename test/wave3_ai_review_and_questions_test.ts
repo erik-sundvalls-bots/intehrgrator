@@ -171,7 +171,7 @@ Deno.test("Wave 3: agent map_slot strips outcome/reviewedBy, tracks questions lo
   }
 });
 
-Deno.test("Wave 3: --setup-ai emits VS Code servers and Antigravity mcpServers pointing to deno task mcp --project", async () => {
+Deno.test("Wave 3: --setup-ai emits portable VS Code servers and Antigravity mcpServers configs", async () => {
   const tempDir = await Deno.makeTempDir({ prefix: "intehrgrator-setup-ai-" });
   try {
     const projDir = join(tempDir, "proj");
@@ -188,12 +188,16 @@ Deno.test("Wave 3: --setup-ai emits VS Code servers and Antigravity mcpServers p
     const vscodeMcp = JSON.parse(
       await Deno.readTextFile(join(projDir, ".vscode", "mcp.json")),
     ) as { servers?: { intehrgrator?: { args?: string[] } } };
-    assertEquals(vscodeMcp.servers?.intehrgrator?.args?.slice(0, 3), ["task", "mcp", "--project"]);
+    assertEquals(vscodeMcp.servers?.intehrgrator?.args?.slice(0, 3), ["run", "-A", "--config"]);
+    assertStringIncludes(vscodeMcp.servers?.intehrgrator?.args?.[4] ?? "", "mcp_stdio.ts");
+    assertEquals(vscodeMcp.servers?.intehrgrator?.args?.[5], "--project");
 
     const agyMcp = JSON.parse(
       await Deno.readTextFile(join(projDir, ".agents", "mcp_config.json")),
     ) as { mcpServers?: { intehrgrator?: { args?: string[] } } };
-    assertEquals(agyMcp.mcpServers?.intehrgrator?.args?.slice(0, 3), ["task", "mcp", "--project"]);
+    assertEquals(agyMcp.mcpServers?.intehrgrator?.args?.slice(0, 3), ["run", "-A", "--config"]);
+    assertStringIncludes(agyMcp.mcpServers?.intehrgrator?.args?.[4] ?? "", "mcp_stdio.ts");
+    assertEquals(agyMcp.mcpServers?.intehrgrator?.args?.[5], "--project");
 
     const bg = await Deno.readTextFile(join(projDir, "mapping", "BACKGROUND.md"));
     assertStringIncludes(bg, "## Conventions");

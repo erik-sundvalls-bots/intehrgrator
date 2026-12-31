@@ -54,7 +54,15 @@ Supported targets:
 
 An openEHR template becomes a **Template Skeleton**: nested Blockly blocks for the clinical model, including silent-mandatory RM fields the template file does not mention. In the **Target schema** tab, optional RM attributes sit behind the same encircled plus as in the source tree. An XSD or JSON Schema target becomes the same kind of skeleton, and its `enum` / `xs:enumeration` values become [value-set hints](value-set-hints.md).
 
-The switch next to the **Mapping Editors** title chooses how the skeleton is shown: **Total Blockly ⏳** (the whole canvas, the default for small templates), **Treemap Overview**, or **Scoped Blockly** (one section). Templates with more than 400 blocks open in Treemap Overview. All three edit the same mapping; see [Large templates](treemap.md).
+The switch next to the **Mapping Editors** title chooses how the skeleton is shown: **Treemap Overview** (the default for new projects and Example Sets), **Scoped Blockly** (one section), or **Total Blockly ⏳** (the whole canvas). Change the default anytime under **Settings → Default editor view**. All three edit the same mapping; see [Large templates](treemap.md).
+
+<img src="../assets/tutorial/onboarding-and-learning-path.png" alt="Welcome card and Example Sets menu with L1–L7 learning path badges" />
+
+*First-run welcome card and the **Example Sets** menu with level badges (`L1`–`L7`) and filter box.*
+
+<img src="../assets/tutorial/offline-tutorial-viewer.png" alt="Bundled offline tutorial viewer showing the AI-first guide" />
+
+*Open **Help → User tutorial** (or any `ⓘ` icon) to read the version-matched tutorial offline inside the bundled viewer.*
 
 ## Map one field (click-to-map)
 
